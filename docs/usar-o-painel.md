@@ -33,11 +33,25 @@ Em **Configurações → Cadastrar outra empresa**, no computador do programa. A
 
 Todos os dados ficam no mesmo computador: quem mexe nele consegue abrir as pastas de todas. A separação vale para quem entra pelo painel ou por uma chave.
 
+## Quadro de tarefas
+
+Na aba **Quadro**, a equipe cria tarefas e acompanha o andamento de todos.
+
+- **Mover:** arraste o cartão ou use o botão **Começar**, **Concluir** ou **Reabrir**. No celular, use os botões.
+- **Procedimento:** abra o cartão para ver como a empresa faz aquilo. O painel descobre pelo texto da tarefa. Se vier o errado, escreva a etiqueta certa no cartão.
+- **Sem procedimento?** O gestor cadastra o tema a partir do próprio cartão, e ele passa a aparecer nos outros parecidos.
+- **Atualização:** o que os outros mudam aparece em até 5 segundos.
+- **Concluídas:** saem da tela depois de 30 dias, mas continuam guardadas em `dados/<empresa>/quadro.db`.
+
+Como a equipe usa uma senha só, o quadro não registra quem moveu cada cartão. **Quem faz** é um texto livre. Evite escrever dados pessoais de clientes nas tarefas.
+
 ## Quem pode o quê
 
 | | Gestor | Equipe |
 |---|---|---|
 | Perguntar e avisar que não ajudou | Sim | Sim |
+| Criar, editar e mover tarefas | Sim | Sim |
+| Apagar tarefas | Sim | Não |
 | Temas, perguntas sem resposta, chaves e configurações | Sim | Não |
 | Cadastrar empresa e liberar a rede | Só no computador do programa | Não |
 

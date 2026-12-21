@@ -476,6 +476,74 @@ class ApiDoCliente(ComPainel):
         self.assertEqual(fontes.sem_html("se a < b e c > d"), "se a < b e c > d")
 
 
+class QuadroDeTarefas(ComPainel):
+    def setUp(self):
+        super().setUp()
+        self.empresa = self.criar()
+
+    def nova(self, titulo, **k):
+        antes = {t["id"] for t in self.pedir("/api/quadro")[1]["tarefas"]}
+        codigo, r = self.pedir("/api/tarefa", {"titulo": titulo, **k})
+        self.assertEqual(codigo, 200, r)
+        return next(t for t in r["tarefas"] if t["id"] not in antes)
+
+    def coluna(self, nome):
+        return [t["titulo"] for t in self.pedir("/api/quadro")[1]["tarefas"] if t["coluna"] == nome]
+
+    def test_cartao_traz_o_procedimento(self):
+        temas = lambda t: [x["titulo"] for x in t["temas"]]  # noqa: E731
+        t = self.nova("Conferir carteirinha da Ana")
+        self.assertEqual((temas(t), t["etiquetas"], t["tags"]), (["Documentos para convênio"], ["PROCEDIMENTO", "CONVENIO"], []))
+        # a etiqueta escolhida manda no escopo, mesmo que o texto fale de outro assunto
+        self.assertEqual(temas(self.nova("Conferir carteirinha", etiquetas="financeiro")), ["Prazo de reembolso"])
+        self.assertEqual(temas(self.nova("Comprar café")), [])
+        self.assertEqual(temas(self.nova("Arrumar vaga", etiquetas="estacionamento")), [])  # tema inativo
+        self.assertEqual(self.pedir("/api/lacunas")[1]["lacunas"], [])
+
+    def test_mover_e_ordenar(self):
+        a, b, c = (self.nova(x)["id"] for x in "ABC")
+        self.pedir("/api/mover", {"id": c, "coluna": "fazer", "antes": a})
+        self.assertEqual(self.coluna("fazer"), ["C", "A", "B"])
+        self.pedir("/api/mover", {"id": a, "coluna": "fazendo"})
+        self.pedir("/api/mover", {"id": b, "coluna": "fazendo", "antes": a})
+        self.assertEqual((self.coluna("fazer"), self.coluna("fazendo")), (["C"], ["B", "A"]))
+        self.assertEqual([self.pedir("/api/mover", x)[0] for x in ({"id": a, "coluna": "lixo"}, {"id": 999, "coluna": "feito"})], [400, 404])
+
+    def test_edicao_ao_mesmo_tempo(self):
+        t = self.nova("Ligar", prazo="2026-12-30", responsavel="Ana")
+        self.pedir("/api/mover", {"id": t["id"], "coluna": "fazendo"})  # mover não atrapalha quem está escrevendo
+        self.assertEqual(self.pedir("/api/tarefa", {**t, "titulo": "Ligar hoje"})[0], 200)
+        self.assertEqual(self.pedir("/api/tarefa", {**t, "titulo": "Outro texto"})[0], 409)
+        self.assertEqual(self.coluna("fazendo"), ["Ligar hoje"])
+
+    def test_dados_invalidos(self):
+        for d in ({"titulo": " "}, {"titulo": "x", "prazo": "31/12/2026"}, {"titulo": "x", "prazo": "2026-02-30"}):
+            self.assertEqual(self.pedir("/api/tarefa", d)[0], 400)
+
+    def test_equipe_cria_e_move_mas_nao_apaga(self):
+        self.pedir("/api/geral", {"senha_equipe": "equipe-123"})
+        self.cookie = ""
+        self.pedir("/api/entrar", {"senha": "equipe-123"})
+        t = self.nova("Da equipe")
+        self.assertEqual(self.pedir("/api/mover", {"id": t["id"], "coluna": "feito"})[0], 200)
+        self.assertEqual(self.pedir("/api/apagar-tarefa", {"id": t["id"]})[0], 403)
+
+    def test_quadro_de_uma_empresa_nao_aparece_na_outra(self):
+        t = self.nova("Segredo da Alfa")
+        self.criar("Clínica Beta", "gestor-beta")
+        self.assertEqual(self.pedir("/api/quadro")[1]["tarefas"], [])
+        self.pedir("/api/apagar-tarefa", {"id": t["id"]})
+        self.assertEqual(self.pedir("/api/mover", {"id": t["id"], "coluna": "feito"})[0], 404)
+        self.assertEqual(len(self.empresa.ver_quadro()["tarefas"]), 1)
+
+    def test_concluidas_antigas_saem_da_tela_e_ficam_guardadas(self):
+        t = self.nova("Velha")
+        self.pedir("/api/mover", {"id": t["id"], "coluna": "feito"})
+        with mock.patch("quadro.time.time", return_value=t["mudou"] + 40 * 86400):
+            r = self.empresa.ver_quadro()
+        self.assertEqual((r["tarefas"], r["antigas"]), ([], 1))
+
+
 class Instalador(unittest.TestCase):
     def test_preserva_outros_conectores_e_desfaz(self):
         with tempfile.TemporaryDirectory() as d:

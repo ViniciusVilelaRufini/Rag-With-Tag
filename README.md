@@ -48,6 +48,12 @@ O guia do dia a dia está em [docs/usar-o-painel.md](docs/usar-o-painel.md).
 | **CRM ou outro sistema, pela API dele** | O painel lê os procedimentos onde já estão e os mantém atualizados: [guia](docs/integrar-crm.md#b-o-painel-busca-no-sistema). |
 | **Sistema próprio, com banco** | O recorte entra no Supabase ou PostgreSQL: [guia](docs/03-instalar-no-seu-sistema.md). |
 
+## Quadro de tarefas
+
+A aba **Quadro** é um Kanban da equipe: A fazer, Fazendo e Feito. Cada cartão mostra o procedimento da empresa que vale para aquela tarefa, encontrado pela etiqueta, sem IA e sem custo. [Como usar](docs/usar-o-painel.md#quadro-de-tarefas).
+
+![Quadro com tarefas em três colunas](docs/imagens/quadro.png)
+
 ## Várias empresas
 
 Cada empresa tem a sua pasta de temas, senhas, chaves e perguntas sem resposta. No painel, uma não vê os dados da outra.

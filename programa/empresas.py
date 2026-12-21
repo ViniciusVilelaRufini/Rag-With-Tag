@@ -16,6 +16,7 @@ import shutil
 import threading
 import time
 from collections import Counter
+from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -23,6 +24,7 @@ import fontes
 import modelos
 import recorte
 from historico import Historico
+from quadro import COLUNAS, Quadro, procedimentos
 
 SESSAO = 12 * 3600
 SENHA_MINIMA = 8
@@ -74,6 +76,7 @@ class Empresa:
         self.slug, self.pasta, self.dados = slug, Path(temas), Path(dados)
         self.pasta.mkdir(parents=True, exist_ok=True)
         self.historico = Historico(self.dados / "historico.db")
+        self.quadro = Quadro(self.dados / "quadro.db")
         self.arquivo_config = self.dados / "config.json"
         self.trava = threading.RLock()
         self.config = {"empresa": slug, "senhas": {}, "ia": {}, "chaves": [], "fontes": []}
@@ -254,6 +257,47 @@ class Empresa:
         for d in novos:
             self.salvar_tema(d)
         return {"importados": len(novos)}
+
+    # ----------------------------------------------------------- quadro
+    def ver_quadro(self):
+        acervo = recorte.carregar(self.pasta)
+        tarefas, antigas = self.quadro.listar()
+        for t in tarefas:
+            temas = procedimentos(acervo, t)
+            t["temas"] = [{k: x[k] for k in ("titulo", "tags", "conteudo")} for x in temas]
+            t["etiquetas"] = t["tags"] or list(dict.fromkeys(tag for x in temas for tag in x["tags"]))
+        return {"tarefas": tarefas, "antigas": antigas, "etiquetas": recorte.etiquetas(acervo)}
+
+    def salvar_tarefa(self, d):
+        dados = {
+            "titulo": uma_linha(d.get("titulo"), 150), "descricao": str(d.get("descricao") or "").replace("\r\n", "\n").strip()[:4000],
+            "responsavel": uma_linha(d.get("responsavel"), 60), "prazo": str(d.get("prazo") or ""),
+            "tags": list(dict.fromkeys(n for t in recorte.lista(str(d.get("etiquetas") or "")) if (n := recorte.normalizar(t.lstrip("#"))))),
+            "coluna": d.get("coluna") if d.get("coluna") in COLUNAS else "fazer",
+        }
+        if not dados["titulo"]:
+            raise Recusado(400, "Escreva o que precisa ser feito.")
+        if dados["prazo"]:
+            try:
+                date.fromisoformat(dados["prazo"])
+            except ValueError:
+                raise Recusado(400, "Confira a data do prazo.") from None
+        if not d.get("id"):
+            self.quadro.criar(dados)
+        elif not self.quadro.editar(d["id"], d.get("versao"), dados):
+            raise Recusado(409, "Este cartão foi alterado ou apagado por outra pessoa agora há pouco. Copie o seu texto, feche e abra o cartão de novo.")
+        return self.ver_quadro()
+
+    def mover_tarefa(self, d):
+        if d.get("coluna") not in COLUNAS:
+            raise Recusado(400, "Coluna desconhecida.")
+        if not self.quadro.mover(d.get("id"), d["coluna"], d.get("antes")):
+            raise Recusado(404, "Este cartão já foi apagado.")
+        return self.ver_quadro()
+
+    def apagar_tarefa(self, d):
+        self.quadro.apagar(d.get("id"))
+        return self.ver_quadro()
 
     def etiquetas(self):
         """Da mais usada para a menos usada."""
