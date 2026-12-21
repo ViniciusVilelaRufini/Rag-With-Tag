@@ -96,7 +96,14 @@ begin
     raise exception 'FALHOU: gravação direta em rag_sem_resposta';
   exception when insufficient_privilege then null; end;
 
-  -- 14. Sem etiqueta nem palavra, o título encontra; palavra genérica e tema inativo, não
+  -- 14. A expressão inteira vem antes da palavra solta
+  insert into rag_conhecimento (empresa_id, titulo, conteudo, tags, palavras) values
+    ('aaaaaaaa-0000-4000-8000-000000000000', 'A pagamento', 'x', '{X}', '{dinheiro}'),
+    ('aaaaaaaa-0000-4000-8000-000000000000', 'B reembolso', 'x', '{X}', '{dinheiro de volta}');
+  select (array_agg(titulo))[1], count(*) into txt, n from rag_perguntar('quero meu dinheiro de volta');
+  if n <> 2 or txt <> 'B reembolso' then raise exception 'FALHOU: ordem das expressões'; end if;
+
+  -- 15. Sem etiqueta nem palavra, o título encontra; palavra genérica e tema inativo, não
   insert into rag_conhecimento (empresa_id, titulo, conteudo, tags, ativo) values
     ('aaaaaaaa-0000-4000-8000-000000000000', 'Troca de produto', 'troca', '{X}', true),
     ('aaaaaaaa-0000-4000-8000-000000000000', 'Prazo de garantia', 'garantia', '{X}', false);

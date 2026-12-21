@@ -182,7 +182,8 @@ begin
         and position(' ' || public.rag_radicais(f) || ' ' in ' ' || public.rag_radicais(p_pergunta) || ' ') > 0
     ) m
     where c.ativo and m.motivos is not null
-    order by cardinality(m.motivos) desc, c.prioridade desc, c.titulo
+    -- "dinheiro de volta" vale mais que "dinheiro"
+    order by (select sum(cardinality(string_to_array(public.rag_radicais(x), ' '))) from unnest(m.motivos) x) desc, c.prioridade desc, c.titulo
     limit least(greatest(p_limite, 0), 20);
   if not found then  -- segunda tentativa: os títulos com mais palavras em comum com a pergunta
     return query

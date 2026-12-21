@@ -5,6 +5,7 @@ palavras:
   - reembolso
   - nota fiscal
   - devolução
+  - dinheiro de volta
 status: ativo
 ---
 

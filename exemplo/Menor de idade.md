@@ -6,6 +6,8 @@ palavras:
   - adolescente
   - acompanhante
   - menor
+  - filho
+  - filha
 status: ativo
 ---
 

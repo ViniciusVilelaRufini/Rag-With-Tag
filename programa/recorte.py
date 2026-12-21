@@ -1,4 +1,5 @@
 """O mecanismo: lê o acervo, recorta por etiqueta e monta o prompt. Sem dependências."""
+import functools
 import hashlib
 import json
 import os
@@ -28,6 +29,7 @@ def normalizar(tag):
     return re.sub(r"\s+", "_", sem_acento(tag).strip()).upper()
 
 
+@functools.lru_cache(maxsize=50_000)
 def radicais(texto):
     """Minúsculas, sem acento, pontuação nem plural. As mesmas regras estão em sql/instalar.sql."""
     texto = re.sub(r"[^a-z0-9]+", " ", sem_acento(texto).lower())
@@ -136,6 +138,21 @@ def versao(texto):
     return hashlib.sha256(texto.encode()).hexdigest()[:16]
 
 
+_LIDOS = {}  # caminho -> (data e tamanho, tema, erros): só relê o arquivo que mudou
+
+
+def _ler_arquivo(arquivo):
+    s = arquivo.stat()
+    marca = (s.st_mtime_ns, s.st_size, s.st_ino)
+    guardado = _LIDOS.get(str(arquivo))
+    if not guardado or guardado[0] != marca:
+        texto = arquivo.read_text(encoding="utf-8-sig")
+        tema = ler_nota(texto, unicodedata.normalize("NFC", arquivo.stem))
+        guardado = _LIDOS[str(arquivo)] = (marca, {**tema, "versao": versao(texto)}, validar(tema))
+    _, tema, erros = guardado
+    return {k: list(v) if isinstance(v, list) else v for k, v in tema.items()}, erros  # cópia: quem recebe pode mexer
+
+
 def ler_pasta(pasta):
     """Devolve (temas, problemas). Uma nota com defeito é apontada e não derruba as outras."""
     pasta, temas, problemas = Path(pasta), [], []
@@ -148,16 +165,16 @@ def ler_pasta(pasta):
     for arquivo in sorted(arquivos, key=lambda a: sem_acento(str(a.relative_to(pasta))).lower()):
         relativo = arquivo.relative_to(pasta).as_posix()
         try:
-            texto = arquivo.read_text(encoding="utf-8-sig")
+            tema, erros = _ler_arquivo(arquivo)
         except (OSError, UnicodeDecodeError):
             problemas.append({"arquivo": relativo, "erros": ["não consegui ler o arquivo"]})
             continue
-        tema = ler_nota(texto, unicodedata.normalize("NFC", arquivo.stem))
-        erros = validar(tema)
         if erros:
             problemas.append({"arquivo": relativo, "erros": erros})
         else:
-            temas.append({**tema, "arquivo": relativo, "versao": versao(texto)})
+            temas.append({**tema, "arquivo": relativo})
+    if len(_LIDOS) > 50_000:
+        _LIDOS.clear()
     return temas, problemas
 
 
@@ -195,7 +212,7 @@ def buscar(acervo, tags):
 def encontrar(acervo, pergunta):
     """Descobre os temas pela pergunta, comparando com etiquetas e palavras relacionadas.
 
-    Devolve [(tema, motivos)], os mais citados primeiro. Não usa IA: o motivo é sempre visível.
+    Devolve [(tema, motivos)], primeiro os que têm mais palavras em comum. Não usa IA: o motivo é sempre visível.
     """
     alvo = f" {radicais(pergunta)} "
     achados = []
@@ -204,7 +221,7 @@ def encontrar(acervo, pergunta):
         motivos = {radicais(f): f for f in frases if radicais(f) and f" {radicais(f)} " in alvo}
         if motivos:
             achados.append((tema, list(motivos.values())))
-    achados.sort(key=lambda a: -len(a[1]))
+    achados.sort(key=lambda a: -sum(len(radicais(m).split()) for m in a[1]))  # "dinheiro de volta" vale mais que "dinheiro"
     return achados[:LIMITE]
 
 

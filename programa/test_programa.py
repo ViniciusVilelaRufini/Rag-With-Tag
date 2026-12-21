@@ -75,6 +75,11 @@ class Recorte(unittest.TestCase):
         self.assertEqual(titulos("Qual o resultado do jogo?"), [])
         self.assertEqual(recorte.GENERICAS, {recorte.radicais(g) for g in recorte.GENERICAS})
 
+    def test_expressao_vale_mais_que_palavra_solta(self):
+        temas = [{"titulo": t, "tags": ["X"], "palavras": p, "status": "ATIVO", "conteudo": "c"} for t, p in (
+            ("Pagamento", ["dinheiro"]), ("Reembolso", ["dinheiro de volta"]))]
+        self.assertEqual([t["titulo"] for t, _ in recorte.encontrar(temas, "quero meu dinheiro de volta")], ["Reembolso", "Pagamento"])
+
     def test_lista_de_genericas_igual_no_sql(self):
         sql = (RAIZ / "sql/instalar.sql").read_text(encoding="utf-8")
         self.assertEqual(set(sql.split("regexp_split_to_array('")[1].split("'")[0].split()), recorte.GENERICAS)
@@ -94,6 +99,18 @@ class Recorte(unittest.TestCase):
         for titulo in ("../../fora", "CON", "a/b\\c", "...", "x" * 300):
             nome = recorte.nome_de_arquivo(titulo)
             self.assertTrue(nome and Path(nome).name == nome and len(nome) <= 90 and nome.upper() != "CON", titulo)
+
+    def test_mudanca_no_arquivo_vale_na_hora(self):
+        with tempfile.TemporaryDirectory() as d:
+            nota = Path(d, "a.md")
+            for texto in ("um", "dois", "tres"):
+                nota.write_text(f"---\ntags: [A]\n---\n{texto}", encoding="utf-8")
+                temas = recorte.carregar(d)
+                self.assertEqual(temas[0]["conteudo"], texto)
+                temas[0]["tags"].append("INVASORA")  # mexer no que recebeu não afeta a próxima leitura
+                self.assertEqual(recorte.carregar(d)[0]["tags"], ["A"])
+            nota.unlink()
+            self.assertEqual(recorte.carregar(d), [])
 
     def test_nota_com_defeito_nao_derruba_as_outras(self):
         with tempfile.TemporaryDirectory() as d:
