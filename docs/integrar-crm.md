@@ -68,7 +68,7 @@ A resposta traz `situacao`, e é por ela que o seu sistema deve decidir:
 | `recusada` | Nenhum tema cobre o assunto. Passe para uma pessoa. |
 | `encontrada` | Só em `/v1/recortar`: envie o `prompt` à sua IA. Se vier `recusada`, não chame a IA. |
 
-Perguntas sem resposta aparecem em **Sem resposta**, no painel.
+Perguntas sem resposta aparecem em **Aprendizado**, no painel.
 
 ### 3. Onde está o seu sistema?
 
@@ -87,6 +87,19 @@ cloudflared tunnel --url http://127.0.0.1:8766
 > **Nunca exponha a porta 8765 na internet.** Ela é a do painel.
 
 O computador precisa ficar ligado. Para atendimento que não pode parar, instale o painel em um servidor ou use o [banco com RLS](03-instalar-no-seu-sistema.md), que é o caminho para muitas empresas em produção.
+
+### 4. Conte se a resposta serviu
+
+Opcional. É assim que o uso pelo CRM também [ensina o sistema](usar-o-painel.md#o-sistema-aprende-com-o-uso):
+
+```bash
+curl http://127.0.0.1:8765/v1/retorno \
+  -H "Authorization: Bearer rag_..." \
+  -H "Content-Type: application/json" \
+  -d '{"pergunta": "Meu filho pode ir sozinho?", "tema": "Menor de idade", "ajudou": true, "usuario": "17"}'
+```
+
+`tema` é o título do tema certo. `usuario` é qualquer código de quem respondeu, para a mesma pessoa não contar duas vezes. Com `"ajudou": false`, não precisa de `tema`: a pergunta vai para o gestor.
 
 # B. O painel busca no sistema
 

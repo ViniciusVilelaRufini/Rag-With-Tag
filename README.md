@@ -50,9 +50,13 @@ O guia do dia a dia está em [docs/usar-o-painel.md](docs/usar-o-painel.md).
 
 ## Caderno de temas
 
-O caderno é onde a empresa escreve os procedimentos: lista por etiqueta, leitura e edição lado a lado, ligações entre temas, versões anteriores e um mapa de como tudo se conecta. Já vem no painel, sem instalar mais nada. [Como usar](docs/usar-o-painel.md#o-caderno-de-temas).
+O caderno é onde a empresa escreve os procedimentos: lista por etiqueta, leitura e edição lado a lado, ligações entre temas, planilha para importar e exportar, versões anteriores e um mapa de como tudo se conecta. Já vem no painel, sem instalar mais nada. [Como usar](docs/usar-o-painel.md#o-caderno-de-temas).
 
 ![Caderno com um tema aberto](docs/imagens/caderno.png)
+
+## Aprende com o uso
+
+Quando a pergunta não encontra resposta, a pessoa aponta o tema certo. Depois de três confirmações, o sistema passa a encontrá-lo sozinho, sem IA. Se aprendeu errado, desfaz. [Como funciona](docs/usar-o-painel.md#o-sistema-aprende-com-o-uso).
 
 ## Quadro de tarefas
 

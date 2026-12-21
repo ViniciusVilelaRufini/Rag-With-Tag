@@ -7,6 +7,7 @@ para um sistema de fora (veja docs/integrar-crm.md) sem expor o painel.
 """
 import argparse
 import getpass
+import hashlib
 import ipaddress
 import json
 import os
@@ -154,9 +155,27 @@ class Pedido(BaseHTTPRequestHandler):
             achou = r["situacao"] != "recusada"
             return self.enviar(200, {"situacao": "encontrada" if achou else "recusada", "prompt": r["prompt"], "resposta": "" if achou else r["resposta"],
                                      "temas": r["temas"], "motivos": r["motivos"], "tokens": {"enviados": r["enviados"], "acervo_completo": r["completo"]}})
+        if (metodo, caminho) == ("POST", "/v1/retorno"):
+            return self.enviar(200, self.retorno(empresa, self.ler_json(corpo)))
         if (metodo, caminho) == ("POST", "/v1/chat/completions"):
             return self.conversa(empresa, self.ler_json(corpo))
         raise Recusado(404, "Endereço não encontrado. Use /v1/perguntar, /v1/recortar ou /v1/chat/completions.")
+
+    @staticmethod
+    def retorno(empresa, d):
+        """O outro sistema conta se a resposta serviu. É assim que o uso pelo CRM também ensina."""
+        if not isinstance(d.get("ajudou"), bool) or not isinstance(d.get("pergunta"), str):
+            raise Recusado(400, "Envie 'pergunta' (texto) e 'ajudou' (true ou false).")
+        # Sem dizer quem respondeu, a mesma pergunta conta uma vez por dia
+        origem = str(d.get("usuario") or f"{time.strftime('%Y-%m-%d')} {recorte.radicais(d['pergunta'])}")
+        quem = "api:" + hashlib.sha256(origem.encode()).hexdigest()[:16]
+        if not d["ajudou"]:
+            empresa.nao_ajudou(d["pergunta"], quem)
+            return {"ok": True, "aprendidas": []}
+        tema = next((t for t in recorte.ativos(recorte.carregar(empresa.pasta)) if recorte.mesmo_titulo(t["titulo"], str(d.get("tema") or ""))), None)
+        if not tema:
+            raise Recusado(404, "Informe em 'tema' o título de um tema ativo.")
+        return {"ok": True, "aprendidas": empresa.confirmar(d["pergunta"][:2000], tema["arquivo"], quem)}
 
     def conversa(self, empresa, d):
         """Compatível com a API da OpenAI: o sistema só troca o endereço e a chave."""
@@ -209,7 +228,7 @@ class Pedido(BaseHTTPRequestHandler):
             raise Recusado(401, "Entre com a senha.")
         if exigido == "gestor" and self.papel != "gestor":
             raise Recusado(403, "Só o gestor pode fazer isso.")
-        resultado = funcao(self, corpo if caminho == "/api/importar" else self.ler_json(corpo))
+        resultado = funcao(self, corpo if caminho in ("/api/importar", "/api/conferir") else self.ler_json(corpo))
         return None if resultado is None else self.enviar(200, resultado)
 
     def exigir_este_computador(self, acao):
@@ -243,10 +262,10 @@ class Pedido(BaseHTTPRequestHandler):
         self.enviar(200, {"ok": True}, extras=[("Set-Cookie", "rag_sessao=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")])
 
     def r_perguntar(self, d):
-        return self.empresa.perguntar(d.get("pergunta"))
+        return self.empresa.perguntar(d.get("pergunta"), quem=self.quem)
 
     def r_nao_ajudou(self, d):
-        self.empresa.historico.lacuna(str(d.get("pergunta") or ""), "não ajudou")
+        self.empresa.nao_ajudou(d.get("pergunta"), self.quem)
         return {"ok": True}
 
     def r_resolver(self, d):
@@ -257,10 +276,32 @@ class Pedido(BaseHTTPRequestHandler):
         texto = recorte.exportar(recorte.carregar(self.empresa.pasta), self.empresa.config["empresa"])
         self.enviar(200, texto.encode(), "text/markdown; charset=utf-8", [("Content-Disposition", 'attachment; filename="acervo.md"')])
 
-    def r_modelo_csv(self, _):
-        linhas = "Título;Etiquetas;Palavras;Texto;Status\r\nPrazo de reembolso;FINANCEIRO;reembolso, devolução;O reembolso é pago em até 30 dias.;ATIVO\r\n"
-        self.enviar(200, linhas.encode("utf-8-sig"), "text/csv; charset=utf-8",
-                    [("Content-Disposition", 'attachment; filename="modelo-de-temas.csv"')])
+    def _planilha(self, nome, conteudo):
+        self.enviar(200, conteudo, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", [("Content-Disposition", f'attachment; filename="{nome}.xlsx"')])
+
+    def r_exportar(self, _):
+        self._planilha(f"temas-{self.empresa.slug}-{time.strftime('%Y-%m-%d')}", self.empresa.exportar())
+
+    def r_modelo(self, _):
+        self._planilha("modelo-de-temas", self.empresa.exportar(modelo=True))
+
+    @property
+    def quem(self):
+        """Identifica esta sessão para um voto não contar duas vezes, sem dizer quem é a pessoa."""
+        return hashlib.sha256(self.cookie().encode()).hexdigest()[:16]
+
+    def r_ajudou(self, d):
+        return {"aprendidas": self.empresa.confirmar(str(d.get("pergunta") or "")[:2000], d.get("arquivo"), self.quem)}
+
+    def r_aprender(self, d):
+        with self.empresa.trava:
+            self.empresa.config["aprender"] = bool(d.get("ligado"))
+            self.empresa.salvar_config()
+        return self.empresa.lacunas()
+
+    def r_esquecer(self, d):
+        self.empresa.esquecer(str(d.get("tema") or ""), str(d.get("termo") or ""))
+        return self.empresa.lacunas()
 
     def r_config(self, _=None):
         porta, central = self.server.server_port, self.server.central
@@ -350,9 +391,16 @@ ROTAS = {
     ("POST", "/api/temas"): ("gestor", lambda p, d: p.empresa.salvar_tema(d)),
     ("POST", "/api/versoes"): ("gestor", lambda p, d: p.empresa.versoes(d)),
     ("POST", "/api/apagar"): ("gestor", lambda p, d: p.empresa.apagar_tema(d)),
+    ("POST", "/api/ajudou"): ("equipe", Pedido.r_ajudou),
+    ("POST", "/api/apontar"): ("equipe", lambda p, d: p.empresa.apontar(d.get("pergunta"), d.get("arquivo"), p.quem)),
+    ("POST", "/api/ensinar"): ("gestor", lambda p, d: p.empresa.ensinar(d)),
+    ("POST", "/api/esquecer"): ("gestor", Pedido.r_esquecer),
+    ("POST", "/api/aprender"): ("gestor", Pedido.r_aprender),
+    ("POST", "/api/conferir"): ("gestor", lambda p, corpo: p.empresa.importar(corpo, gravar_mesmo=False)),
     ("POST", "/api/importar"): ("gestor", lambda p, corpo: p.empresa.importar(corpo)),
     ("GET", "/api/acervo.md"): ("gestor", Pedido.r_baixar),
-    ("GET", "/api/modelo.csv"): ("gestor", Pedido.r_modelo_csv),
+    ("GET", "/api/temas.xlsx"): ("gestor", Pedido.r_exportar),
+    ("GET", "/api/modelo.xlsx"): ("gestor", Pedido.r_modelo),
     ("GET", "/api/lacunas"): ("gestor", lambda p, _: p.empresa.lacunas()),
     ("POST", "/api/resolver"): ("gestor", Pedido.r_resolver),
     ("GET", "/api/config"): ("gestor", Pedido.r_config),

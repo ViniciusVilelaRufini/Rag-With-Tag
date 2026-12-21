@@ -2,9 +2,9 @@
 
 ## Primeira semana
 
-1. Apague os temas de exemplo e cadastre os 10 assuntos que a equipe mais pergunta. Já tem uma lista? Em **Temas → Importar planilha**, baixe o modelo, preencha no Excel e salve como CSV.
+1. Apague os temas de exemplo e cadastre os 10 assuntos que a equipe mais pergunta. Já tem uma lista? Em **Temas → Planilha**, baixe o modelo, preencha no Excel e importe.
 2. Em **Configurações**, crie a senha da equipe e marque **Permitir acesso de outros computadores da rede**. O painel mostra o endereço para abrir nos outros computadores.
-3. Uma vez por semana, abra **Sem resposta** e crie os temas que faltam. A pergunta sai da lista quando o tema passa a respondê-la.
+3. Uma vez por semana, abra **Aprendizado** e crie os temas que faltam. A pergunta sai da lista quando o tema passa a respondê-la.
 
 ## Como escrever um bom tema
 
@@ -36,6 +36,17 @@ As ligações servem para quem lê o caderno. A pergunta continua trazendo só o
 
 Cada tema é um arquivo `.md` em `empresas/<nome-da-empresa>`. Um arquivo sem etiqueta não é usado: aparece em **Precisam de conserto**, no começo da lista.
 
+## Planilha de temas e etiquetas
+
+Em **Temas → Planilha**, clique em **Exportar planilha**. O arquivo `.xlsx` abre no Excel, no Google Planilhas e no LibreOffice e tem duas abas:
+
+- **Temas:** uma linha por tema. Mude o que quiser e acrescente linhas para criar temas. Não mexa na coluna **Código**: é por ela que o painel reconhece o tema quando o título muda.
+- **Etiquetas:** todas as etiquetas e quantos temas usam cada uma. Preencha **Novo nome** para trocar a etiqueta em todos os temas de uma vez. Dar o mesmo nome a duas junta as duas.
+
+Para trazer de volta, escolha o arquivo e clique em **Conferir planilha**. O painel mostra o que é novo e o que muda, e só grava quando você confirmar. Se uma linha tiver erro, nada é gravado. Apagar uma linha **não** apaga o tema.
+
+Cada planilha é de uma empresa só. Também dá para importar CSV.
+
 ## Os procedimentos já estão em outro sistema?
 
 Não precisa copiar. O painel lê a API desse sistema e mantém os temas atualizados: [como ligar](integrar-crm.md#b-o-painel-busca-no-sistema).
@@ -45,6 +56,26 @@ Não precisa copiar. O painel lê a API desse sistema e mantém os temas atualiz
 Em **Configurações → Cadastrar outra empresa**, no computador do programa. A partir da segunda, a tela de entrada pede também o nome da empresa.
 
 Todos os dados ficam no mesmo computador: quem mexe nele consegue abrir as pastas de todas. A separação vale para quem entra pelo painel ou por uma chave.
+
+## O sistema aprende com o uso
+
+Quando o painel recusa uma pergunta, ele mostra os temas mais parecidos e pergunta: **Era sobre um destes?** A pessoa escolhe, vê o procedimento na hora e o sistema anota.
+
+| O que ensina | Como conta |
+|---|---|
+| Escolher o tema certo depois de uma recusa | 1 confirmação |
+| Clicar em **Ajudou** | 1 confirmação |
+| A IA encontrar o tema e responder | 1 confirmação |
+| O CRM avisar que a resposta serviu | 1 confirmação ([como enviar](integrar-crm.md#4-conte-se-a-resposta-serviu)) |
+| O gestor usar **Já existe um tema** em **Aprendizado** | Aprende na hora |
+
+Com **3 confirmações** para o mesmo tema, as palavras da pergunta viram palavras relacionadas dele. A partir daí a pergunta é respondida sem ajuda e sem gastar com IA.
+
+- **Se aprendeu errado:** com 2 avisos de **Não ajudou**, a palavra aprendida sozinha é retirada e não volta. O gestor também pode clicar em **Desfazer**.
+- **O que nunca muda sozinho:** o texto dos temas e as palavras que uma pessoa escreveu.
+- **Na dúvida, não aprende:** se a palavra já indica outro tema, ou se as pessoas apontaram temas diferentes, a decisão fica com o gestor.
+- **Repetir o clique não adianta:** cada acesso ao painel conta uma vez. Como a senha da equipe é uma só, quem sair e entrar de novo conta outra vez.
+- **Prefere decidir tudo?** Desmarque **Aprender sozinho** em **Aprendizado**. As confirmações viram sugestões.
 
 ## Quadro de tarefas
 
@@ -65,7 +96,7 @@ Como a equipe usa uma senha só, o quadro não registra quem moveu cada cartão.
 | Perguntar e avisar que não ajudou | Sim | Sim |
 | Criar, editar e mover tarefas | Sim | Sim |
 | Apagar tarefas | Sim | Não |
-| Temas, perguntas sem resposta, chaves e configurações | Sim | Não |
+| Temas, planilha, aprendizado, chaves e configurações | Sim | Não |
 | Cadastrar empresa e liberar a rede | Só no computador do programa | Não |
 
 ## Ligar uma IA (opcional)

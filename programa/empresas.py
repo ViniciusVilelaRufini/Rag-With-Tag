@@ -20,8 +20,10 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import aprendizado
 import fontes
 import modelos
+import planilha
 import recorte
 from historico import Historico
 from quadro import COLUNAS, Quadro, procedimentos
@@ -76,10 +78,11 @@ class Empresa:
         self.slug, self.pasta, self.dados = slug, Path(temas), Path(dados)
         self.pasta.mkdir(parents=True, exist_ok=True)
         self.historico = Historico(self.dados / "historico.db")
+        self.aprendizado = aprendizado.Aprendizado(self.dados / "aprendizado.db")
         self.quadro = Quadro(self.dados / "quadro.db")
         self.arquivo_config = self.dados / "config.json"
         self.trava = threading.RLock()
-        self.config = {"empresa": slug, "senhas": {}, "ia": {}, "chaves": [], "fontes": []}
+        self.config = {"empresa": slug, "senhas": {}, "ia": {}, "chaves": [], "fontes": [], "aprender": True}
         if self.arquivo_config.exists():
             self.config.update(json.loads(self.arquivo_config.read_text(encoding="utf-8")))
 
@@ -118,7 +121,7 @@ class Empresa:
             self.salvar_config()
 
     # --------------------------------------------------------- perguntas
-    def perguntar(self, pergunta, tags=None, com_ia=True, anteriores=()):
+    def perguntar(self, pergunta, tags=None, com_ia=True, anteriores=(), quem=""):
         pergunta = str(pergunta or "").strip()
         if not pergunta or len(pergunta) > 2000:
             raise Recusado(400, "Escreva uma pergunta de até 2.000 caracteres.")
@@ -142,7 +145,10 @@ class Empresa:
         if not boa:
             self.historico.lacuna(pergunta, "sem tema" if r["situacao"] == "recusada" else "tema incompleto")
         temas = [{"titulo": t["titulo"], "tags": t["tags"], "conteudo": recorte.sem_ligacoes(t["conteudo"]), "arquivo": t["arquivo"]} for t in r["temas"]]
-        return {**r, "temas": temas, "aviso": aviso, "enviados": tokens(r["prompt"]), "completo": completo}
+        if quem and tags is None and r["situacao"] == "respondida" and len(temas) == 1 and not recorte.encontrar(acervo, pergunta):
+            self.confirmar(pergunta, temas[0]["arquivo"], quem)  # a IA achou o tema: da próxima vez, talvez nem precise dela
+        proximos = [] if temas else [{"titulo": t["titulo"], "arquivo": t["arquivo"]} for t in aprendizado.proximos(acervo, pergunta)]
+        return {**r, "proximos": proximos, "temas": temas, "aviso": aviso, "enviados": tokens(r["prompt"]), "completo": completo}
 
     def lacunas(self):
         """O que já ganhou um tema sai da lista sozinho."""
@@ -152,7 +158,10 @@ class Empresa:
                 self.historico.resolver(lacuna["chave"])
             else:
                 pendentes.append(lacuna)
-        return {"lacunas": pendentes, "resumo": self.historico.resumo()}
+        for lacuna in pendentes:
+            lacuna["palavras"] = list(aprendizado.palavras_da(lacuna["pergunta"]).values())
+        temas = [{"titulo": t["titulo"], "arquivo": t["arquivo"]} for t in recorte.ativos(acervo)]
+        return {"lacunas": pendentes, "resumo": self.historico.resumo(), "temas": temas, "aprendizado": self.ver_aprendizado()}
 
     # ------------------------------------------------------------ temas
     def temas(self):
@@ -220,6 +229,8 @@ class Empresa:
             gravar(destino, recorte.escrever_nota(novo, nome))
             if antigo and antigo != destino and not (destino.exists() and antigo.exists() and antigo.samefile(destino)):
                 antigo.unlink(missing_ok=True)
+            if antigo and antigo != destino:
+                self.aprendizado.renomear(atual["arquivo"], destino.relative_to(self.pasta).as_posix())
             if antigo and not recorte.mesmo_titulo(atual["titulo"], novo["titulo"]):
                 self._renomear_ligacoes(atual["titulo"], novo["titulo"])
         return {**self.temas(), "salvo": destino.relative_to(self.pasta).as_posix()}
@@ -258,34 +269,187 @@ class Empresa:
             arquivo.unlink()
         return self.temas()
 
-    def importar(self, conteudo):
-        """Planilha CSV com título, etiquetas e texto; palavras e status são opcionais."""
+    # --------------------------------------------------------- planilha
+    COLUNAS_DA_PLANILHA = ("Título", "Etiquetas", "Palavras", "Texto", "Status", "Código")
+    LONGO = "[texto longo demais para a planilha: não será alterado]"
+
+    def exportar(self, modelo=False):
+        """Uma aba com os temas e outra com as etiquetas, para renomear em lote."""
+        temas = [] if modelo else recorte.carregar(self.pasta)
+        linhas = [[t["titulo"], ", ".join(t["tags"]), ", ".join(t["palavras"]), t["conteudo"] if len(t["conteudo"]) <= planilha.CELULA else self.LONGO,
+                   t["status"].capitalize(), t["arquivo"]] for t in temas]
+        if modelo:
+            linhas = [["Prazo de reembolso", "FINANCEIRO", "devolução, dinheiro de volta", "O reembolso é pago em até 30 dias.", "Ativo", ""]]
+        contagem = Counter(tag for t in temas for tag in t["tags"])
+        etiquetas = [["Etiqueta", "Temas", "Novo nome"]] + [[tag, str(n), ""] for tag, n in sorted(contagem.items())]
+        abas = [("Temas", (32, 24, 36, 80, 10, 36), [list(self.COLUNAS_DA_PLANILHA)] + linhas)]
+        return planilha.escrever(abas if modelo else abas + [("Etiquetas", (30, 10, 30), etiquetas)])
+
+    @staticmethod
+    def _abrir_planilha(conteudo):
+        """(linhas da aba de temas, {etiqueta: novo nome})"""
+        if conteudo[:2] == b"PK":
+            try:
+                abas = planilha.ler(conteudo)
+            except planilha.PlanilhaInvalida as erro:
+                raise Recusado(400, str(erro)) from None
+            nomes = {recorte.normalizar(n): linhas for n, linhas in abas.items()}
+            trocas = {}
+            for linha in nomes.get("ETIQUETAS", [])[1:]:
+                antiga, nova = (recorte.normalizar(linha[i]) if len(linha) > i else "" for i in (0, 2))
+                if antiga and nova and antiga != nova:
+                    trocas[antiga] = nova
+            return nomes.get("TEMAS") or next(iter(abas.values()), []), trocas
         try:
             texto = conteudo.decode("utf-8-sig")
         except UnicodeDecodeError:
-            texto = conteudo.decode("cp1252", "replace")  # como o Excel costuma salvar no Brasil
-        leitor = csv.DictReader(io.StringIO(texto), delimiter=max(";,\t", key=texto.split("\n", 1)[0].count))
-        nomes = {"TITULO": "titulo", "ETIQUETAS": "etiquetas", "TEXTO": "conteudo", "PALAVRAS": "palavras", "STATUS": "status"}
-        novos = []
+            texto = conteudo.decode("cp1252", "replace")  # como o Excel costuma salvar CSV no Brasil
         try:
-            colunas = {c: nomes[recorte.normalizar(c)] for c in leitor.fieldnames or [] if c and recorte.normalizar(c) in nomes}
-            if not {"titulo", "etiquetas", "conteudo"} <= set(colunas.values()):
-                raise Recusado(400, "A planilha precisa das colunas Título, Etiquetas e Texto. Baixe o modelo.")
-            for linha in leitor:
-                d = {destino: linha.get(origem) or "" for origem, destino in colunas.items()}
-                if any(d.values()):
-                    try:
-                        self.montar_tema(d)
-                    except Recusado as erro:
-                        raise Recusado(400, f"Linha {leitor.line_num} da planilha. {erro} Nada foi importado.") from None
-                    novos.append(d)
+            return list(csv.reader(io.StringIO(texto), delimiter=max(";,\t", key=texto.split("\n", 1)[0].count))), {}
         except csv.Error:
-            raise Recusado(400, "Não consegui ler o arquivo. Salve a planilha como CSV e tente de novo.") from None
-        if not novos:
-            raise Recusado(400, "A planilha está vazia.")
-        for d in novos:
-            self.salvar_tema(d)
-        return {"importados": len(novos)}
+            raise Recusado(400, "Não consegui ler o arquivo. Use .xlsx ou CSV.") from None
+
+    def importar(self, conteudo, gravar_mesmo=True):
+        """Atualiza os temas que já existem (pelo código ou pelo título) e cria os novos. Nunca apaga.
+        Confere a planilha inteira antes: ou entra tudo, ou nada."""
+        linhas, trocas = self._abrir_planilha(conteudo)
+        nomes = {"TITULO": "titulo", "ETIQUETAS": "etiquetas", "TEXTO": "conteudo", "PALAVRAS": "palavras", "STATUS": "status", "CODIGO": "arquivo"}
+        cabecalho = [nomes.get(recorte.normalizar(c)) for c in (linhas[0] if linhas else [])]
+        if not {"titulo", "etiquetas", "conteudo"} <= set(cabecalho):
+            raise Recusado(400, "A planilha precisa das colunas Título, Etiquetas e Texto na primeira linha. Baixe o modelo.")
+        with self.trava:
+            atuais = recorte.carregar(self.pasta)
+            por_arquivo, por_titulo = {t["arquivo"]: t for t in atuais}, {}
+            for t in atuais:
+                por_titulo.setdefault(recorte.sem_acento(t["titulo"]).lower(), t)
+            trocar = lambda tags: list(dict.fromkeys(trocas.get(t, t) for t in tags))  # noqa: E731
+            novos, mudam, iguais, vistos, presos = [], [], 0, {}, 0
+            for numero, valores in enumerate(linhas[1:], 2):
+                d = {campo: str(v) for campo, v in zip(cabecalho, valores) if campo}
+                if not any(v.strip() for v in d.values()):
+                    continue
+                atual = por_arquivo.get(d.get("arquivo", "").strip()) or por_titulo.get(recorte.sem_acento(uma_linha(d.get("titulo"), 150)).lower())
+                if atual and d.get("conteudo", "").strip() == self.LONGO:
+                    d["conteudo"] = atual["conteudo"]
+                if atual:  # coluna que não veio na planilha fica como está
+                    d = {"palavras": ", ".join(atual["palavras"]), "status": atual["status"], **d}
+                try:
+                    tema = self.montar_tema(d)
+                except Recusado as erro:
+                    raise Recusado(400, f"Linha {numero} da planilha. {erro} Nada foi importado.") from None
+                tema["tags"] = trocar(tema["tags"])
+                repetido = atual["arquivo"] if atual else recorte.sem_acento(tema["titulo"]).lower()
+                if repetido in vistos:
+                    raise Recusado(400, f"As linhas {vistos[repetido]} e {numero} da planilha são do mesmo tema: {tema['titulo']}. Deixe só uma. Nada foi importado.")
+                vistos[repetido] = numero
+                if not atual:
+                    novos.append(tema)
+                elif self._fonte_do_tema(atual) and any(atual[k] != tema[k] for k in ("titulo", "tags", "conteudo")):
+                    presos += 1  # vem da API do cliente: só palavras e status mudam aqui
+                    tema = {**tema, **{k: atual[k] for k in ("titulo", "tags", "conteudo")}}
+                if atual:
+                    if any(atual[k] != tema[k] for k in ("titulo", "tags", "palavras", "status", "conteudo")):
+                        mudam.append((atual, tema))
+                    else:
+                        iguais += 1
+            for atual in atuais if trocas else ():  # a troca de etiqueta vale também para quem não está na planilha
+                if atual["arquivo"] not in vistos and trocar(atual["tags"]) != atual["tags"] and not self._fonte_do_tema(atual):
+                    mudam.append((atual, {**atual, "tags": trocar(atual["tags"])}))
+            if not vistos and not mudam:
+                raise Recusado(400, "A planilha está vazia.")
+            resumo = {"novos": [t["titulo"] for t in novos], "iguais": iguais, "presos": presos,
+                      "mudam": [{"titulo": a["titulo"], "campos": [nome for k, nome in (("titulo", "título"), ("tags", "etiquetas"), ("palavras", "palavras"), ("conteudo", "texto"), ("status", "status")) if a[k] != t[k]]}
+                                for a, t in mudam]}
+            if gravar_mesmo:
+                for atual, tema in [(None, t) for t in novos] + mudam:
+                    self.salvar_tema({"titulo": tema["titulo"], "etiquetas": ", ".join(tema["tags"]), "palavras": ", ".join(tema["palavras"]), "conteudo": tema["conteudo"],
+                                      "status": tema["status"], **({"arquivo": atual["arquivo"], "versao": self._versao_agora(atual)} if atual else {})})
+            return resumo
+
+    def _versao_agora(self, tema):
+        """Renomear um tema reescreve as ligações nos outros, então a versão pode ter andado durante a importação."""
+        return next((t["versao"] for t in recorte.carregar(self.pasta) if t["arquivo"] == tema["arquivo"]), "")
+
+    # ------------------------------------------------------ aprendizado
+    def _tema_ativo(self, arquivo):
+        acervo = recorte.carregar(self.pasta)
+        tema = next((t for t in recorte.ativos(acervo) if t["arquivo"] == arquivo), None)
+        if not tema:
+            raise Recusado(404, "Este tema não está mais ativo.")
+        return acervo, tema
+
+    def _acrescentar(self, tema, palavras, origem):
+        self.salvar_tema({**tema, "etiquetas": ", ".join(tema["tags"]), "palavras": ", ".join(tema["palavras"] + list(palavras.values()))})
+        for termo, palavra in palavras.items():
+            self.aprendizado.marcar(tema["arquivo"], termo, palavra, origem, "ativa")
+
+    def confirmar(self, pergunta, arquivo, quem):
+        """Alguém confirmou que este tema responde à pergunta. Devolve as palavras aprendidas agora."""
+        with self.trava:
+            acervo, tema = self._tema_ativo(arquivo)
+            if recorte.encontrar(acervo, pergunta):
+                return []  # a pergunta já encontra um tema pelas palavras: nada a aprender
+            outros = aprendizado.ja_indicam(acervo, tema)
+            prontas = {}
+            for termo, palavra in aprendizado.palavras_da(pergunta).items():
+                if termo in outros or self.aprendizado.estado(arquivo, termo)[0]:
+                    continue
+                if self.aprendizado.votar(quem, arquivo, termo, palavra) >= aprendizado.VOTOS and self.config["aprender"] and not self.aprendizado.disputada(termo, arquivo):
+                    prontas[termo] = palavra
+            if prontas:
+                self._acrescentar(tema, prontas, "sozinho")
+            return list(prontas.values())
+
+    def apontar(self, pergunta, arquivo, quem):
+        """A pergunta foi recusada e a pessoa mostrou qual era o tema: responde e aprende."""
+        aprendidas = self.confirmar(str(pergunta or "")[:2000], arquivo, quem)
+        acervo, tema = self._tema_ativo(arquivo)
+        prompt = recorte.montar_prompt(pergunta, [tema])
+        return {"situacao": "procedimento", "resposta": "", "motivos": [], "aviso": "", "prompt": prompt, "enviados": tokens(prompt), "apontado": True, "aprendidas": aprendidas,
+                "completo": tokens(recorte.montar_prompt(pergunta, recorte.ativos(acervo))),
+                "temas": [{"titulo": tema["titulo"], "tags": tema["tags"], "conteudo": recorte.sem_ligacoes(tema["conteudo"]), "arquivo": tema["arquivo"]}]}
+
+    def nao_ajudou(self, pergunta, quem):
+        """Anota para o gestor e, se foi uma palavra aprendida sozinha que trouxe o tema errado, esquece."""
+        pergunta = str(pergunta or "")[:2000]
+        self.historico.lacuna(pergunta, "não ajudou")
+        with self.trava:
+            for tema, motivos in recorte.encontrar(recorte.carregar(self.pasta), pergunta):
+                for termo in {recorte.radicais(m) for m in motivos}:
+                    if self.aprendizado.estado(tema["arquivo"], termo) == ("ativa", "sozinho") and self.aprendizado.contrariar(quem, tema["arquivo"], termo) >= aprendizado.CONTRAS:
+                        self.esquecer(tema["arquivo"], termo, "desfeita")
+
+    def esquecer(self, arquivo, termo, estado="ignorada"):
+        with self.trava:
+            tema = next((t for t in recorte.carregar(self.pasta) if t["arquivo"] == arquivo), None)
+            palavra = next((p for p in (tema["palavras"] if tema else []) if recorte.radicais(p) == termo), "")
+            if palavra:
+                self.salvar_tema({**tema, "etiquetas": ", ".join(tema["tags"]), "palavras": ", ".join(p for p in tema["palavras"] if recorte.radicais(p) != termo)})
+            self.aprendizado.marcar(arquivo, termo, palavra or termo, self.aprendizado.estado(arquivo, termo)[1], estado)
+
+    def ensinar(self, d):
+        """O gestor liga uma pergunta sem resposta, ou uma sugestão, a um tema que já existe."""
+        with self.trava:
+            _, tema = self._tema_ativo(d.get("arquivo"))
+            existentes = {recorte.radicais(p) for p in tema["palavras"]}
+            novas = {termo: uma_linha(p) for p in recorte.lista(str(d.get("palavras") or "")) if (termo := recorte.radicais(p)) and termo not in existentes}
+            if d.get("pergunta") and not recorte.encontrar([{**tema, "palavras": tema["palavras"] + list(novas.values())}], str(d["pergunta"])):
+                raise Recusado(400, "Com estas palavras a pergunta ainda não encontraria o tema. Use pelo menos uma palavra ou expressão que esteja na pergunta.")
+            if novas:
+                self._acrescentar(tema, novas, "gestor")
+            if d.get("chave"):
+                self.historico.resolver(str(d["chave"]))
+        return self.lacunas()
+
+    def ver_aprendizado(self):
+        temas = {t["arquivo"]: t for t in recorte.carregar(self.pasta)}
+        tem = lambda x: x["tema"] in temas and x["termo"] in {recorte.radicais(p) for p in temas[x["tema"]]["palavras"]}  # noqa: E731
+        palavras, votos = self.aprendizado.listar()
+        titulo = lambda x: {**x, "titulo": temas[x["tema"]]["titulo"]}  # noqa: E731
+        return {"ligado": self.config["aprender"], "precisa": aprendizado.VOTOS,
+                "aprendidas": [titulo(x) for x in palavras if x["estado"] == "ativa" and tem(x)],
+                "desfeitas": [titulo(x) for x in palavras if x["estado"] == "desfeita" and x["tema"] in temas],
+                "sugestoes": [titulo(x) for x in votos if x["tema"] in temas and not tem(x)]}
 
     # ----------------------------------------------------------- quadro
     def ver_quadro(self):
@@ -446,8 +610,10 @@ class Empresa:
             destino, texto = pasta / f"{nome}.md", recorte.escrever_nota(tema, nome)
             if antigo != destino or antigo.read_text(encoding="utf-8") != texto:
                 gravar(destino, texto)
-                if antigo and antigo != destino and not (antigo.exists() and antigo.samefile(destino)):
-                    antigo.unlink(missing_ok=True)
+                if antigo and antigo != destino:
+                    self.aprendizado.renomear(antigo.relative_to(self.pasta).as_posix(), destino.relative_to(self.pasta).as_posix())
+                    if not (antigo.exists() and antigo.samefile(destino)):
+                        antigo.unlink(missing_ok=True)
         fonte.update(ultima=time.time(), erro="", aviso=aviso, total=len(novos), ignorados=ignorados)
         self.salvar_config()
 

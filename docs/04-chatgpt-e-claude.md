@@ -46,7 +46,7 @@ Ligou duas empresas no mesmo Claude? Ele enxerga as duas. Para manter separado, 
 | Quero | Como |
 |---|---|
 | Mudar um procedimento | Altere no painel. Vale na próxima pergunta. |
-| Ver o que o Claude não soube responder | Em **Sem resposta**, no painel |
+| Ver o que o Claude não soube responder | Em **Aprendizado**, no painel |
 | Ligar pelo terminal | `python instalar.py --empresa nome-da-pasta` |
 | Desligar | `python instalar.py --empresa nome-da-pasta --remover` |
 

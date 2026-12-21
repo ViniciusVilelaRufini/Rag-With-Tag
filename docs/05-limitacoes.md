@@ -14,6 +14,8 @@
 
 **Uma continuação pode não ser entendida.** O tema é escolhido pela última pergunta. "E o prazo?" sozinho não diz o assunto.
 
+**O aprendizado depende de quem confirma.** Se a equipe apontar o tema errado três vezes, ele aprende errado, até alguém avisar que não ajudou ou o gestor desfazer. Só o painel e a API aprendem; a integração por SQL, não.
+
 **Palavra comum traz tema demais.** Uma palavra relacionada como "consulta" aparece em quase toda pergunta. Prefira termos específicos.
 
 **Dentro da empresa, todos leem todos os temas.** A RLS daqui separa empresas, não setores. Para restringir por cargo, acrescente essa regra à política de leitura.

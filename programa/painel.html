@@ -109,6 +109,9 @@ main.larga { max-width:1240px }
 .mapa.muitos .no:not(.etiqueta):not(.perto) text { opacity:0 } .mapa.foco .no:not(.perto),.mapa.foco line:not(.perto) { opacity:.2 } .mapa .no:focus-visible circle,.mapa .etiqueta:focus-visible rect { stroke:var(--azul); stroke-width:4 }
 @media (max-width:860px) { .caderno { grid-template-columns:minmax(0,1fr) } .indice { position:static; max-height:none } .caderno.lendo .indice { display:none } .edicao { grid-template-columns:minmax(0,1fr) } }
 @media (min-width:861px) { .so-celular { display:none } }
+/* aprendizado */
+.secao { margin:30px 0 8px } .sem-margem { margin-top:0 } .aprendida { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:12px 0; border-top:1.5px dashed var(--regua) } .cartao > .aprendida:first-child { border-top:0; padding-top:0 } label + .aprendida { margin-top:16px } .aprendida .tag { margin:0 4px 0 0 }
+.mudancas { max-height:300px; overflow:auto; margin:10px 0; padding-left:20px }
 /* o quadro */
 .quadro { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; align-items:start; margin-top:18px }
 .coluna { min-height:220px; padding:12px; border:2px solid var(--tinta); border-radius:10px; background:var(--movel) }
@@ -257,7 +260,7 @@ function md(texto, ligar) {
 
 // ----------------------------------------------------------------- telas
 let estado, atual;
-const TELAS = { Perguntar: telaPerguntar, Quadro: telaQuadro, Temas: telaTemas, "Sem resposta": telaLacunas, "Onde usar": telaUsar, Configurações: telaConfig };
+const TELAS = { Perguntar: telaPerguntar, Quadro: telaQuadro, Temas: telaTemas, Aprendizado: telaLacunas, "Onde usar": telaUsar, Configurações: telaConfig };
 
 async function iniciar(destino = "Perguntar") {
   try { estado = await api("estado"); } catch (e) { return $("tela").replaceChildren(aviso(e.message)); }
@@ -351,9 +354,8 @@ async function telaPerguntar(inicial) {
     saida.replaceChildren(el("p", { className: "espera" }, "Procurando a etiqueta…"));
     try {
       const r = await api("perguntar", { pergunta: texto }); if (minha !== vez) return;
-      const negada = r.situacao === "recusada";
-      desenhar(negada ? "negada" : "aberta", [...new Set(r.temas.flatMap((t) => t.tags))]);
-      saida.replaceChildren(...resposta(texto, r));
+      const mostrar = (r) => { desenhar(r.situacao === "recusada" ? "negada" : "aberta", [...new Set(r.temas.flatMap((t) => t.tags))]); saida.replaceChildren(...resposta(texto, r, mostrar)); };
+      mostrar(r);
     } catch (e) { desenhar(""); saida.replaceChildren(aviso(e.message)); }
     finally { botao.disabled = false; botao.textContent = "Perguntar"; }
   }
@@ -362,14 +364,27 @@ async function telaPerguntar(inicial) {
   return [el("h1", { className: "duvida" }, el("label", { htmlFor: "pergunta" }, "Qual é ", el("em", {}, "a dúvida?"))),
     el("form", { className: "campo", onsubmit: (e) => { e.preventDefault(); perguntar(); } }, pergunta, botao), fios, gavetas, saida];
 }
-function resposta(pergunta, r) {
+function aprendeu(r, lugar, senao) {
+  if (r.aprendidas.length) lugar.replaceChildren(aviso(`O sistema aprendeu: ${r.aprendidas.join(", ")}. Da próxima vez, ele encontra este tema sozinho.`, true));
+  else if (senao) lugar.replaceChildren(el("p", { className: "suave acoes" }, senao));
+}
+// A pergunta foi recusada, mas a pessoa pode reconhecer o assunto. É daqui que o sistema mais aprende.
+function proximosTemas(pergunta, r, mostrar) {
+  if (!r.proximos?.length) return null;
+  const erro = el("div");
+  return el("div", { className: "acoes" }, el("p", { className: "suave" }, "Era sobre um destes?"),
+    el("div", { className: "linha" }, r.proximos.map((t) => { const b = el("button", { onclick: () => agir(b, erro, async () => mostrar(await api("apontar", { pergunta, arquivo: t.arquivo }))) }, t.titulo); return b; })), erro);
+}
+function resposta(pergunta, r, mostrar) {
   const gestor = estado.papel === "gestor";
   const cadastrar = gestor && el("button", { onclick: () => ir("Temas", { pergunta }) }, "Cadastrar um tema para isto");
   if (r.situacao === "recusada") return [el("div", { className: "negada" }, el("h2", {}, r.resposta),
-    el("p", {}, "Nenhuma gaveta abriu. A pergunta ficou anotada para o gestor."), cadastrar && el("div", { className: "acoes" }, cadastrar))];
+    el("p", {}, "Nenhuma gaveta abriu. A pergunta ficou anotada para o gestor."), proximosTemas(pergunta, r, mostrar), cadastrar && el("div", { className: "acoes" }, cadastrar))];
   const recado = el("div"), procedimento = (t) => el("section", {}, el("h2", {}, t.titulo), md(t.conteudo));
   const copiarBotao = el("button", { onclick: async () => { try { await copiar(r.prompt); copiarBotao.textContent = "Copiado"; } catch (e) { recado.replaceChildren(aviso(e.message)); } } }, "Copiar para usar no ChatGPT");
   const ajudou = el("button", { className: "contra", onclick: () => agir(ajudou, recado, async () => { await api("nao-ajudou", { pergunta }); }).then((erro) => { if (!erro) { ajudou.textContent = "Gestor avisado"; ajudou.disabled = true; } }) }, "Não ajudou");
+  const serviu = !r.apontado && r.temas.length === 1 && el("button", { onclick: () => agir(serviu, recado, async () => aprendeu(await api("ajudou", { pergunta, arquivo: r.temas[0].arquivo }), recado)).then((erro) => { if (!erro) { serviu.textContent = "Obrigado"; serviu.disabled = true; } }) }, "Ajudou");
+  if (r.apontado) aprendeu(r, recado, "Obrigado. Quando mais pessoas confirmarem, o sistema aprende a encontrar este tema sozinho.");
   const varios = r.temas.length > 1;
   const corpo = r.situacao === "procedimento"
     ? [el("div", { className: "suave" }, varios ? "Procedimentos usados" : "Procedimento usado"), ...r.temas.map(procedimento)]
@@ -377,7 +392,7 @@ function resposta(pergunta, r) {
       el("details", {}, el("summary", {}, varios ? `Ver os ${r.temas.length} procedimentos usados` : "Ver o procedimento usado"), r.temas.map(procedimento))];
   const porque = gestor && el("p", { className: "suave pequeno porque" }, r.motivos.length ? `Encontrado por: ${r.motivos.join(", ")}. ` : "",
     `Enviaria cerca de ${n(r.enviados)} tokens; com todos os temas seriam ${n(r.completo)} (estimativa).`);
-  return [el("article", { className: "ficha" }, r.aviso && aviso(r.aviso), corpo, el("div", { className: "botoes" }, copiarBotao, ajudou), recado, porque)];
+  return [el("article", { className: "ficha" }, r.aviso && aviso(r.aviso), corpo, el("div", { className: "botoes" }, copiarBotao, serviu, ajudou), recado, porque)];
 }
 
 const COLUNAS = { fazer: "A fazer", fazendo: "Fazendo", feito: "Feito" };
@@ -613,33 +628,64 @@ async function telaTemas(novo) {
     desenho.dataset.mapa = "sim";
   }
 
-  const arquivo = el("input", { type: "file", accept: ".csv,text/csv", "aria-label": "Planilha CSV" });
-  const importar = el("button", { onclick: () => agir(importar, recado, async () => {
-    if (!arquivo.files[0]) throw new Error("Escolha o arquivo CSV primeiro.");
-    const r = await api("importar", arquivo.files[0]); dados = await api("temas"); inicio(); arquivo.value = "";
-    recado.replaceChildren(aviso(r.importados === 1 ? "1 tema importado." : `${r.importados} temas importados.`, true)); }) }, "Importar");
+  // ----------------------------------------------------------- planilha
+  const arquivo = el("input", { type: "file", accept: ".xlsx,.csv", "aria-label": "Planilha" }), resumoDaPlanilha = el("div", { "aria-live": "polite" });
+  const conferir = el("button", { onclick: () => agir(conferir, resumoDaPlanilha, async () => {
+    const f = arquivo.files[0]; if (!f) throw new Error("Escolha a planilha primeiro.");
+    const r = await api("conferir", f), total = r.novos.length + r.mudam.length, erro = el("div");
+    const frase = [r.novos.length && `${n(r.novos.length)} ${r.novos.length === 1 ? "tema novo" : "temas novos"}`, r.mudam.length && `${n(r.mudam.length)} ${r.mudam.length === 1 ? "tema muda" : "temas mudam"}`, r.iguais && `${n(r.iguais)} sem mudança`].filter(Boolean).join(", ");
+    const importar = el("button", { className: "principal", onclick: () => agir(importar, erro, async () => {
+      await api("importar", f); dados = await api("temas"); inicio(); arquivo.value = ""; resumoDaPlanilha.replaceChildren(aviso(`Planilha importada: ${frase}.`, true)); }) }, total === 1 ? "Gravar 1 mudança" : `Gravar ${n(total)} mudanças`);
+    resumoDaPlanilha.replaceChildren(aviso(total ? `${frase}. Nada foi gravado ainda.` : "A planilha está igual ao caderno. Não há o que gravar.", true),
+      r.presos ? aviso(`${r.presos === 1 ? "1 tema vem" : `${n(r.presos)} temas vêm`} de outro sistema: título, etiquetas e texto não mudam por aqui.`) : "",
+      total ? el("ul", { className: "mudancas" }, r.novos.slice(0, 200).map((t) => el("li", {}, el("strong", {}, "Novo: "), t)), r.mudam.slice(0, 200).map((t) => el("li", {}, el("strong", {}, "Muda: "), t.titulo, el("span", { className: "suave" }, ` (${t.campos.join(", ")})`)))) : "",
+      total ? el("div", { className: "linha acoes" }, importar, el("button", { onclick: () => { resumoDaPlanilha.replaceChildren(); arquivo.value = ""; } }, "Cancelar")) : "", erro);
+  }) }, "Conferir planilha");
+  arquivo.addEventListener("change", () => resumoDaPlanilha.replaceChildren());
   busca.addEventListener("input", () => folhas.querySelector("[data-mapa]") ? mapa() : listar());
   caderno.append(el("nav", { className: "indice", "aria-label": "Temas do caderno" }, busca, indice), folhas); inicio();
   if (novo) setTimeout(() => editar(null, novo)); else if (rascunhos.has("")) recado.append(el("div", { className: "aviso certo" }, "Há um tema novo que você começou e não salvou. ", el("button", { type: "button", className: "ligacao", onclick: () => { recado.replaceChildren(); editar(null); } }, "Continuar")));
   return [el("h1", {}, "Caderno de temas"), el("div", { className: "linha" }, el("button", { className: "principal", onclick: () => editar(null) }, "Novo tema"), el("button", { onclick: mapa }, "Ver o mapa")), recado, caderno,
-    el("details", { className: "cartao" }, el("summary", {}, "Importar planilha ou baixar os temas"),
-      el("p", { className: "acoes" }, "Preencha o modelo no Excel ou no Google Planilhas e salve como CSV."),
-      el("div", { className: "linha" }, el("a", { className: "botao", href: "/api/modelo.csv" }, "Baixar modelo"), arquivo, importar),
-      el("p", { className: "acoes" }, "Todos os temas em um arquivo só:"), el("a", { className: "botao", href: "/api/acervo.md" }, "Baixar todos os temas"))];
+    el("section", { className: "cartao" }, el("h2", {}, "Planilha"), el("p", { className: "suave" }, "Baixe os temas e as etiquetas, mude tudo no Excel ou no Google Planilhas e traga de volta. Antes de gravar, você vê o que vai mudar. A importação não apaga temas."),
+      el("div", { className: "linha acoes" }, el("a", { className: "botao", href: "/api/temas.xlsx" }, "Exportar planilha"), el("a", { className: "botao", href: "/api/modelo.xlsx" }, "Baixar modelo vazio")),
+      el("div", { className: "linha acoes" }, arquivo, conferir), resumoDaPlanilha, el("p", { className: "suave pequeno acoes" }, "Para trocar o nome de uma etiqueta em todos os temas, preencha a coluna Novo nome na aba Etiquetas."),
+      el("p", { className: "suave pequeno" }, "Prefere um arquivo de texto só? ", el("a", { href: "/api/acervo.md" }, "Baixar todos os temas em .md")))];
 }
 
 async function telaLacunas() {
-  const { lacunas, resumo } = await api("lacunas"), erro = el("div");
-  const numero = (valor, nome) => el("div", {}, el("b", {}, valor), nome);
-  const lista = el("div", {}, lacunas.map((l) => { const c = el("article", { className: "cartao" }, el("h2", {}, l.pergunta),
-    el("p", { className: "suave pequeno" }, `${l.vezes === 1 ? "1 vez" : l.vezes + " vezes"} · ${l.motivo} · última em ${new Date(l.ultima * 1000).toLocaleDateString("pt-BR")}`),
-    el("div", { className: "linha" }, el("button", { onclick: () => ir("Temas", { pergunta: l.pergunta }) }, "Criar tema"),
-      el("button", { onclick: (e) => agir(e.target, erro, async () => { await api("resolver", { chave: l.chave }); c.remove(); }) }, "Já resolvi"))); return c; }));
-  return [el("h1", {}, "Perguntas sem resposta"), el("p", { className: "suave" }, "É a sua lista do que cadastrar em seguida. As perguntas são apagadas depois de 90 dias."),
-    resumo.perguntas ? el("section", { className: "cartao" }, el("p", { className: "suave pequeno" }, `Últimos ${resumo.dias} dias`), el("div", { className: "numeros" },
-      numero(n(resumo.perguntas), resumo.perguntas === 1 ? "pergunta" : "perguntas"), numero(Math.round(100 * resumo.respondidas / resumo.perguntas) + "%", "com resposta"),
-      resumo.completo ? numero(Math.round(100 * (1 - resumo.enviados / resumo.completo)) + "%", "menos tokens (estimativa)") : null)) : null,
-    erro, lacunas.length ? lista : el("p", {}, "Nenhuma pergunta pendente.")];
+  let dados = await api("lacunas"); const erro = el("div"), corpo = el("div");
+  const numero = (valor, nome) => el("div", {}, el("b", {}, valor), nome), vezes = (x, um, varios) => x === 1 ? `1 ${um}` : `${n(x)} ${varios}`;
+  function escolherTema(l, aberto) {
+    const tema = el("select", {}, el("option", { value: "" }, "Escolha o tema"), [...dados.temas].sort((a, b) => a.titulo.localeCompare(b.titulo)).map((t) => el("option", { value: t.arquivo }, t.titulo)));
+    const palavras = el("input", { value: l.palavras.join(", ") }), falha = el("div"), botao = el("button", { className: "principal" }, "Ensinar");
+    aberto.replaceChildren(el("form", { onsubmit: (e) => { e.preventDefault(); agir(botao, falha, async () => { if (!tema.value) throw new Error("Escolha o tema.");
+      dados = await api("ensinar", { chave: l.chave, pergunta: l.pergunta, arquivo: tema.value, palavras: palavras.value }); erro.replaceChildren(aviso("Aprendido. A pergunta já encontra este tema.", true)); desenhar(); }); } },
+      campo("Qual tema responde?", tema), campo("Palavras que ligam a pergunta ao tema", palavras, "Tire as que não têm a ver com o assunto."), el("div", { className: "acoes" }, botao), falha)); tema.focus();
+  }
+  function desenhar() {
+    const { lacunas, resumo, aprendizado: a } = dados;
+    const pendentes = lacunas.map((l) => { const aberto = el("div"); return el("article", { className: "cartao" }, el("h2", {}, l.pergunta),
+      el("p", { className: "suave pequeno" }, `${vezes(l.vezes, "vez", "vezes")} · ${l.motivo} · última em ${new Date(l.ultima * 1000).toLocaleDateString("pt-BR")}`),
+      el("div", { className: "linha" }, el("button", { onclick: () => ir("Temas", { pergunta: l.pergunta, palavras: l.palavras.join(", ") }) }, "Criar tema"),
+        dados.temas.length ? el("button", { onclick: () => escolherTema(l, aberto) }, "Já existe um tema") : null,
+        el("button", { onclick: (e) => agir(e.target, erro, async () => { await api("resolver", { chave: l.chave }); dados = await api("lacunas"); desenhar(); }) }, "Já resolvi")), aberto); });
+    const linhaDe = (x, detalhe, ...botoes) => el("div", { className: "aprendida" }, el("div", {}, el("span", { className: "tag" }, x.palavra), " leva a ", el("strong", {}, x.titulo), el("div", { className: "suave pequeno" }, detalhe)), el("div", { className: "linha" }, botoes));
+    const acao = (rotulo, classe, caminho, corpoDoPedido, nome) => el("button", { className: classe, "aria-label": nome, onclick: (e) => agir(e.target, erro, async () => { dados = await api(caminho, corpoDoPedido); desenhar(); }) }, rotulo);
+    const ligado = el("input", { type: "checkbox", checked: a.ligado, onchange: async () => { try { dados = await api("aprender", { ligado: ligado.checked }); erro.replaceChildren(); } catch (e) { erro.replaceChildren(aviso(e.message)); } desenhar(); } });
+    corpo.replaceChildren(...[
+      resumo.perguntas ? el("section", { className: "cartao" }, el("p", { className: "suave pequeno" }, `Últimos ${resumo.dias} dias`), el("div", { className: "numeros" },
+        numero(n(resumo.perguntas), resumo.perguntas === 1 ? "pergunta" : "perguntas"), numero(Math.round(100 * resumo.respondidas / resumo.perguntas) + "%", "com resposta"), numero(n(a.aprendidas.length), a.aprendidas.length === 1 ? "palavra aprendida" : "palavras aprendidas"),
+        resumo.completo ? numero(Math.round(100 * (1 - resumo.enviados / resumo.completo)) + "%", "menos tokens (estimativa)") : null)) : null,
+      el("h2", { className: "secao" }, "Perguntas sem resposta"), ...(pendentes.length ? pendentes : [el("p", { className: "suave" }, "Nenhuma pergunta pendente.")]),
+      a.sugestoes.length ? [el("h2", { className: "secao" }, "Está quase aprendendo"), el("section", { className: "cartao" }, a.sugestoes.map((x) => linhaDe(x, vezes(x.votos, "confirmação", "confirmações") + (a.ligado && x.votos < a.precisa ? ` de ${a.precisa}` : ""),
+        acao("Aprender já", "", "ensinar", { arquivo: x.tema, palavras: x.palavra }, `Aprender ${x.palavra}`), acao("Ignorar", "contra", "esquecer", { tema: x.tema, termo: x.termo }, `Ignorar ${x.palavra}`))))] : null,
+      el("h2", { className: "secao" }, "O que o sistema aprendeu"), el("section", { className: "cartao" },
+        el("label", { className: "sem-margem" }, ligado, "Aprender sozinho", el("small", {}, `Quando ${a.precisa} confirmações apontam o mesmo tema, as palavras da pergunta passam a levar a ele. O texto dos temas nunca muda sozinho.`)),
+        a.aprendidas.length ? a.aprendidas.map((x) => linhaDe(x, `${x.origem === "gestor" ? "ensinada pelo gestor" : "aprendida com o uso"} em ${quando(x.quando)}`, acao("Desfazer", "contra", "esquecer", { tema: x.tema, termo: x.termo }, `Desfazer ${x.palavra}`))) : el("p", { className: "suave acoes" }, "Nada ainda. O sistema aprende quando alguém clica em “Ajudou” ou aponta o tema certo."),
+        a.desfeitas.map((x) => linhaDe(x, `desfeita em ${quando(x.quando)}, porque não estava ajudando`)))].flat().filter(Boolean));
+  }
+  desenhar();
+  return [el("h1", {}, "Aprendizado"), el("p", { className: "suave" }, "O que o sistema ainda não sabe responder e o que aprendeu com o uso. As perguntas são apagadas depois de 90 dias."), erro, corpo];
 }
 
 async function telaUsar() {

@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
@@ -18,6 +19,7 @@ import instalar  # noqa: E402
 import fontes  # noqa: E402
 import modelos  # noqa: E402
 import painel  # noqa: E402
+import planilha  # noqa: E402
 import recorte  # noqa: E402
 from empresas import Central  # noqa: E402
 
@@ -302,12 +304,64 @@ class PainelHTTP(ComPainel):
         self.salvar(conteudo="Outro.")
         self.assertEqual(sorted(p.name for p in empresa.pasta.glob("Wi-Fi*")), ["Wi-Fi 2.md", "Wi-Fi.md"])
 
-    def test_importar_planilha_do_excel(self):
+    def test_importar_csv_do_excel(self):
         empresa = self.criar()
-        self.assertEqual(self.pedir("/api/importar", "Título;Etiquetas;Texto\r\nFérias;RH;Avisar com 30 dias.\r\n".encode("cp1252"))[1], {"importados": 1})
+        self.assertEqual(self.pedir("/api/importar", "Título;Etiquetas;Texto\r\nFérias;RH;Avisar com 30 dias.\r\n".encode("cp1252"))[1]["novos"], ["Férias"])
         antes = sorted(empresa.pasta.iterdir())
         codigo, r = self.pedir("/api/importar", b"Titulo;Etiquetas;Texto\nA;X;ok\nB;;sem etiqueta\n")
         self.assertEqual((codigo, "Linha 3" in r["erro"], sorted(empresa.pasta.iterdir())), (400, True, antes))
+
+    def abas(self):
+        return planilha.ler(self.pedir("/api/temas.xlsx")[1])
+
+    def test_exportar_e_importar_sem_mudar_nada(self):
+        self.criar()
+        self.salvar(titulo='=SOMA(A1) & "x" <b>', conteudo="linha 1\n\n- item\ncom _x000A_ e 🔧", palavras="a b, 123")
+        r = self.pedir("/api/conferir", self.pedir("/api/temas.xlsx")[1])[1]
+        self.assertEqual((r["novos"], r["mudam"], r["iguais"]), ([], [], 6))
+
+    def test_importar_atualiza_cria_e_nao_apaga(self):
+        empresa = self.criar()
+        self.salvar()
+        temas = self.abas()["Temas"]
+        colunas, wifi = temas[0], next(x for x in temas if x[0] == "Wi-Fi")
+        wifi[0], wifi[2] = "Rede sem fio", "wifi, internet lenta"  # renomeia pelo código
+        novo = planilha.escrever([("Temas", (9,) * 6, [colunas, wifi, ["Crachá", "portaria", "", "Pedir no RH.", "Ativo", ""]])])
+        r = self.pedir("/api/conferir", novo)[1]
+        self.assertEqual((r["novos"], r["mudam"]), (["Crachá"], [{"titulo": "Wi-Fi", "campos": ["título", "palavras"]}]))
+        self.assertTrue((empresa.pasta / "Wi-Fi.md").exists())  # conferir não grava
+        self.pedir("/api/importar", novo)
+        titulos = [t["titulo"] for t in self.pedir("/api/temas")[1]["temas"]]
+        self.assertEqual(("Rede sem fio" in titulos, "Crachá" in titulos, "Wi-Fi" in titulos, len(titulos)), (True, True, False, 7))
+        repetida = planilha.escrever([("Temas", (9,) * 6, [colunas, wifi, wifi])])
+        self.assertEqual(self.pedir("/api/importar", repetida)[0], 400)
+
+    def test_renomear_etiqueta_em_todos_os_temas(self):
+        self.criar()
+        self.salvar(etiquetas="agenda, internet")
+        abas = self.abas()
+        next(x for x in abas["Etiquetas"] if x[0] == "AGENDA")[2:] = ["Marcação de consulta"]
+        r = self.pedir("/api/importar", planilha.escrever([("Temas", (9,) * 6, abas["Temas"]), ("Etiquetas", (9,) * 3, abas["Etiquetas"])]))[1]
+        self.assertEqual(sorted(x["titulo"] for x in r["mudam"]), ["Remarcação", "Wi-Fi"])
+        self.assertEqual(self.pedir("/api/etiquetas")[1]["etiquetas"].count("AGENDA"), 0)
+        self.assertEqual(next(t for t in self.pedir("/api/temas")[1]["temas"] if t["titulo"] == "Wi-Fi")["tags"], ["MARCACAO_DE_CONSULTA", "INTERNET"])
+
+    def test_texto_longo_nao_se_perde(self):
+        self.criar()
+        self.salvar(conteudo="a" * 40_000)
+        self.pedir("/api/importar", self.pedir("/api/temas.xlsx")[1])
+        self.assertEqual(len(next(t for t in self.pedir("/api/temas")[1]["temas"] if t["titulo"] == "Wi-Fi")["conteudo"]), 40_000)
+
+    def test_planilha_estragada_ou_maliciosa(self):
+        self.criar()
+        bomba = io.BytesIO()
+        with zipfile.ZipFile(bomba, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("xl/workbook.xml", b"0" * (planilha.MAXIMO + 1))
+        entidade = io.BytesIO()
+        with zipfile.ZipFile(entidade, "w") as z:
+            z.writestr("xl/_rels/workbook.xml.rels", '<!DOCTYPE x [<!ENTITY a "b">]><x>&a;</x>')
+        for conteudo in (b"PK\x03\x04lixo", bomba.getvalue(), entidade.getvalue(), b"", b"qualquer coisa"):
+            self.assertEqual(self.pedir("/api/conferir", conteudo)[0], 400)
 
     # ------------------------------------------------------------- IA
     def test_chave_de_api_nao_vaza(self):
@@ -574,6 +628,111 @@ class QuadroDeTarefas(ComPainel):
         with mock.patch("quadro.time.time", return_value=t["mudou"] + 40 * 86400):
             r = self.empresa.ver_quadro()
         self.assertEqual((r["tarefas"], r["antigas"]), ([], 1))
+
+
+class Aprende(ComPainel):
+    """Usa a pergunta "meu cachorro pode entrar?", que nenhum tema de exemplo encontra."""
+    PERGUNTA = "meu cachorro pode entrar?"
+
+    def setUp(self):
+        super().setUp()
+        self.empresa = self.criar()
+        self.salvar(titulo="Animais de estimação", etiquetas="regras", palavras="pet", conteudo="Só cachorro-guia.")
+        self.arquivo = "Animais de estimação.md"
+
+    def sessao(self):
+        """Outra pessoa entra no painel."""
+        self.cookie = ""
+        self.pedir("/api/entrar", {"senha": "gestor-alfa"})
+
+    def perguntar(self, pergunta=None):
+        return self.pedir("/api/perguntar", {"pergunta": pergunta or self.PERGUNTA})[1]
+
+    def apontar(self, pergunta=None):
+        return self.pedir("/api/apontar", {"pergunta": pergunta or self.PERGUNTA, "arquivo": self.arquivo})[1]
+
+    def palavras(self):
+        return next(t for t in self.pedir("/api/temas")[1]["temas"] if t["arquivo"] == self.arquivo)["palavras"]
+
+    def aprender(self):
+        for _ in range(3):
+            self.sessao()
+            r = self.apontar()
+        return r
+
+    def test_recusa_oferece_temas_parecidos_e_aprende_com_a_escolha(self):
+        r = self.perguntar()
+        self.assertEqual((r["situacao"], r["proximos"]), ("recusada", [{"titulo": "Animais de estimação", "arquivo": self.arquivo}]))
+        r = self.apontar()
+        self.assertEqual((r["temas"][0]["conteudo"], r["aprendidas"]), ("Só cachorro-guia.", []))
+        self.assertEqual(self.pedir("/api/lacunas")[1]["aprendizado"]["sugestoes"][0]["votos"], 1)
+        self.aprender()
+        self.assertEqual(self.palavras(), ["pet", "cachorro", "entrar"])
+        self.assertEqual(self.perguntar()["situacao"], "procedimento")
+        self.assertEqual(self.pedir("/api/lacunas")[1]["lacunas"], [])  # saiu sozinha da lista
+
+    def test_a_mesma_pessoa_nao_conta_duas_vezes(self):
+        for _ in range(5):
+            self.assertEqual(self.apontar()["aprendidas"], [])
+        self.assertEqual(self.palavras(), ["pet"])
+
+    def test_palavra_errada_e_esquecida_sozinha_e_nao_volta(self):
+        self.aprender()
+        for _ in range(2):
+            self.sessao()
+            self.pedir("/api/nao-ajudou", {"pergunta": "a porta de entrar está quebrada"})
+        self.assertEqual(self.palavras(), ["pet", "cachorro"])
+        self.assertEqual([x["termo"] for x in self.pedir("/api/lacunas")[1]["aprendizado"]["desfeitas"]], ["entrar"])
+        self.pedir("/api/nao-ajudou", {"pergunta": "pet"})  # palavra escrita pela pessoa nunca é retirada
+        self.sessao()
+        self.pedir("/api/nao-ajudou", {"pergunta": "pet"})
+        self.assertIn("pet", self.palavras())
+
+    def test_palavra_de_outro_tema_ou_disputada_nao_e_aprendida(self):
+        self.salvar(titulo="Outro", etiquetas="outro", palavras="xis", conteudo="cachorro")
+        self.pedir("/api/apontar", {"pergunta": self.PERGUNTA, "arquivo": "Outro.md"})
+        self.aprender()
+        self.assertEqual(self.palavras(), ["pet"])  # duas respostas diferentes para a mesma palavra: decide o gestor
+
+    def test_desligado_so_sugere_e_o_gestor_decide(self):
+        self.pedir("/api/aprender", {"ligado": False})
+        self.aprender()
+        self.assertEqual(self.palavras(), ["pet"])
+        self.pedir("/api/ensinar", {"arquivo": self.arquivo, "palavras": "cachorro"})
+        r = self.pedir("/api/esquecer", {"tema": self.arquivo, "termo": "entrar"})[1]["aprendizado"]
+        self.assertEqual((self.palavras(), r["sugestoes"], [x["palavra"] for x in r["aprendidas"]]), (["pet", "cachorro"], [], ["cachorro"]))
+        self.pedir("/api/esquecer", {"tema": self.arquivo, "termo": "cachorro"})
+        self.assertEqual(self.palavras(), ["pet"])
+
+    def test_gestor_ensina_a_partir_da_pergunta(self):
+        self.perguntar()
+        lacuna = self.pedir("/api/lacunas")[1]["lacunas"][0]
+        self.assertEqual(lacuna["palavras"], ["cachorro", "entrar"])
+        d = {"chave": lacuna["chave"], "pergunta": lacuna["pergunta"], "arquivo": self.arquivo}
+        self.assertEqual(self.pedir("/api/ensinar", {**d, "palavras": "gato"})[0], 400)
+        self.assertEqual(self.pedir("/api/ensinar", {**d, "palavras": "cachorro"})[1]["lacunas"], [])
+
+    def test_aprende_com_a_ia_e_com_o_crm(self):
+        self.empresa.config["ia"] = {"provedor": "openai", "modelo": "m"}
+        with mock.patch.object(modelos, "completar", side_effect=lambda c, p, a=(): "REGRAS" if "<etiquetas>" in p else "Só cão-guia."):
+            self.assertEqual(self.perguntar()["situacao"], "respondida")
+        chave = self.empresa.criar_chave("crm")
+        corpo = {"pergunta": self.PERGUNTA, "tema": "animais de estimacao", "ajudou": True}
+        self.assertEqual(self.api("retorno", {**corpo, "usuario": "1"}, chave)[1]["aprendidas"], [])
+        self.assertEqual(self.api("retorno", {**corpo, "usuario": "2"}, chave)[1]["aprendidas"], ["cachorro", "entrar"])
+        self.assertEqual([self.api("retorno", x, chave)[0] for x in ({"pergunta": "x"}, {**corpo, "tema": "nada"})], [400, 404])
+
+    def test_renomear_o_tema_nao_perde_o_que_aprendeu(self):
+        self.aprender()
+        tema = next(t for t in self.pedir("/api/temas")[1]["temas"] if t["arquivo"] == self.arquivo)
+        self.salvar(titulo="Pets", etiquetas="regras", palavras=", ".join(tema["palavras"]), conteudo="x", arquivo=tema["arquivo"], versao=tema["versao"])
+        self.assertEqual({x["titulo"] for x in self.pedir("/api/lacunas")[1]["aprendizado"]["aprendidas"]}, {"Pets"})
+
+    def test_uma_empresa_nao_aprende_com_a_outra(self):
+        self.aprender()
+        self.criar("Clínica Beta", "gestor-beta")
+        self.assertEqual(self.pedir("/api/lacunas")[1]["aprendizado"]["aprendidas"], [])
+        self.assertEqual(self.pedir("/api/apontar", {"pergunta": self.PERGUNTA, "arquivo": self.arquivo})[0], 404)
 
 
 class Instalador(unittest.TestCase):
