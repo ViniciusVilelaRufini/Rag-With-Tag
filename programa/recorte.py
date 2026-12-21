@@ -208,6 +208,27 @@ def encontrar(acervo, pergunta):
     return achados[:LIMITE]
 
 
+# Palavras que aparecem em muitos títulos e não dizem o assunto. A mesma lista está em sql/instalar.sql.
+GENERICAS = frozenset((
+    "algum ajuda atendimento cada cliente como dentro depoi empresa estar fazer "
+    "feito geral informacao isso mesmo muito nova novo nosso onde "
+    "outro para pela pelo pessoa pode politica porque posso prazo preciso "
+    "procedimento processo qual quando quanto quem quero regra sobre tenho todo "
+    "usar voce"
+).split())
+
+
+def encontrar_pelo_titulo(acervo, pergunta):
+    """Segunda tentativa, quando nenhuma etiqueta ou palavra relacionada bate: os temas cujo título
+    tem mais palavras em comum com a pergunta. Só devolve os empatados em primeiro."""
+    def assunto(texto):
+        return {p for p in radicais(texto).split() if len(p) >= 4 and p not in GENERICAS}
+    alvo = assunto(pergunta)
+    comuns = [(tema, sorted(assunto(tema["titulo"]) & alvo)) for tema in ativos(acervo)]
+    maior = max((len(c) for _, c in comuns), default=0)
+    return [(tema, c) for tema, c in comuns if maior and len(c) == maior][:LIMITE]
+
+
 # ----------------------------------------------------------------- prompt
 def material(temas):
     return "\n\n".join(f"[{', '.join(t['tags'])}] {t['titulo']}\n{t['conteudo']}" for t in temas)
@@ -254,7 +275,7 @@ def responder(acervo, pergunta, chamar_modelo=None, tags=None):
     if tags is not None:
         temas = buscar(acervo, tags)
     else:
-        achados = encontrar(acervo, pergunta)
+        achados = encontrar(acervo, pergunta) or ([] if chamar_modelo else encontrar_pelo_titulo(acervo, pergunta))
         temas = [t for t, _ in achados]
         motivos = list(dict.fromkeys(m for _, ms in achados for m in ms))
         if not temas and chamar_modelo and etiquetas(acervo):

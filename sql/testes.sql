@@ -95,6 +95,17 @@ begin
     insert into rag_sem_resposta (empresa_id, chave, pergunta) values ('bbbbbbbb-0000-4000-8000-000000000000', 'x', 'x');
     raise exception 'FALHOU: gravação direta em rag_sem_resposta';
   exception when insufficient_privilege then null; end;
+
+  -- 14. Sem etiqueta nem palavra, o título encontra; palavra genérica e tema inativo, não
+  insert into rag_conhecimento (empresa_id, titulo, conteudo, tags, ativo) values
+    ('aaaaaaaa-0000-4000-8000-000000000000', 'Troca de produto', 'troca', '{X}', true),
+    ('aaaaaaaa-0000-4000-8000-000000000000', 'Prazo de garantia', 'garantia', '{X}', false);
+  select count(*), max(conteudo) into n, txt from rag_perguntar('como funcionam as trocas?');
+  if n <> 1 or txt <> 'troca' then raise exception 'FALHOU: busca pelo título'; end if;
+  select count(*) into n from rag_perguntar('qual o prazo do processo?');
+  if n <> 0 then raise exception 'FALHOU: palavra genérica trouxe tema'; end if;
+  select count(*) into n from rag_perguntar('tem garantia?');
+  if n <> 0 then raise exception 'FALHOU: título de tema inativo'; end if;
 end $$;
 
 reset role;

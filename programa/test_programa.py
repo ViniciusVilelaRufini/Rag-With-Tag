@@ -7,12 +7,14 @@ import sys
 import tempfile
 import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(RAIZ), str(RAIZ / "programa")]
 import instalar  # noqa: E402
+import fontes  # noqa: E402
 import modelos  # noqa: E402
 import painel  # noqa: E402
 import recorte  # noqa: E402
@@ -62,6 +64,21 @@ class Recorte(unittest.TestCase):
         self.assertIn("carteirinha", prompt)
         self.assertNotIn("reembolso", prompt)
 
+    def test_titulo_so_quando_nada_mais_bate(self):
+        titulos = lambda p: [t["titulo"] for t in recorte.responder(ACERVO, p)["temas"]]  # noqa: E731
+        temas = [{"titulo": t, "tags": ["X"], "palavras": [], "status": s, "conteudo": "c"} for t, s in (
+            ("Troca de produto", "ATIVO"), ("Prazo de troca de peças", "ATIVO"), ("Garantia", "INATIVO"))]
+        achar = lambda p: [t["titulo"] for t, _ in recorte.encontrar_pelo_titulo(temas, p)]  # noqa: E731
+        self.assertEqual(achar("como funciona a troca?"), ["Troca de produto", "Prazo de troca de peças"])
+        self.assertEqual(achar("troca de peça com defeito"), ["Prazo de troca de peças"])
+        self.assertEqual((achar("qual o prazo?"), achar("garantia"), achar("")), ([], [], []))
+        self.assertEqual(titulos("Qual o resultado do jogo?"), [])
+        self.assertEqual(recorte.GENERICAS, {recorte.radicais(g) for g in recorte.GENERICAS})
+
+    def test_lista_de_genericas_igual_no_sql(self):
+        sql = (RAIZ / "sql/instalar.sql").read_text(encoding="utf-8")
+        self.assertEqual(set(sql.split("regexp_split_to_array('")[1].split("'")[0].split()), recorte.GENERICAS)
+
     def test_nota_vai_e_volta_igual(self):
         for titulo, palavras, conteudo in (("Simples", [], "a"), ("Taxa: 10% / mês?", ["d'água", 'o "x"', "a\\b"], "---\ntags: z\n---\n# fim")):
             tema = {"titulo": titulo, "tags": ["X_Y"], "palavras": palavras, "status": "INATIVO", "conteudo": conteudo, "extras": ["created: 2026-01-01"]}
@@ -88,7 +105,7 @@ class Recorte(unittest.TestCase):
             self.assertEqual(([t["titulo"] for t in temas], [p["arquivo"] for p in problemas]), (["boa"], ["rascunho.md"]))
 
 
-class PainelHTTP(unittest.TestCase):
+class ComPainel(unittest.TestCase):
     def setUp(self):
         pasta = tempfile.TemporaryDirectory()
         self.addCleanup(pasta.cleanup)
@@ -125,6 +142,8 @@ class PainelHTTP(unittest.TestCase):
     def api(self, rota, corpo, chave, **k):
         return self.pedir("/v1/" + rota, corpo, {"Authorization": f"Bearer {chave}"}, **k)
 
+
+class PainelHTTP(ComPainel):
     # -------------------------------------------------------- acesso
     def test_portas_fechadas_sem_senha(self):
         self.criar()
@@ -295,6 +314,144 @@ class PainelHTTP(unittest.TestCase):
             fluxo = self.api("chat/completions", {"stream": True, "messages": conversa}, chave)[1].decode()
             self.assertTrue('"content": "Sim."' in fluxo and fluxo.endswith("data: [DONE]\n\n"))
         self.assertEqual(self.api("chat/completions", {"messages": []}, chave)[0], 400)
+
+
+class SistemaDoCliente:
+    """Uma API de central de ajuda falsa: exige chave, tem páginas e devolve HTML."""
+
+    def __init__(self, teste):
+        self.artigos = [{"id": n, "title": {"rendered": t}, "body": b, "labels": [{"name": e}], "draft": False} for n, t, b, e in (
+            (1, "Troca de produto", "<p>Troca em at&eacute; <b>7 dias</b>.</p><ul><li>Com nota</li></ul><script>x()</script>", "Pós-venda"),
+            (2, "Frete", "Grátis acima de R$ 200.", "Entrega"),
+            (3, "Sem texto", "", "Entrega"))]
+        self.pedidos, self.quebrada, dono = [], False, self
+
+        class Resposta(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                dono.pedidos.append((self.path, self.headers.get("X-Chave")))
+                pagina = int(self.path.partition("p=")[2] or 1)
+                codigo = 500 if dono.quebrada else 401 if self.headers.get("X-Chave") != "abc" else 302 if "/muda" in self.path else 200
+                corpo = {"meta": {"versao": 1}, "data": dono.artigos[(pagina - 1) * 2:pagina * 2]}
+                if pagina * 2 < len(dono.artigos):
+                    corpo["links"] = {"next": "http://exemplo.com/p=2" if "/foge" in self.path else f"/artigos?p={pagina + 1}"}
+                corpo = json.dumps(corpo).encode()
+                self.send_response(codigo)
+                self.send_header("Location", "/artigos")
+                self.send_header("Content-Length", str(len(corpo)))
+                self.end_headers()
+                self.wfile.write(corpo)
+
+        s = ThreadingHTTPServer(("127.0.0.1", 0), Resposta)
+        threading.Thread(target=s.serve_forever, args=(0.02,), daemon=True).start()
+        teste.addCleanup(s.server_close)
+        teste.addCleanup(s.shutdown)
+        self.base = f"http://127.0.0.1:{s.server_port}"
+        self.ligacao = {"nome": "Central de ajuda", "endereco": self.base + "/artigos", "auth": "cabecalho", "cabecalho": "X-Chave", "chave": "abc",
+                        "campos": {"titulo": "title.rendered", "conteudo": "body", "tags": "labels", "id": "id"}, "intervalo": 1}
+
+
+class ApiDoCliente(ComPainel):
+    def setUp(self):
+        super().setUp()
+        self.empresa, self.cliente = self.criar(), SistemaDoCliente(self)
+
+    def ligar(self, **k):
+        return self.pedir("/api/fonte", {**self.cliente.ligacao, **k})
+
+    def tema(self, titulo):
+        return next((t for t in self.pedir("/api/temas")[1]["temas"] if t["titulo"] == titulo), None)
+
+    def test_descobre_os_campos_sozinho(self):
+        r = self.pedir("/api/fonte-testar", self.cliente.ligacao)[1]
+        self.assertEqual((r["total"], r["sugestao"]), (2, {"titulo": "title.rendered", "conteudo": "body", "tags": "labels", "palavras": "", "id": "id"}))
+        self.assertEqual(self.pedir("/api/config")[1]["fontes"], [])
+
+    def test_traz_todas_as_paginas_e_responde(self):
+        codigo, r = self.ligar()
+        self.assertEqual((codigo, r["fontes"][0]["total"], r["fontes"][0]["ignorados"]), (200, 2, 1))
+        self.assertNotIn("abc", json.dumps(r["fontes"]))
+        tema = self.pedir("/api/perguntar", {"pergunta": "como faço a troca?"})[1]["temas"][0]
+        self.assertEqual((tema["conteudo"], tema["tags"]), ("Troca em até 7 dias.\n\n- Com nota", ["POS-VENDA"]))
+        self.assertTrue((self.empresa.pasta / "Central de ajuda" / "Frete.md").exists())
+        self.assertIsNotNone(self.tema("Prazo de reembolso"))  # os temas que já existiam ficam
+
+    def test_atualizar_muda_apaga_e_preserva_as_palavras(self):
+        r = self.ligar()[1]
+        troca = self.tema("Troca de produto")
+        r = self.pedir("/api/temas", {**troca, "etiquetas": "outra", "conteudo": "adulterado", "palavras": "devolver, defeito"})
+        self.assertEqual(r[0], 200)
+        self.assertEqual((self.tema("Troca de produto")["tags"], "adulterado" in str(r[1])), (["POS-VENDA"], False))
+        (self.empresa.pasta / "Central de ajuda" / "Minha nota.md").write_text("---\ntags: [x]\n---\nminha", encoding="utf-8")
+        self.cliente.artigos[0]["title"]["rendered"] = "Trocas e devoluções"
+        del self.cliente.artigos[1]
+        identificador = self.pedir("/api/config")[1]["fontes"][0]["id"]
+        self.assertEqual(self.pedir("/api/fonte-atualizar", {"id": identificador})[0], 200)
+        self.assertEqual(self.tema("Trocas e devoluções")["palavras"], ["devolver", "defeito"])
+        self.assertEqual((self.tema("Frete"), self.tema("Troca de produto")), (None, None))
+        self.assertIsNotNone(self.tema("Minha nota"))
+
+    def test_api_fora_do_ar_mantem_os_temas(self):
+        identificador = self.ligar()[1]["fontes"][0]["id"]
+        for estrago in ("quebrada", "vazia"):
+            if estrago == "quebrada":
+                self.cliente.quebrada = True
+            else:
+                self.cliente.quebrada, self.cliente.artigos = False, [{"outro": 1}]
+            self.assertIn(self.pedir("/api/fonte-atualizar", {"id": identificador})[0], (400, 502))
+            self.assertIsNotNone(self.tema("Frete"), estrago)
+            self.assertTrue(self.pedir("/api/config")[1]["fontes"][0]["erro"])
+
+    def test_atualiza_sozinho_quando_vence(self):
+        self.ligar()
+        antes = len(self.cliente.pedidos)
+        self.empresa.atualizar_vencidas()
+        self.assertEqual(len(self.cliente.pedidos), antes)
+        self.empresa.config["fontes"][0]["ultima"] -= 3601
+        self.empresa.atualizar_vencidas()
+        self.assertGreater(len(self.cliente.pedidos), antes)
+
+    def test_apagar_e_desligar(self):
+        identificador = self.ligar()[1]["fontes"][0]["id"]
+        frete = self.tema("Frete")
+        self.assertEqual(self.pedir("/api/apagar", frete)[0], 409)
+        self.pedir("/api/fonte-desligar", {"id": identificador})
+        self.assertEqual(self.pedir("/api/apagar", frete)[0], 200)
+
+    def test_chave_do_cliente_nao_vai_para_outro_servidor(self):
+        r = self.ligar(endereco=self.cliente.base + "/foge")[1]["fontes"][0]
+        self.assertIn("outro endereço", r["aviso"])
+        r["endereco"] = "http://localhost:1/x"
+        with self.assertRaises(fontes.ErroDaFonte):  # sem a chave guardada, para antes de chamar
+            fontes._cabecalhos(self.empresa.ler_fonte(r, True))
+        self.assertEqual(self.ligar(endereco=self.cliente.base + "/muda")[0], 502)
+
+    def test_erros_claros_e_nada_pela_metade(self):
+        antes = sorted(self.empresa.pasta.rglob("*"))
+        for k, texto in (({"chave": "errada"}, "não aceitou a chave"), ({"campos": {}}, "título"), ({"nome": ""}, "nome"), ({"endereco": "ftp://x"}, "https://"),
+                         ({"campos": {"titulo": "nada", "conteudo": "body", "tags": "labels"}}, "nenhum item"), ({"chave": "a\r\nX: 1"}, "Confira a chave")):
+            codigo, r = self.ligar(**k)
+            self.assertTrue(codigo >= 400 and texto in r["erro"], (k, codigo, r))
+        self.assertEqual((sorted(self.empresa.pasta.rglob("*")), self.empresa.config["fontes"]), (antes, []))
+
+    def test_rede_interna_so_pelo_computador_do_programa(self):
+        for endereco in ("http://127.0.0.1/x", "http://169.254.169.254/latest", "https://[::1]/"):
+            with self.assertRaises(fontes.ErroDaFonte):
+                fontes.conferir_endereco(endereco, False)
+        with self.assertRaises(fontes.ErroDaFonte):
+            fontes.conferir_endereco("http://8.8.8.8/x", True)  # internet sem criptografia
+        fontes.conferir_endereco("https://8.8.8.8/x", False)
+
+    def test_formatos_comuns(self):
+        airtable = {"records": [{"id": "r1", "fields": {"Nome": "A", "Descrição": "x"}}], "offset": "it"}
+        itens = fontes.achar_lista(airtable)
+        s = fontes.sugerir(fontes.campos(itens))
+        self.assertEqual((s["titulo"], s["conteudo"], s["id"], fontes._tem_mais(airtable, 1)), ("fields.Nome", "fields.Descrição", "id", True))
+        self.assertEqual(fontes._proxima([], '<https://a.com/?page=2>; rel="next", <https://a.com/?page=9>; rel="last"'), "https://a.com/?page=2")
+        self.assertEqual(fontes.sugerir({"categories": "3, 5", "name": "x"})["tags"], "")
+        self.assertEqual(fontes.sem_html("se a < b e c > d"), "se a < b e c > d")
 
 
 class Instalador(unittest.TestCase):

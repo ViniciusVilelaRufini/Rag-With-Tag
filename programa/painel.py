@@ -23,11 +23,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fontes  # noqa: E402
 import modelos  # noqa: E402
 import recorte  # noqa: E402
 from empresas import SESSAO, Central, Recusado, uma_linha  # noqa: E402
 
 PAGINA = Path(__file__).with_name("painel.html")
+LETRAS = {p.name: p for p in Path(__file__).with_name("fontes-tipograficas").glob("*.woff2")}
 INSTRUCOES = recorte.RAIZ / "prompts" / "projeto.md"
 MAXIMO = 5 * 1024 * 1024
 
@@ -55,11 +57,11 @@ class Pedido(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def enviar(self, codigo, corpo, tipo="application/json; charset=utf-8", extras=()):
+    def enviar(self, codigo, corpo, tipo="application/json; charset=utf-8", extras=(), guardar=False):
         if not isinstance(corpo, bytes):
             corpo = json.dumps(corpo, ensure_ascii=False).encode()
         self.send_response(codigo)
-        for nome, valor in (("Content-Type", tipo), ("Content-Length", str(len(corpo))), ("Cache-Control", "no-store"),
+        for nome, valor in (("Content-Type", tipo), ("Content-Length", str(len(corpo))), ("Cache-Control", "max-age=604800" if guardar else "no-store"),
                             ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"),
                             ("Referrer-Policy", "no-referrer"), *extras):
             self.send_header(nome, valor)
@@ -116,7 +118,7 @@ class Pedido(BaseHTTPRequestHandler):
             codigo, mensagem = erro.codigo, str(erro)
         except recorte.AcervoInvalido as erro:
             codigo, mensagem = 422, str(erro)
-        except modelos.ErroDoModelo as erro:
+        except (modelos.ErroDoModelo, fontes.ErroDaFonte) as erro:
             codigo, mensagem = 502, str(erro)
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             return None
@@ -191,10 +193,12 @@ class Pedido(BaseHTTPRequestHandler):
             raise Recusado(403, "Endereço não reconhecido.")
         if metodo == "GET" and caminho == "/":
             nonce = secrets.token_urlsafe(16)
-            politica = (f"default-src 'none'; connect-src 'self'; img-src data:; form-action 'none'; base-uri 'none'; "
+            politica = (f"default-src 'none'; connect-src 'self'; img-src data:; font-src 'self'; form-action 'none'; base-uri 'none'; "
                         f"script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'")
             return self.enviar(200, PAGINA.read_text(encoding="utf-8").replace("{{nonce}}", nonce).encode(),
                                "text/html; charset=utf-8", [("Content-Security-Policy", politica)])
+        if metodo == "GET" and caminho.startswith("/letras/") and caminho[8:] in LETRAS:
+            return self.enviar(200, LETRAS[caminho[8:]].read_bytes(), "font/woff2", guardar=True)
         exigido, funcao = ROTAS.get((metodo, caminho), (None, None))
         if not funcao:
             raise Recusado(404, "Não encontrado.")
@@ -278,6 +282,21 @@ class Pedido(BaseHTTPRequestHandler):
         self.empresa.apagar_chave(d.get("id"))
         return self.r_config()
 
+    def r_fonte_testar(self, d):
+        return self.empresa.testar_fonte(d, self.neste_computador)
+
+    def r_fonte(self, d):
+        self.empresa.salvar_fonte(d, self.neste_computador)
+        return self.r_config()
+
+    def r_fonte_atualizar(self, d):
+        self.empresa.atualizar_fonte(d.get("id"))
+        return self.r_config()
+
+    def r_fonte_desligar(self, d):
+        self.empresa.desligar_fonte(d.get("id"))
+        return self.r_config()
+
     def r_ligar_claude(self, _):
         self.exigir_este_computador("Ligue ao Claude")
         with TRAVA_INSTALADOR:
@@ -321,6 +340,7 @@ ROTAS = {
     ("POST", "/api/entrar"): (None, Pedido.r_entrar),
     ("POST", "/api/sair"): (None, Pedido.r_sair),
     ("POST", "/api/perguntar"): ("equipe", Pedido.r_perguntar),
+    ("GET", "/api/etiquetas"): ("equipe", lambda p, _: p.empresa.etiquetas()),
     ("POST", "/api/nao-ajudou"): ("equipe", Pedido.r_nao_ajudou),
     ("GET", "/api/temas"): ("gestor", lambda p, _: p.empresa.temas()),
     ("POST", "/api/temas"): ("gestor", lambda p, d: p.empresa.salvar_tema(d)),
@@ -335,6 +355,10 @@ ROTAS = {
     ("POST", "/api/ia"): ("gestor", Pedido.r_ia),
     ("POST", "/api/chave"): ("gestor", Pedido.r_chave),
     ("POST", "/api/apagar-chave"): ("gestor", Pedido.r_apagar_chave),
+    ("POST", "/api/fonte-testar"): ("gestor", Pedido.r_fonte_testar),
+    ("POST", "/api/fonte"): ("gestor", Pedido.r_fonte),
+    ("POST", "/api/fonte-atualizar"): ("gestor", Pedido.r_fonte_atualizar),
+    ("POST", "/api/fonte-desligar"): ("gestor", Pedido.r_fonte_desligar),
     ("POST", "/api/ligar-claude"): ("gestor", Pedido.r_ligar_claude),
     ("POST", "/api/geral"): ("gestor", Pedido.r_geral),
 }
@@ -389,6 +413,17 @@ def trocar_senha(central):
     print("Senha trocada.")
 
 
+def manter_atualizado(central):
+    """Busca de tempos em tempos os temas que vêm da API do cliente."""
+    while True:
+        for empresa in list(central.empresas.values()):
+            try:
+                empresa.atualizar_vencidas()
+            except Exception as erro:  # noqa: BLE001 - uma empresa com problema não para as outras
+                print(f"Erro ao atualizar {empresa.slug}: {erro!r}", file=sys.stderr)
+        time.sleep(60)
+
+
 def main():
     opcoes = argparse.ArgumentParser(description="Abre o painel do RAG with TAG.")
     opcoes.add_argument("--porta", type=int, default=8765)
@@ -417,6 +452,7 @@ def main():
         porta_api = 0
         print(f"Aviso: a porta {args.porta + 1} está ocupada. A API continua disponível na porta {args.porta}.")
 
+    threading.Thread(target=manter_atualizado, args=(central,), daemon=True).start()
     primeira = True
     while True:
         try:

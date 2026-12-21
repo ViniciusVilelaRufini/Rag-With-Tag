@@ -156,8 +156,18 @@ language sql stable security invoker set search_path = '' as $$
   limit least(greatest(p_limite, 0), 20)
 $$;
 
+-- Palavras que aparecem em muitos títulos e não dizem o assunto. A mesma lista está em programa/recorte.py.
+create or replace function rag_privado.genericas() returns text[]
+language sql immutable set search_path = '' as $$
+  select regexp_split_to_array('algum ajuda atendimento cada cliente como dentro depoi empresa estar fazer
+      feito geral informacao isso mesmo muito nova novo nosso onde
+      outro para pela pelo pessoa pode politica porque posso prazo preciso
+      procedimento processo qual quando quanto quem quero regra sobre tenho todo
+      usar voce', '\s+')
+$$;
+
 -- Descobre o tema pela própria pergunta, sem IA: compara com etiquetas e palavras
--- relacionadas. Se nada bater, anota a pergunta para o gestor.
+-- relacionadas e, se nada bater, com os títulos. Sem resultado, anota a pergunta para o gestor.
 create or replace function rag_perguntar(p_pergunta text, p_limite integer default 5)
 returns table (titulo text, conteudo text, tags text[], motivos text[])
 language plpgsql volatile security invoker set search_path = '' as $$
@@ -174,6 +184,19 @@ begin
     where c.ativo and m.motivos is not null
     order by cardinality(m.motivos) desc, c.prioridade desc, c.titulo
     limit least(greatest(p_limite, 0), 20);
+  if not found then  -- segunda tentativa: os títulos com mais palavras em comum com a pergunta
+    return query
+      with alvo as (select distinct p from regexp_split_to_table(public.rag_radicais(p_pergunta), '\s+') p
+                    where length(p) >= 4 and p <> all (rag_privado.genericas())),
+      comuns as (
+        select c.titulo, c.conteudo, c.tags, c.prioridade,
+               array(select p from alvo where p = any (string_to_array(public.rag_radicais(c.titulo), ' ')) order by p) as palavras
+        from public.rag_conhecimento c where c.ativo)
+      select k.titulo, k.conteudo, k.tags, k.palavras from comuns k
+      where cardinality(k.palavras) > 0 and cardinality(k.palavras) = (select max(cardinality(x.palavras)) from comuns x)
+      order by k.prioridade desc, k.titulo
+      limit least(greatest(p_limite, 0), 20);
+  end if;
   if not found then
     perform rag_privado.anotar_sem_resposta(p_pergunta);
   end if;
@@ -207,6 +230,6 @@ grant select, delete on rag_sem_resposta to authenticated;
 revoke all on function rag_buscar(text[], integer), rag_perguntar(text, integer), rag_normalizar(text[]), rag_radicais(text) from public, anon;
 grant execute on function rag_buscar(text[], integer), rag_perguntar(text, integer), rag_normalizar(text[]), rag_radicais(text) to authenticated;
 revoke all on all functions in schema rag_privado from public, anon, authenticated;
-grant execute on function rag_privado.empresa_atual(), rag_privado.e_gestor(), rag_privado.anotar_sem_resposta(text) to authenticated;
+grant execute on function rag_privado.empresa_atual(), rag_privado.e_gestor(), rag_privado.genericas(), rag_privado.anotar_sem_resposta(text) to authenticated;
 
 commit;

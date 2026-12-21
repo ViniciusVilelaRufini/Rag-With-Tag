@@ -1,18 +1,27 @@
 # Ligar um CRM ou outro sistema
 
-O seu sistema pergunta, o painel devolve a resposta usando só os temas da empresa. Não precisa trocar de sistema.
+Funciona nos dois sentidos, e dá para usar os dois juntos:
 
-## 1. Gere uma chave
+| | Quem fornece a API | Para quê |
+|---|---|---|
+| [**A. O sistema pergunta ao painel**](#a-o-sistema-pergunta-ao-painel) | Nós | O CRM envia a pergunta e recebe a resposta |
+| [**B. O painel busca no sistema**](#b-o-painel-busca-no-sistema) | O cliente | Os procedimentos já estão no sistema dele, e o painel os lê de lá |
 
-No painel, abra **Onde usar → CRM ou outro sistema**, dê um nome e clique em **Gerar chave**. Copie na hora: ela não aparece de novo.
+E se o cliente já tem a própria IA? Em **Configurações → Inteligência artificial**, escolha **Outro compatível com a OpenAI** e informe o endereço e a chave dela.
+
+# A. O sistema pergunta ao painel
+
+### 1. Gere uma chave
+
+No painel, abra **Onde usar → CRM ou outro sistema → O sistema pergunta ao painel**, dê um nome e clique em **Gerar chave**. Copie na hora: ela não aparece de novo.
 
 - A chave dá acesso a **uma empresa só**. Atende várias? Gere uma em cada.
 - Guarde-a no **servidor** do seu sistema, nunca no navegador ou no aplicativo do cliente.
 - Vazou ou não usa mais? Apague no painel. Para de funcionar na hora.
 
-## 2. Escolha como ligar
+### 2. Escolha como ligar
 
-### O sistema já usa a API da OpenAI
+#### O sistema já usa a API da OpenAI
 
 Troque só o endereço e a chave:
 
@@ -31,7 +40,7 @@ Quem escreve a resposta é a IA ligada em **Configurações**. Sem nenhuma, volt
 
 O tema é escolhido pela **última** mensagem. Uma continuação como "e o prazo?" pode não encontrar nada: envie a pergunta completa. São aceitas só mensagens de texto; ferramentas (`tools`), imagens e ajustes como `temperature` são ignorados.
 
-### O sistema faz chamadas HTTP
+#### O sistema faz chamadas HTTP
 
 Serve para CRMs com webhook ou ação HTTP, n8n, Make e código próprio.
 
@@ -61,7 +70,7 @@ A resposta traz `situacao`, e é por ela que o seu sistema deve decidir:
 
 Perguntas sem resposta aparecem em **Sem resposta**, no painel.
 
-## 3. Onde está o seu sistema?
+### 3. Onde está o seu sistema?
 
 | O sistema roda | Endereço |
 |---|---|
@@ -79,8 +88,41 @@ cloudflared tunnel --url http://127.0.0.1:8766
 
 O computador precisa ficar ligado. Para atendimento que não pode parar, instale o painel em um servidor ou use o [banco com RLS](03-instalar-no-seu-sistema.md), que é o caminho para muitas empresas em produção.
 
+# B. O painel busca no sistema
+
+Serve quando os procedimentos ou as perguntas frequentes já estão em um CRM, ERP ou central de ajuda.
+
+1. Peça a quem cuida do sistema o **endereço da API** que lista os artigos e uma **chave só de leitura**.
+2. No painel, abra **Onde usar → CRM ou outro sistema → O painel busca no sistema**.
+3. Preencha e clique em **Ler a API**. O painel mostra os campos que encontrou, com um exemplo de cada, e sugere qual é o título, o procedimento e a etiqueta.
+4. Confira, escolha de quanto em quanto tempo buscar de novo e salve.
+
+| O que acontece | Como fica |
+|---|---|
+| O texto muda no sistema | Muda aqui na próxima busca |
+| O item some no sistema | Sai daqui, com cópia em `dados/<empresa>/copias` |
+| A API sai do ar | Os últimos temas continuam valendo, e o painel mostra o erro |
+| O item não tem etiqueta | Usa a **etiqueta para quem não tiver**. Sem ela, fica de fora, e o painel conta quantos |
+| Quero melhorar a busca | Edite as **palavras relacionadas** no painel. Elas são mantidas quando o tema é atualizado |
+
+O painel **só lê**: não altera nada no sistema do cliente.
+
+### O que a API precisa ter
+
+- Responder a um `GET` com **JSON** que tenha uma lista de itens. HTML dentro do texto é limpo.
+- Acesso por token (Bearer), chave em um cabeçalho, usuário e senha, ou aberto. **OAuth com login na tela não funciona.**
+- Listas longas: o painel segue o link da próxima página (`next`, `links.next` ou o cabeçalho `Link`). Com outro tipo de paginação, ele avisa que há mais itens. Aumente o limite no próprio endereço, como `?per_page=100`.
+- **Rascunhos:** se a API os devolver, filtre no endereço, como `?status=published`.
+
+### Segurança
+
+- A chave fica em `dados/<empresa>/config.json`, só neste computador. Não aparece no painel nem segue para outro servidor.
+- Pela internet, só `https://`. API na rede interna só pode ser ligada no computador do programa.
+
+Isso serve para **procedimentos**. Dados de um cliente específico, como o status de um pedido, mudam a cada momento e não devem virar tema.
+
 ## O que foi testado
 
-Os endereços são testados automaticamente no Windows, no Mac e no Linux, com uma IA simulada. A compatibilidade foi conferida com a biblioteca oficial da OpenAI em Python. Nenhum CRM específico foi testado.
+Os endereços são testados automaticamente no Windows, no Mac e no Linux, com uma IA simulada. A compatibilidade foi conferida com a biblioteca oficial da OpenAI em Python. A leitura da API do cliente é testada com um sistema simulado, com chave, páginas e HTML. **Nenhum CRM específico foi testado.**
 
 [← Usar o painel](usar-o-painel.md) · [Início](../README.md)

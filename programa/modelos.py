@@ -21,7 +21,7 @@ class _SemRedirecionar(urllib.request.HTTPRedirectHandler):
         return None  # evita reenviar a chave para outro endereço
 
 
-_ABRIR = urllib.request.build_opener(_SemRedirecionar).open
+abrir_sem_redirecionar = urllib.request.build_opener(_SemRedirecionar).open
 
 
 def _chamar(config, caminho, corpo=None, espera=60):
@@ -36,7 +36,7 @@ def _chamar(config, caminho, corpo=None, espera=60):
         cabecalhos["Authorization"] = f"Bearer {chave}"
     dados = json.dumps(corpo).encode() if corpo is not None else None
     try:
-        with _ABRIR(urllib.request.Request(base + caminho, dados, cabecalhos), timeout=espera) as r:
+        with abrir_sem_redirecionar(urllib.request.Request(base + caminho, dados, cabecalhos), timeout=espera) as r:
             return json.load(r)
     except urllib.error.HTTPError as erro:
         raise ErroDoModelo({

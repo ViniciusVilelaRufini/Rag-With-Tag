@@ -15,8 +15,11 @@ import secrets
 import shutil
 import threading
 import time
+from collections import Counter
 from pathlib import Path
+from urllib.parse import urlsplit
 
+import fontes
 import modelos
 import recorte
 from historico import Historico
@@ -73,7 +76,7 @@ class Empresa:
         self.historico = Historico(self.dados / "historico.db")
         self.arquivo_config = self.dados / "config.json"
         self.trava = threading.RLock()
-        self.config = {"empresa": slug, "senhas": {}, "ia": {}, "chaves": []}
+        self.config = {"empresa": slug, "senhas": {}, "ia": {}, "chaves": [], "fontes": []}
         if self.arquivo_config.exists():
             self.config.update(json.loads(self.arquivo_config.read_text(encoding="utf-8")))
 
@@ -152,6 +155,8 @@ class Empresa:
     def temas(self):
         temas, problemas = recorte.ler_pasta(self.pasta)
         for t in temas:
+            fonte = self._fonte_do_tema(t)
+            t["fonte"] = fonte["nome"] if fonte else ""
             t.pop("extras")
         return {"temas": temas, "problemas": problemas}
 
@@ -192,8 +197,12 @@ class Empresa:
         return nome
 
     def salvar_tema(self, d):
-        novo = self.montar_tema(d)
         with self.trava:
+            fonte = self._fonte_do_tema(self._atual(d)) if d.get("arquivo") else None
+            if fonte:  # o que veio da API é da API; aqui só se melhora a busca
+                original = self._atual(d)
+                d = {**d, "titulo": original["titulo"], "etiquetas": ", ".join(original["tags"]), "conteudo": original["conteudo"]}
+            novo = self.montar_tema(d)
             antigo = None
             if d.get("arquivo"):
                 atual = self._atual(d)
@@ -209,7 +218,10 @@ class Empresa:
 
     def apagar_tema(self, d):
         with self.trava:
-            arquivo = self.pasta / self._atual(d)["arquivo"]
+            tema = self._atual(d)
+            if fonte := self._fonte_do_tema(tema):
+                raise Recusado(409, f"Este tema vem de {fonte['nome']} e voltaria na próxima atualização. Para não usá-lo, desmarque Ativo.")
+            arquivo = self.pasta / tema["arquivo"]
             self._guardar_copia(arquivo)
             arquivo.unlink()
         return self.temas()
@@ -243,12 +255,151 @@ class Empresa:
             self.salvar_tema(d)
         return {"importados": len(novos)}
 
+    def etiquetas(self):
+        """Da mais usada para a menos usada."""
+        contagem = Counter(tag for t in recorte.ativos(recorte.carregar(self.pasta)) for tag in t["tags"])
+        return {"etiquetas": [tag for tag, _ in contagem.most_common()]}
+
+    # ------------------------------------------- temas vindos da API do cliente
+    def _fonte_do_tema(self, tema):
+        pasta = tema["arquivo"].rpartition("/")[0]
+        if not any(x.startswith("origem:") for x in tema["extras"]):
+            return None
+        return next((f for f in self.config["fontes"] if f["pasta"] == pasta), None)
+
+    def achar_fonte(self, identificador):
+        fonte = next((f for f in self.config["fontes"] if f["id"] == identificador), None)
+        if not fonte:
+            raise Recusado(404, "Esta ligação não existe mais.")
+        return fonte
+
+    def ler_fonte(self, d, neste_computador):
+        atual = self.achar_fonte(d["id"]) if d.get("id") else {}
+        nova = {**atual, "nome": uma_linha(d.get("nome"), 60), "endereco": str(d.get("endereco") or "").strip(), "auth": str(d.get("auth") or ""),
+                "cabecalho": str(d.get("cabecalho") or "").strip(), "chave": str(d.get("chave") or "").strip(),
+                "etiqueta": recorte.normalizar(uma_linha(d.get("etiqueta"), 60)),
+                "campos": {k: str((d.get("campos") or {}).get(k) or "") for k in fontes.PALPITES},
+                "intervalo": d.get("intervalo") if d.get("intervalo") in (0, 1, 6, 24) else 24}
+        if nova["auth"] not in ("", "bearer", "basic", "cabecalho"):
+            raise Recusado(400, "Escolha como a API confere o acesso.")
+        # Como na IA: a chave guardada nunca acompanha a troca de endereço
+        servidor = lambda f: urlsplit(f.get("endereco", ""))[:2]  # noqa: E731
+        if nova["auth"] and not nova["chave"] and (servidor(atual), atual.get("auth")) == (servidor(nova), nova["auth"]):
+            nova["chave"] = atual["chave"]
+        fontes.conferir_endereco(nova["endereco"], neste_computador)
+        return nova
+
+    def testar_fonte(self, d, neste_computador):
+        """Lê a primeira página e mostra o que encontrou. Não grava nada."""
+        fonte = self.ler_fonte(d, neste_computador)
+        itens, aviso = fontes.ler(fonte, so_primeira=True)
+        achados = fontes.campos(itens)
+        if not achados:
+            raise Recusado(400, "A API respondeu, mas não encontrei uma lista de itens nela.")
+        return {"campos": achados, "sugestao": fontes.sugerir(achados), "total": len(itens), "aviso": aviso}
+
+    def salvar_fonte(self, d, neste_computador):
+        fonte = self.ler_fonte(d, neste_computador)
+        if not fonte["nome"]:
+            raise Recusado(400, "Dê um nome para a ligação, como o do sistema.")
+        if not (fonte["campos"]["titulo"] and fonte["campos"]["conteudo"]):
+            raise Recusado(400, "Escolha qual campo é o título e qual é o procedimento.")
+        if not (fonte["campos"]["tags"] or fonte["etiqueta"]):
+            raise Recusado(400, "Escolha o campo da etiqueta ou escreva uma etiqueta para todos.")
+        lidos = fontes.ler(fonte)  # só salva se funcionar
+        with self.trava:
+            if fonte.get("id"):
+                self.config["fontes"][[f["id"] for f in self.config["fontes"]].index(self.achar_fonte(fonte["id"])["id"])] = fonte
+            else:
+                base = recorte.nome_de_arquivo(fonte["nome"])
+                pasta, n = base, 2
+                while (self.pasta / pasta).exists():
+                    pasta, n = f"{base} {n}", n + 1
+                (self.pasta / pasta).mkdir()
+                fonte.update(id=secrets.token_hex(4), pasta=pasta)
+                self.config["fontes"].append(fonte)
+            try:
+                self._gravar_fonte(fonte, *lidos)
+            except Recusado:
+                if not d.get("id"):  # não deixa para trás uma ligação que nunca funcionou
+                    self.config["fontes"].remove(fonte)
+                    self.salvar_config()
+                    (self.pasta / fonte["pasta"]).rmdir()
+                raise
+
+    def atualizar_fonte(self, identificador):
+        """Busca de novo. Se a API falhar, os temas que já estavam continuam valendo."""
+        fonte = self.achar_fonte(identificador)
+        try:
+            lidos = fontes.ler(fonte)
+        except fontes.ErroDaFonte as erro:
+            with self.trava:
+                fonte.update(ultima=time.time(), erro=str(erro))
+                self.salvar_config()
+            raise
+        with self.trava:
+            self._gravar_fonte(self.achar_fonte(identificador), *lidos)
+
+    def _gravar_fonte(self, fonte, itens, aviso):
+        pasta, existentes, novos, ignorados = self.pasta / fonte["pasta"], {}, {}, 0
+        pasta.mkdir(exist_ok=True)
+        for arquivo in pasta.glob("*.md"):
+            nota = recorte.ler_nota(arquivo.read_text(encoding="utf-8-sig", errors="replace"), arquivo.stem)
+            origem = next((x for x in nota["extras"] if x.startswith("origem:")), None)
+            if origem:  # notas que a pessoa criou nesta pasta não têm origem e nunca são tocadas
+                existentes[origem] = (arquivo, nota)
+        for item in itens:
+            lido = fontes.montar(item, fonte["campos"], fonte["etiqueta"])
+            origem = f"origem: {json.dumps(lido['id'] or lido['titulo'], ensure_ascii=False)}"
+            antes = existentes.get(origem, (None, {"palavras": [], "status": "ATIVO"}))[1]
+            try:
+                tema = self.montar_tema({"titulo": lido["titulo"], "etiquetas": ", ".join(lido["tags"]), "conteudo": lido["conteudo"],
+                                         "palavras": ", ".join(dict.fromkeys(antes["palavras"] + lido["palavras"])), "status": antes["status"]})
+            except Recusado:
+                ignorados += 1
+                continue
+            novos[origem] = {**tema, "extras": [origem]}
+        if not novos:
+            fonte.update(ultima=time.time(), erro="A API não trouxe nenhum item com título, procedimento e etiqueta. Os temas anteriores foram mantidos.")
+            self.salvar_config()
+            raise Recusado(400, fonte["erro"])
+        for origem, (arquivo, _) in existentes.items():
+            if origem not in novos:
+                self._guardar_copia(arquivo)
+                arquivo.unlink()
+        for origem, tema in novos.items():
+            antigo, nota = existentes.get(origem, (None, {}))
+            nome = antigo.stem if antigo and nota["titulo"] == tema["titulo"] else self._nome_livre(pasta, tema["titulo"], antigo)
+            destino, texto = pasta / f"{nome}.md", recorte.escrever_nota(tema, nome)
+            if antigo != destino or antigo.read_text(encoding="utf-8") != texto:
+                gravar(destino, texto)
+                if antigo and antigo != destino and not (antigo.exists() and antigo.samefile(destino)):
+                    antigo.unlink(missing_ok=True)
+        fonte.update(ultima=time.time(), erro="", aviso=aviso, total=len(novos), ignorados=ignorados)
+        self.salvar_config()
+
+    def desligar_fonte(self, identificador):
+        """Os temas ficam, e passam a ser editáveis aqui."""
+        with self.trava:
+            self.config["fontes"].remove(self.achar_fonte(identificador))
+            self.salvar_config()
+
+    def atualizar_vencidas(self):
+        for fonte in list(self.config["fontes"]):
+            if fonte["intervalo"] and time.time() - fonte.get("ultima", 0) >= fonte["intervalo"] * 3600:
+                try:
+                    self.atualizar_fonte(fonte["id"])
+                except (fontes.ErroDaFonte, Recusado):
+                    pass  # o erro fica guardado e aparece no painel
+
     # ----------------------------------------------------- configurações
     def ver_config(self):
         ia = self.config["ia"]
         return {
             "empresa": self.config["empresa"], "tem_equipe": "equipe" in self.config["senhas"], "pasta": str(self.pasta.resolve()),
             "chaves": [{k: c[k] for k in ("id", "nome", "criada")} for c in self.config["chaves"]],
+            "fontes": [{**{k: f.get(k, "") for k in ("id", "nome", "endereco", "auth", "cabecalho", "campos", "etiqueta", "intervalo", "ultima",
+                                                     "total", "ignorados", "aviso", "erro")}, "tem_chave": bool(f.get("chave"))} for f in self.config["fontes"]],
             "ia": {**{k: ia.get(k, "") for k in ("provedor", "modelo", "endereco")}, "tem_chave": bool(ia.get("chave"))},
         }
 

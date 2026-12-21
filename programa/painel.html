@@ -5,58 +5,123 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Consulta de procedimentos</title>
 <style nonce="{{nonce}}">
-:root { --fundo:#f3f5f4; --papel:#fff; --tinta:#17231f; --suave:#5a6a64; --linha:#d5ddd9; --verde:#0b6650; --verde-claro:#dff0ea; --sobre:#fff; --alerta:#8f3b12; --alerta-fundo:#fcebe1; color-scheme:light dark }
-@media (prefers-color-scheme:dark) { :root { --fundo:#111816; --papel:#1a2320; --tinta:#e6edea; --suave:#9fb0a9; --linha:#33403b; --verde:#6fcfb2; --verde-claro:#1f3b33; --sobre:#0c1a16; --alerta:#f3b48f; --alerta-fundo:#3a241a } }
+@font-face { font-family:"Instrument Serif"; src:url(/letras/instrument-serif-latin-400-normal.woff2) format("woff2"); font-display:swap }
+@font-face { font-family:"Instrument Serif"; font-style:italic; src:url(/letras/instrument-serif-latin-400-italic.woff2) format("woff2"); font-display:swap }
+@font-face { font-family:"IBM Plex Sans"; src:url(/letras/ibm-plex-sans-latin-400-normal.woff2) format("woff2"); font-display:swap }
+@font-face { font-family:"IBM Plex Sans"; font-weight:500; src:url(/letras/ibm-plex-sans-latin-500-normal.woff2) format("woff2"); font-display:swap }
+@font-face { font-family:"IBM Plex Sans"; font-weight:600; src:url(/letras/ibm-plex-sans-latin-600-normal.woff2) format("woff2"); font-display:swap }
+@font-face { font-family:"IBM Plex Mono"; font-weight:500; src:url(/letras/ibm-plex-mono-latin-500-normal.woff2) format("woff2"); font-display:swap }
+@font-face { font-family:"IBM Plex Mono"; font-weight:600; src:url(/letras/ibm-plex-mono-latin-600-normal.woff2) format("woff2"); font-display:swap }
+:root { --papel:#F5F3EE; --ponto:rgba(30,34,39,.1); --painel:#FCFBF8; --tinta:#1E2227; --tinta2:#555A61; --regua:#CFC9BC; --movel:#EAE5DB; --vao:#3A3F46; --azul:#2F5FD0; --azul-claro:#E2E9FB; --laranja:#DD5F1B; --laranja-texto:#B0450C; --sombra:#1E2227; --botao:#1E2227; --botao-texto:#FCFBF8; color-scheme:light;
+  --serifa:"Instrument Serif","Iowan Old Style",Georgia,serif; --mono:"IBM Plex Mono","Cascadia Mono",Consolas,Menlo,monospace; --corpo:"IBM Plex Sans","Segoe UI",system-ui,sans-serif }
+@media (prefers-color-scheme:dark) { :root { --papel:#15181D; --ponto:rgba(236,232,222,.11); --painel:#1E2228; --tinta:#ECE8DE; --tinta2:#B4B6B8; --regua:#454B54; --movel:#262B32; --vao:#0B0D10; --azul:#93B3FF; --azul-claro:#24314F; --laranja:#F58A4B; --laranja-texto:#FFA36B; --sombra:#8D9299; --botao:#ECE8DE; --botao-texto:#15181D; color-scheme:dark } }
 * { box-sizing:border-box }
 [hidden] { display:none !important }
-body { margin:0; background:var(--fundo); color:var(--tinta); font:16px/1.55 system-ui,"Segoe UI",Roboto,sans-serif }
-header { background:var(--papel); border-bottom:1px solid var(--linha) }
-.faixa { max-width:860px; margin:auto; padding:0 16px }
-header .faixa { display:flex; flex-wrap:wrap; align-items:center; gap:0 20px }
-header strong { padding:14px 0; margin-right:auto; overflow-wrap:anywhere }
-nav { display:flex; flex-wrap:wrap }
-nav button { background:none; border:0; border-bottom:3px solid transparent; border-radius:0; color:var(--suave); padding:13px 10px }
-nav button[aria-current=page] { color:var(--tinta); border-color:var(--verde) }
-main { max-width:860px; margin:auto; padding:28px 16px 64px }
-h1 { font-size:1.6rem; line-height:1.2; margin:0 0 6px; text-wrap:balance }
-h2 { font-size:1.1rem; margin:0 0 4px }
-p { margin:0 0 12px; max-width:68ch }
-.suave { color:var(--suave) }
+body { margin:0; min-height:100vh; background:var(--papel) radial-gradient(circle at 1px 1px,var(--ponto) 1px,transparent 0) 0 0/22px 22px; color:var(--tinta); font:16px/1.55 var(--corpo) }
+/* topo */
+header { background:var(--papel); border-bottom:1.5px solid var(--tinta) }
+.faixa { max-width:960px; margin:auto; padding:8px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px }
+.marca { display:flex; align-items:center; gap:8px; font:600 16px var(--mono); white-space:nowrap }
+.quem { display:flex; align-items:center; gap:4px; min-width:0 }
+#empresa { color:var(--tinta2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#sair { min-height:44px; padding:0 10px; border:0; background:none; font:500 16px var(--corpo); text-decoration:underline; text-underline-offset:4px }
+nav { max-width:960px; margin:auto; padding:0 6px; display:flex; flex-wrap:wrap }
+nav button { min-height:44px; background:none; border:0; border-bottom:4px solid transparent; border-radius:0; color:var(--tinta2); padding:0 10px; font:500 15px var(--mono) }
+nav button:hover { transform:none; color:var(--tinta) }
+nav button[aria-current=page] { color:var(--tinta); border-color:var(--laranja) }
+main { max-width:960px; margin:auto; padding:clamp(20px,3.4vw,44px) 16px 64px }
+main:focus { outline:none }
+/* texto */
+h1 { margin:0 0 8px; font:400 clamp(38px,4.4vw,52px)/1.05 var(--serifa); letter-spacing:-.01em; text-wrap:balance }
+h2 { margin:0 0 4px; font:400 clamp(26px,2.6vw,30px)/1.12 var(--serifa); overflow-wrap:anywhere }
+p { margin:0 0 12px; max-width:68ch; text-wrap:pretty }
+a { color:inherit }
+.suave { color:var(--tinta2) }
 .pequeno { font-size:.9rem }
-.cartao { background:var(--papel); border:1px solid var(--linha); border-radius:10px; padding:18px; margin:14px 0 }
 .texto { white-space:pre-wrap; overflow-wrap:anywhere; max-width:68ch }
-label { display:block; font-weight:600; margin:14px 0 4px }
-label small { display:block; font-weight:400; color:var(--suave) }
-input,select,textarea { width:100%; font:inherit; color:inherit; background:var(--papel); border:1px solid var(--suave); border-radius:8px; padding:10px 12px }
+ol { padding-left:22px; margin:8px 0 } li { margin:8px 0 }
+pre { background:var(--movel); border:1.5px solid var(--regua); border-radius:6px; padding:12px; margin:10px 0; font:500 .85rem/1.55 var(--mono); white-space:pre-wrap; overflow-wrap:anywhere }
+/* peças */
+.cartao { background:var(--painel); border:1.5px solid var(--tinta); border-radius:10px; padding:20px clamp(16px,2.4vw,28px); margin:16px 0 }
+.inativo { border-style:dashed; border-color:var(--tinta2); background:transparent }
+.inativo h2,.inativo .texto { color:var(--tinta2) }
+.estreito { max-width:470px; margin:5vh auto }
+label { display:block; font-weight:600; margin:16px 0 4px }
+label small { display:block; font-weight:400; font-size:.9rem; color:var(--tinta2) }
+input,select,textarea { width:100%; min-height:48px; font:inherit; color:inherit; background:var(--painel); border:1.5px solid var(--tinta); border-radius:6px; padding:10px 12px }
+input:disabled,select:disabled,textarea:disabled { border-color:var(--regua); color:var(--tinta2); background:var(--movel) }
+::placeholder { color:var(--tinta2); opacity:1 }
 textarea { min-height:130px; resize:vertical }
-input[type=checkbox] { width:18px; height:18px; margin:0 8px 0 0; vertical-align:-3px }
-input[type=file] { border:0; padding:0; background:none }
-button,.botao { font:inherit; font-weight:600; cursor:pointer; border:1px solid var(--linha); border-radius:8px; background:var(--papel); color:var(--tinta); padding:9px 15px; text-decoration:none; display:inline-block }
-button:hover,.botao:hover { border-color:var(--verde) }
-.principal { background:var(--verde); border-color:var(--verde); color:var(--sobre) }
-button:disabled { opacity:.55; cursor:default }
-:focus-visible { outline:3px solid var(--verde); outline-offset:2px }
+input[type=checkbox],input[type=radio] { width:20px; height:20px; min-height:0; margin:0 8px 0 0; vertical-align:-4px; accent-color:var(--azul) }
+input[type=file] { border:0; padding:8px 0; background:none }
+button,.botao { font:500 16px var(--mono); cursor:pointer; min-height:48px; border:1.5px solid var(--tinta); border-radius:6px; background:var(--painel); color:var(--tinta); padding:0 16px; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; transition:transform .15s }
+button:hover:enabled,.botao:hover { transform:translateY(-1px) }
+.principal { background:var(--botao); border-color:var(--botao); color:var(--botao-texto); font-weight:600 }
+.contra { border-color:var(--laranja-texto); color:var(--laranja-texto) }
+button:disabled { opacity:.6; cursor:default }
+:focus-visible { outline:3px solid var(--azul); outline-offset:3px }
+summary { cursor:pointer; font-weight:600; min-height:32px }
 .linha { display:flex; flex-wrap:wrap; gap:10px; align-items:center }
 .linha > input { flex:1 1 260px; width:auto }
-.acoes { margin-top:16px }
-.tag { display:inline-block; background:var(--verde-claro); color:var(--tinta); font-size:.8rem; font-weight:600; padding:2px 10px 2px 18px; border-radius:3px 5px 5px 3px; clip-path:polygon(9px 0,100% 0,100% 100%,9px 100%,0 50%); margin:0 6px 6px 0; overflow-wrap:anywhere }
-.inativo { opacity:.62 }
-.aviso { background:var(--alerta-fundo); color:var(--alerta); border-radius:8px; padding:10px 14px; margin:12px 0; white-space:pre-wrap; overflow-wrap:anywhere }
-.certo { background:var(--verde-claro); color:var(--tinta) }
-.numeros { display:flex; flex-wrap:wrap; gap:8px 34px }
-.numeros b { display:block; font-size:1.5rem; font-variant-numeric:tabular-nums }
-.estreito { max-width:430px; margin:6vh auto }
-pre { background:var(--fundo); border:1px solid var(--linha); border-radius:8px; padding:12px; margin:10px 0; overflow-x:auto; font-size:.85rem; white-space:pre-wrap; overflow-wrap:anywhere }
-.escolhas { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; border:0; padding:0; margin:18px 0 }
-.escolhas label { margin:0; border:1px solid var(--linha); border-radius:10px; background:var(--papel); padding:14px; cursor:pointer }
-.escolhas label:has(:checked) { border-color:var(--verde); box-shadow:inset 0 0 0 1px var(--verde) }
-.escolhas input { width:18px; height:18px; margin:0 8px 0 0; vertical-align:-3px }
+.acoes { margin-top:18px }
+.tag { display:inline-flex; align-items:center; gap:7px; max-width:100%; min-height:30px; padding:0 7px; margin:4px 8px 6px 0; border:1.5px solid var(--azul); border-radius:4px; background:var(--painel); color:var(--azul); font:600 14px var(--mono); overflow-wrap:anywhere }
+.tag::before,.tag::after,.rotulo::before,.rotulo::after { content:""; flex:none; width:4px; height:4px; border-radius:50%; background:currentColor }
+.marca .tag { margin:0; min-height:26px; gap:5px; padding:0 5px; font-size:16px }
+.inativo .tag { border-color:var(--tinta2); color:var(--tinta2); background:none }
+.aviso { border:1.5px dashed var(--laranja); border-radius:8px; background:var(--painel); padding:12px 16px; margin:14px 0; white-space:pre-wrap; overflow-wrap:anywhere }
+.aviso[role=alert] { color:var(--laranja-texto) }
+.certo { border:1.5px solid var(--azul); background:var(--azul-claro) }
+.numeros { display:flex; flex-wrap:wrap; gap:8px 40px }
+.numeros b { display:block; font:400 44px/1 var(--serifa); font-variant-numeric:tabular-nums }
+.escolhas { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; border:0; padding:0; margin:20px 0 }
+.escolhas label { margin:0; border:1.5px solid var(--tinta); border-radius:6px; background:var(--painel); box-shadow:0 3px 0 var(--sombra); padding:16px; cursor:pointer }
+.escolhas label:has(:checked) { border-color:var(--azul); background:var(--azul-claro); box-shadow:0 3px 0 var(--azul) }
+.escolhas label:has(:focus-visible) { outline:3px solid var(--azul); outline-offset:3px }
 .escolhas small { margin-top:4px }
-ol { padding-left:22px; margin:8px 0 } li { margin:8px 0 }
+/* a pergunta e as gavetas */
+.duvida { margin:0 0 clamp(14px,1.8vw,22px); font-size:clamp(44px,5.4vw,68px); line-height:1 }
+.duvida label { display:inline; margin:0; font-weight:400 } .duvida em { color:var(--laranja) }
+.campo { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px; border:1.5px solid var(--tinta); border-radius:10px; background:var(--painel) }
+.campo:focus-within { outline:3px solid var(--azul); outline-offset:3px }
+.campo textarea { flex:999 1 280px; min-width:0; min-height:0; padding:6px 10px; border:0; background:none; font-size:22px; line-height:1.35; resize:none; outline:none }
+.campo button { flex:1 0 160px; min-height:56px; font-size:18px }
+.fios { position:relative; height:40px } .fios svg { display:block; width:100%; height:40px }
+.fios path { fill:none; stroke:var(--tinta2); stroke-width:1.2; stroke-dasharray:7 5; vector-effect:non-scaling-stroke }
+.fios path.ligado { stroke:var(--laranja); stroke-width:2.4 }
+.fios .tronco { display:none; width:4px; margin:auto }
+.fios .xis { position:absolute; left:50%; bottom:-4px; width:26px; height:26px; margin-left:-13px; z-index:3 }
+.fios .xis circle { fill:var(--papel); stroke:var(--laranja); stroke-width:2 } .fios .xis path { stroke:var(--laranja); stroke-width:2.4; stroke-dasharray:none; stroke-linecap:round }
+.gavetas { position:relative; z-index:2; display:flex; flex-wrap:wrap-reverse; gap:12px; padding:12px; border:2px solid var(--tinta); border-radius:10px; background:var(--movel) }
+.vao { position:relative; flex:1 1 150px; min-width:0; height:84px; border-radius:6px; background:var(--vao) }
+.folha { position:absolute; left:12px; right:20px; top:6px; height:40px; border-radius:3px 3px 0 0; background:var(--regua) } .folha + .folha { left:18px; right:12px; top:13px; background:var(--painel) }
+.frente { position:absolute; inset:0; padding:0 8px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; border:1.5px solid var(--tinta); border-radius:6px; background:var(--painel); box-shadow:0 3px 0 var(--sombra); transition:transform .35s cubic-bezier(.3,.7,.3,1) }
+.rotulo { display:flex; align-items:center; gap:7px; max-width:100%; height:32px; padding:0 7px; border:1.5px solid var(--tinta2); border-radius:4px; background:var(--painel); font:600 15px var(--mono) }
+.rotulo span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.puxador { width:40px; height:5px; border-radius:3px; background:var(--tinta2) }
+.aberta .frente { transform:translateY(28px); background:var(--azul-claro); border-color:var(--azul); box-shadow:0 3px 0 var(--azul) }
+.aberta .rotulo { border-color:var(--azul); color:var(--azul) } .aberta .puxador { background:var(--azul) }
+.procurando .frente { animation:olhar 1.5s ease-in-out infinite }
+.procurando .vao:nth-child(2) .frente { animation-delay:.25s } .procurando .vao:nth-child(3) .frente { animation-delay:.5s } .procurando .vao:nth-child(4) .frente { animation-delay:.75s }
+@keyframes olhar { 0%,60%,100% { transform:none } 25% { transform:translateY(12px) } }
+.procurando path.ligado { animation:andar 1.2s linear infinite } @keyframes andar { to { stroke-dashoffset:-24 } }
+.saida { position:relative; z-index:1 }
+.ficha { margin:-4px clamp(8px,1.8vw,24px) 0; padding:46px clamp(16px,2.4vw,32px) 20px; border:1.5px solid var(--tinta); border-radius:0 0 10px 10px; background:var(--painel) }
+.ficha h2 { font-size:clamp(28px,2.8vw,34px) }
+.ficha .texto { margin-top:14px; font-size:clamp(20px,1.9vw,23px); line-height:1.45 }
+.ficha section + section { margin-top:24px; padding-top:20px; border-top:1.5px dashed var(--regua) }
+.ficha details .texto { font-size:1rem; margin-top:4px } .ficha details { margin-top:18px } .ficha details h2 { font-size:24px; margin-top:12px }
+.ficha .botoes { display:flex; flex-wrap:wrap; gap:10px; margin-top:20px; padding-top:18px; border-top:1.5px dashed var(--regua) }
+.ficha .porque { margin:16px 0 0 }
+.dica { margin:24px 0 0; max-width:560px; font:italic 26px/1.2 var(--serifa); color:var(--laranja-texto) }
+.espera { margin:24px 0 0; font:32px/1.15 var(--serifa) }
+.negada { margin-top:24px; padding:20px clamp(16px,2.4vw,28px); border:1.5px dashed var(--laranja); border-radius:10px; background:var(--painel) }
+.negada h2 { font-size:clamp(30px,3vw,38px) } .negada p { margin:8px 0 0; color:var(--tinta2); font-size:18px }
+@media (max-width:700px) { .fios .ramos { display:none } .fios .tronco { display:block } .aberta { order:-1 } .rotulo { font-size:13px } nav button { padding:0 8px; font-size:14px } }
+@media (prefers-reduced-motion:reduce) { .procurando .frente,.procurando path.ligado { animation:none } .frente,button,.botao { transition:none } }
 </style>
 </head>
 <body>
-<header id="topo" hidden><div class="faixa"><strong id="empresa"></strong><nav id="menu" aria-label="Seções"></nav></div></header>
+<header><div class="faixa"><div class="marca"><span>RAG with</span><span class="tag">TAG</span></div><div class="quem"><span id="empresa"></span><button id="sair" type="button" hidden>Sair</button></div></div><nav id="menu" aria-label="Seções" hidden></nav></header>
 <main id="tela" tabindex="-1"></main>
 <script nonce="{{nonce}}">
 "use strict";
@@ -103,7 +168,7 @@ async function copiar(texto) {
   const ok = document.execCommand("copy"); t.remove();
   if (!ok) throw new Error("Não consegui copiar. Selecione o texto e use Ctrl+C.");
 }
-const n = (x) => x.toLocaleString("pt-BR");
+const n = (x) => x.toLocaleString("pt-BR"), quando = (s) => new Date(s * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
 // ----------------------------------------------------------------- telas
 let estado, atual;
@@ -113,12 +178,11 @@ async function iniciar(destino = "Perguntar") {
   try { estado = await api("estado"); } catch (e) { return $("tela").replaceChildren(aviso(e.message)); }
   document.title = (estado.empresa ? estado.empresa + ": " : "") + "Consulta de procedimentos";
   $("empresa").textContent = estado.empresa;
-  $("topo").hidden = !estado.papel;
+  $("sair").hidden = !estado.papel; $("menu").hidden = estado.papel !== "gestor";
   if (!estado.configurado) return telaPrimeira();
   if (!estado.papel) return telaEntrar();
   const nomes = estado.papel === "gestor" ? Object.keys(TELAS) : ["Perguntar"];
-  $("menu").replaceChildren(...nomes.map((nome) => el("button", { onclick: () => ir(nome) }, nome)),
-    el("button", { onclick: async () => { await api("sair", {}); iniciar(); } }, "Sair"));
+  $("menu").replaceChildren(...nomes.map((nome) => el("button", { onclick: () => ir(nome) }, nome)));
   ir(destino);
 }
 async function ir(nome, ...dados) {
@@ -155,29 +219,77 @@ function telaEntrar() {
   (empresa || senha).focus();
 }
 
-function telaPerguntar() {
-  const pergunta = el("input", { maxLength: 2000, autocomplete: "off", "aria-label": "Pergunta", placeholder: "Ex.: quais documentos levar para o exame?", "data-foco": "" });
-  const botao = el("button", { className: "principal" }, "Perguntar"), erro = el("div"), saida = el("div", { "aria-live": "polite" });
-  const form = el("form", { className: "linha", onsubmit: (e) => { e.preventDefault(); agir(botao, erro, async () => {
-    saida.replaceChildren(); const texto = pergunta.value; saida.replaceChildren(...resposta(texto, await api("perguntar", { pergunta: texto }))); }); } }, pergunta, botao);
-  return [el("h1", {}, "O que você precisa saber?"), el("p", { className: "suave" }, "A resposta vem só dos procedimentos cadastrados pela empresa."), form, erro, saida];
+const GAVETAS = 4;
+function svg(nome, atributos, ...filhos) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", nome);
+  for (const [k, v] of Object.entries(atributos)) e.setAttribute(k, v);
+  e.append(...filhos); return e;
+}
+async function telaPerguntar() {
+  const { etiquetas } = await api("etiquetas");
+  const pergunta = el("textarea", { id: "pergunta", rows: 2, maxLength: 2000, placeholder: "Ex.: Aceitam plano de saúde? O que levo?", "data-foco": "" });
+  const botao = el("button", { className: "principal" }, "Perguntar"), fios = el("div", { className: "fios", "aria-hidden": "true" });
+  const gavetas = el("div", { className: "gavetas", role: "group", "aria-label": "Etiquetas da empresa" }), saida = el("div", { className: "saida", "aria-live": "polite" });
+  let vistas = etiquetas.slice(0, GAVETAS);
+  // modo: "" parado, "procurando", "aberta" ou "negada"
+  function desenhar(modo, abertas = []) {
+    if (abertas.length) { // a gaveta que abriu precisa estar à vista, mesmo que não seja das mais usadas
+      const fora = abertas.filter((t) => !vistas.includes(t)), manter = vistas.filter((t) => abertas.includes(t));
+      const novas = fora.slice(0, GAVETAS - manter.length); let trocar = Math.max(0, vistas.length + novas.length - GAVETAS);
+      vistas = [...vistas].reverse().filter((t) => abertas.includes(t) || trocar-- <= 0).reverse().concat(novas);
+    }
+    const aberta = vistas.map((t) => abertas.includes(t)), n = vistas.length, tudo = modo === "procurando";
+    const x = (i) => 9 + 582 * (i + .5) / n, risco = (d, ligado) => svg("path", { d, class: ligado ? "ligado" : "" });
+    const ramos = vistas.map((_, i) => [aberta[i] || tudo, Math.abs(x(i) - 300) < 1 ? "M300 0V40" : `M300 0V18H${x(i)}V40`]).sort((a, b) => a[0] - b[0]);
+    if (modo === "negada") ramos.push([true, "M300 0V40"]);
+    fios.replaceChildren(svg("svg", { class: "ramos", viewBox: "0 0 600 40", preserveAspectRatio: "none" }, ...ramos.map(([on, d]) => risco(d, on))),
+      svg("svg", { class: "tronco", viewBox: "0 0 4 40" }, risco("M2 0V40", modo)));
+    if (modo === "negada") fios.append(svg("svg", { class: "xis", viewBox: "0 0 26 26" }, svg("circle", { cx: 13, cy: 13, r: 12 }), svg("path", { d: "M8.5 8.5l9 9M17.5 8.5l-9 9" })));
+    for (const e of [fios, gavetas]) e.classList.toggle("procurando", tudo);
+    const antes = new Map([...gavetas.children].map((g) => [g.dataset.tag, g]));
+    const novas = vistas.map((t) => antes.get(t) || el("div", { className: "vao", "data-tag": t }, el("i", { className: "folha" }), el("i", { className: "folha" }),
+      el("div", { className: "frente" }, el("span", { className: "rotulo", title: t }, el("span", {}, t)), el("span", { className: "puxador" }))));
+    if (novas.length !== gavetas.children.length || novas.some((g, i) => g !== gavetas.children[i])) { gavetas.replaceChildren(...novas); gavetas.offsetWidth; } // sem isto, a gaveta nova não anima
+    novas.forEach((g, i) => g.classList.toggle("aberta", aberta[i]));
+    fios.hidden = gavetas.hidden = !n;
+  }
+  desenhar("");
+  const vazio = () => saida.replaceChildren(el("p", { className: "dica" }, etiquetas.length ? "A pergunta abre a gaveta certa. Só sai o que a empresa guardou lá dentro."
+    : estado.papel === "gestor" ? "Ainda não há gavetas. Cadastre o primeiro tema para começar." : "Ainda não há temas cadastrados. Avise o gestor."));
+  vazio();
+  let vez = 0;
+  async function perguntar() {
+    const texto = pergunta.value.trim(); if (!texto || botao.disabled) return pergunta.focus();
+    const minha = ++vez; botao.disabled = true; botao.textContent = "Procurando…"; desenhar("procurando");
+    saida.replaceChildren(el("p", { className: "espera" }, "Procurando a etiqueta…"));
+    try {
+      const r = await api("perguntar", { pergunta: texto }); if (minha !== vez) return;
+      const negada = r.situacao === "recusada";
+      desenhar(negada ? "negada" : "aberta", [...new Set(r.temas.flatMap((t) => t.tags))]);
+      saida.replaceChildren(...resposta(texto, r));
+    } catch (e) { desenhar(""); saida.replaceChildren(aviso(e.message)); }
+    finally { botao.disabled = false; botao.textContent = "Perguntar"; }
+  }
+  pergunta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); perguntar(); } });
+  return [el("h1", { className: "duvida" }, el("label", { htmlFor: "pergunta" }, "Qual é ", el("em", {}, "a dúvida?"))),
+    el("form", { className: "campo", onsubmit: (e) => { e.preventDefault(); perguntar(); } }, pergunta, botao), fios, gavetas, saida];
 }
 function resposta(pergunta, r) {
   const gestor = estado.papel === "gestor";
-  const criar = gestor && el("button", { onclick: () => ir("Temas", { pergunta }) }, "Cadastrar um tema para isto");
-  if (r.situacao === "recusada") return [el("section", { className: "cartao" }, el("h2", {}, r.resposta),
-    el("p", { className: "suave" }, "Nenhum tema ativo corresponde à pergunta. Ela foi anotada para o gestor. Se achar que existe, tente com outras palavras."), criar)];
-  const recado = el("div"), fim = el("div", { className: "linha acoes" });
-  const temas = r.temas.map((t) => el("article", { className: "cartao" }, el("h2", {}, t.titulo), tags(t.tags), el("div", { className: "texto" }, t.conteudo)));
-  fim.append(el("button", { onclick: (e) => agir(e.target, recado, async () => { await copiar(r.prompt); recado.replaceChildren(aviso("Copiado. Cole no ChatGPT, no Claude ou em outro assistente.", true)); }) }, "Copiar para usar no ChatGPT"),
-    el("button", { onclick: (e) => agir(e.target, recado, async () => { await api("nao-ajudou", { pergunta }); e.target.remove(); recado.replaceChildren(aviso("Anotado para o gestor. Obrigado!", true)); }) }, "Não ajudou"));
-  const porque = el("p", { className: "suave pequeno" }, r.motivos.length ? `Encontrado por: ${r.motivos.join(", ")}. ` : "",
+  const cadastrar = gestor && el("button", { onclick: () => ir("Temas", { pergunta }) }, "Cadastrar um tema para isto");
+  if (r.situacao === "recusada") return [el("div", { className: "negada" }, el("h2", {}, r.resposta),
+    el("p", {}, "Nenhuma gaveta abriu. A pergunta ficou anotada para o gestor."), cadastrar && el("div", { className: "acoes" }, cadastrar))];
+  const recado = el("div"), procedimento = (t) => el("section", {}, el("h2", {}, t.titulo), el("div", { className: "texto" }, t.conteudo));
+  const copiarBotao = el("button", { onclick: async () => { try { await copiar(r.prompt); copiarBotao.textContent = "Copiado"; } catch (e) { recado.replaceChildren(aviso(e.message)); } } }, "Copiar para usar no ChatGPT");
+  const ajudou = el("button", { className: "contra", onclick: () => agir(ajudou, recado, async () => { await api("nao-ajudou", { pergunta }); }).then((erro) => { if (!erro) { ajudou.textContent = "Gestor avisado"; ajudou.disabled = true; } }) }, "Não ajudou");
+  const varios = r.temas.length > 1;
+  const corpo = r.situacao === "procedimento"
+    ? [el("div", { className: "suave" }, varios ? "Procedimentos usados" : "Procedimento usado"), ...r.temas.map(procedimento)]
+    : [el("div", { className: "suave" }, "Resposta"), el("div", { className: "texto" }, r.resposta), r.situacao === "incompleta" ? el("p", { className: "suave acoes" }, "A pergunta ficou anotada para o gestor.") : null,
+      el("details", {}, el("summary", {}, varios ? `Ver os ${r.temas.length} procedimentos usados` : "Ver o procedimento usado"), r.temas.map(procedimento))];
+  const porque = gestor && el("p", { className: "suave pequeno porque" }, r.motivos.length ? `Encontrado por: ${r.motivos.join(", ")}. ` : "",
     `Enviaria cerca de ${n(r.enviados)} tokens; com todos os temas seriam ${n(r.completo)} (estimativa).`);
-  return [r.aviso && aviso(r.aviso),
-    r.situacao !== "procedimento" && el("section", { className: "cartao" }, el("div", { className: "texto" }, r.resposta),
-      r.situacao === "incompleta" ? el("p", { className: "suave pequeno" }, "A pergunta foi anotada para o gestor.") : null),
-    r.situacao === "procedimento" ? temas : el("details", {}, el("summary", {}, r.temas.length === 1 ? "Ver o procedimento usado" : `Ver os ${r.temas.length} procedimentos usados`), temas),
-    fim, recado, el("div", { className: "acoes" }, porque)].flat().filter(Boolean);
+  return [el("article", { className: "ficha" }, r.aviso && aviso(r.aviso), corpo, el("div", { className: "botoes" }, copiarBotao, ajudou), recado, porque)];
 }
 
 async function telaTemas(novo) {
@@ -190,30 +302,32 @@ async function telaTemas(novo) {
       el("article", { className: "cartao" + (t.status === "ATIVO" ? "" : " inativo") },
         el("div", { className: "linha" }, el("h2", {}, t.titulo), t.status === "ATIVO" ? null : el("span", { className: "suave pequeno" }, "Inativo")),
         tags(t.tags), el("div", { className: "texto" }, t.conteudo),
-        el("div", { className: "acoes linha" }, el("button", { "aria-label": "Editar " + t.titulo, onclick: () => editar(t) }, "Editar"), el("span", { className: "suave pequeno" }, t.arquivo))));
+        el("div", { className: "acoes linha" }, el("button", { "aria-label": "Editar " + t.titulo, onclick: () => editar(t) }, "Editar"), el("span", { className: "suave pequeno" }, t.fonte ? `Vem de ${t.fonte}` : t.arquivo))));
     const defeitos = dados.problemas.map((d) => aviso(`${d.arquivo} não está sendo usado: ${d.erros.join("; ")}. Corrija o arquivo na pasta de temas.`));
     lista.replaceChildren(...defeitos, ...(cartoes.length ? cartoes : [el("p", { className: "suave" }, dados.temas.length ? "Nenhum tema encontrado." : "Nenhum tema ainda. Crie o primeiro.")]));
   }
   function editar(t, pergunta) {
     const titulo = el("input", { value: t?.titulo || "", required: true }), etiquetas = el("input", { value: t?.tags.join(", ") || "", required: true });
     const palavras = el("input", { value: t?.palavras.join(", ") || "" }), conteudo = el("textarea", { value: t?.conteudo || "", required: true });
+    if (t?.fonte) for (const c of [titulo, etiquetas, conteudo]) c.disabled = true;
     const ativo = el("input", { type: "checkbox", checked: !t || t.status === "ATIVO" });
     const existentes = [...new Set(dados.temas.flatMap((x) => x.tags))].sort();
     const botao = el("button", { className: "principal" }, "Salvar tema"), erro = el("div");
     const guardar = async (tarefa, texto) => { dados = await tarefa(); recado.replaceChildren(aviso(texto, true)); voltar(); };
-    const apagar = t && el("button", { type: "button", onclick: async () => {
+    const apagar = t && !t.fonte && el("button", { type: "button", onclick: async () => {
       if (!apagar.dataset.certeza) { apagar.dataset.certeza = 1; apagar.textContent = "Clique de novo para apagar"; return; }
       agir(apagar, erro, () => guardar(() => api("apagar", { arquivo: t.arquivo, versao: t.versao }), "Tema apagado.")); } }, "Apagar");
     $("tela").replaceChildren(el("form", { onsubmit: (e) => { e.preventDefault(); agir(botao, erro, () => guardar(() => api("temas", {
         arquivo: t?.arquivo, versao: t?.versao, titulo: titulo.value, etiquetas: etiquetas.value, palavras: palavras.value, conteudo: conteudo.value,
         status: ativo.checked ? "ATIVO" : "INATIVO" }), "Tema salvo. Já vale para a próxima pergunta.")); } },
       el("h1", {}, t ? "Editar tema" : "Novo tema"), pergunta ? el("p", { className: "suave" }, `Para responder: “${pergunta}”`) : null,
+      t?.fonte ? aviso(`Este tema vem de ${t.fonte}. O texto se muda lá. Aqui você melhora as palavras relacionadas e escolhe se ele está ativo.`, true) : null,
       campo("Título", titulo), campo("Etiquetas", etiquetas, "O assunto, em uma ou duas palavras. Separe por vírgula." + (existentes.length ? " Já usadas: " + existentes.join(", ") : "")),
       campo("Palavras relacionadas", palavras, "Outros jeitos de falar disso. Ex.: plano de saúde, carteirinha. É assim que a pergunta encontra o tema."),
       campo("Procedimento", conteudo, "Escreva como se explicasse a alguém no primeiro dia de trabalho."),
       el("label", {}, ativo, "Ativo (pode ser usado nas respostas)"),
       el("div", { className: "linha acoes" }, botao, el("button", { type: "button", onclick: () => voltar() }, "Cancelar"), apagar), erro));
-    titulo.focus(); scrollTo(0, 0);
+    (t?.fonte ? palavras : titulo).focus(); scrollTo(0, 0);
   }
   const arquivo = el("input", { type: "file", accept: ".csv,text/csv", "aria-label": "Planilha CSV" });
   const importar = el("button", { onclick: () => agir(importar, recado, async () => {
@@ -264,20 +378,72 @@ async function telaUsar() {
     api: ["API, neste painel", "A equipe pergunta aqui no navegador.", () => [el("h2", {}, "Usar com uma chave de API"),
       el("p", {}, c.ia.modelo ? `Já está ligado ao modelo ${c.ia.modelo}. É só perguntar.` : "Ligue a OpenAI, o Claude, o Gemini ou o Ollama, e a resposta vem redigida. Sem isso, o painel mostra o procedimento, sem custo."),
       el("div", { className: "linha acoes" }, el("button", { className: "principal", onclick: () => ir(c.ia.modelo ? "Perguntar" : "Configurações") }, c.ia.modelo ? "Ir para as perguntas" : "Ligar uma IA"))]],
-    sistema: ["CRM ou outro sistema", "O seu sistema consulta os temas.", () => {
+    sistema: ["CRM ou outro sistema", "Pela nossa API ou pela API dele.", () => {
       const nome = el("input", { maxLength: 80, placeholder: "Ex.: CRM da recepção" }), saida = el("div"), lista = el("div");
       const mostrar = () => lista.replaceChildren(...c.chaves.map((k) => { const b = el("button", { type: "button", "aria-label": "Apagar a chave " + k.nome, onclick: () => agir(b, saida, async () => { Object.assign(c, await api("apagar-chave", { id: k.id })); mostrar(); }) }, "Apagar"); return el("p", { className: "linha" }, el("b", {}, k.nome), el("span", { className: "suave pequeno" }, "criada em " + k.criada), b); }));
       const botao = el("button", { className: "principal" }, "Gerar chave"); mostrar();
-      return [el("h2", {}, "Ligar um CRM ou outro sistema"), el("p", {}, "Gere uma chave para cada sistema. Ela só dá acesso a esta empresa."),
+      const fornecer = () => [el("h2", {}, "O sistema pergunta ao painel"), el("p", {}, "Gere uma chave para cada sistema. Ela só dá acesso a esta empresa."),
         el("form", { onsubmit: (e) => { e.preventDefault(); agir(botao, saida, async () => { const r = await api("chave", { nome: nome.value }); Object.assign(c, r); mostrar(); nome.value = "";
           saida.replaceChildren(aviso("Copie agora. Por segurança, a chave não aparece de novo.", true), codigo(r.chave), botaoCopiar("Copiar chave", r.chave)); }); } }, campo("Para qual sistema?", nome), el("div", { className: "acoes" }, botao)), saida, lista,
         el("h2", { className: "acoes" }, "Se o sistema já usa a OpenAI"), el("p", {}, "Troque só o endereço e a chave. A economia passa a valer sem mudar o código."), codigo(`Endereço (base URL): ${base}\nChave: rag_...\nModelo: rag-with-tag`),
         c.ia.modelo ? null : el("p", { className: "suave pequeno" }, "Sem uma IA ligada em Configurações, a resposta é o próprio procedimento."),
         el("h2", { className: "acoes" }, "Se o sistema faz chamadas HTTP"), codigo(`curl ${base}/perguntar \\\n  -H "Authorization: Bearer rag_..." \\\n  -H "Content-Type: application/json" \\\n  -d '{"pergunta": "Aceitam plano de saúde?"}'`),
-        el("p", { className: "suave pequeno" }, `Para receber só o trecho e usar a sua própria IA, troque perguntar por recortar. O endereço acima vale para sistemas neste computador. Um CRM na internet precisa de um endereço público: o guia docs/integrar-crm.md mostra como liberar só a API${c.porta_api ? `, na porta ${c.porta_api}` : ""}.`)]; }],
+        el("p", { className: "suave pequeno" }, `Para receber só o trecho e usar a sua própria IA, troque perguntar por recortar. O endereço acima vale para sistemas neste computador. Um CRM na internet precisa de um endereço público: o guia docs/integrar-crm.md mostra como liberar só a API${c.porta_api ? `, na porta ${c.porta_api}` : ""}.`)];
+      const area = el("div"), lado = (titulo, texto, montar) => el("label", {}, el("input", { type: "radio", name: "sentido", onchange: () => area.replaceChildren(...montar().filter(Boolean)) }), titulo, el("small", {}, texto));
+      return [el("h2", {}, "Como os dois vão conversar?"), el("fieldset", { className: "escolhas", "aria-label": "Sentido da integração" },
+        lado("O sistema pergunta ao painel", "Nós fornecemos a API. O CRM envia a pergunta e recebe a resposta.", fornecer),
+        lado("O painel busca no sistema", "Usamos a API do cliente. Os temas são lidos de lá e ficam atualizados.", () => blocoFontes(c))), area]; }],
   };
   const opcoes = Object.entries(caminhos).map(([id, [titulo, texto, montar]]) => el("label", {}, el("input", { type: "radio", name: "onde", value: id, onchange: () => passos.replaceChildren(el("section", { className: "cartao" }, ...montar().filter(Boolean))) }), titulo, el("small", {}, texto)));
   return [el("h1", {}, "Onde você vai usar?"), el("p", { className: "suave" }, "Pode usar em mais de um lugar. Os temas são os mesmos em todos."), el("fieldset", { className: "escolhas", "aria-label": "Onde você vai usar" }, opcoes), passos];
+}
+
+// O painel lê os temas na API do cliente
+function blocoFontes(c) {
+  const lista = el("div"), recado = el("div"), novo = el("div");
+  const FREQUENCIA = { 1: "A cada hora", 6: "A cada 6 horas", 24: "Uma vez por dia", 0: "Só quando eu mandar" };
+  function mostrar() {
+    lista.replaceChildren(...c.fontes.map((f) => {
+      const atualizar = el("button", { onclick: () => agir(atualizar, recado, async () => { try { Object.assign(c, await api("fonte-atualizar", { id: f.id })); } catch (e) { Object.assign(c, await api("config")); mostrar(); throw e; } mostrar(); recado.replaceChildren(aviso("Temas atualizados.", true)); }) }, "Atualizar agora");
+      const desligar = el("button", { className: "contra", onclick: () => { if (!desligar.dataset.certeza) { desligar.dataset.certeza = 1; desligar.textContent = "Clique de novo para desligar"; return; }
+        agir(desligar, recado, async () => { Object.assign(c, await api("fonte-desligar", { id: f.id })); mostrar(); recado.replaceChildren(aviso("Desligado. Os temas ficaram aqui e agora podem ser editados.", true)); }); } }, "Desligar");
+      return el("article", { className: "cartao" }, el("h2", {}, f.nome), el("p", { className: "suave" }, `${f.total === 1 ? "1 tema" : `${n(f.total || 0)} temas`} · ${FREQUENCIA[f.intervalo].toLowerCase()} · última busca em ${quando(f.ultima)}`),
+        f.ignorados ? el("p", { className: "suave pequeno" }, `${f.ignorados === 1 ? "1 item ficou" : `${n(f.ignorados)} itens ficaram`} de fora por não ter título, procedimento ou etiqueta.`) : null,
+        f.erro ? aviso(`A última busca falhou: ${f.erro}`) : null, f.aviso ? aviso(f.aviso) : null,
+        el("div", { className: "linha acoes" }, atualizar, el("button", { onclick: () => formulario(f) }, "Mudar"), desligar));
+    }));
+    novo.replaceChildren(el("div", { className: "acoes" }, el("button", { className: "principal", onclick: () => formulario() }, c.fontes.length ? "Ligar outra API" : "Ligar a API do cliente")));
+  }
+  function formulario(f) {
+    const nome = el("input", { value: f?.nome || "", maxLength: 60, placeholder: "Ex.: Central de ajuda" }), endereco = el("input", { type: "url", value: f?.endereco || "", placeholder: "https://…" });
+    const auth = el("select", {}, Object.entries({ bearer: "Token (Bearer)", cabecalho: "Chave em um cabeçalho", basic: "Usuário e senha", "": "Nada, a API é aberta" }).map(([v, t]) => el("option", { value: v }, t))); auth.value = f ? f.auth : "bearer";
+    const cabecalho = el("input", { value: f?.cabecalho || "X-API-Key" }), chave = el("input", { type: "password", autocomplete: "off", placeholder: f?.tem_chave ? "Já guardada. Preencha só para trocar" : "" });
+    const blocoCab = el("div", {}, campo("Nome do cabeçalho", cabecalho)), blocoChave = el("div", {}, campo("Chave de acesso", chave, "Peça uma chave só de leitura. No caso de usuário e senha, escreva usuario:senha. Fica guardada só neste computador."));
+    const ajustar = () => { blocoCab.hidden = auth.value !== "cabecalho"; blocoChave.hidden = !auth.value; }; auth.addEventListener("change", ajustar); ajustar();
+    const mapa = el("div"), erro = el("div"), ler = el("button", { type: "button", className: "principal" }, "Ler a API"); let escolhas = null;
+    const dados = () => ({ id: f?.id, nome: nome.value, endereco: endereco.value, auth: auth.value, cabecalho: cabecalho.value, chave: chave.value });
+    ler.addEventListener("click", () => agir(ler, erro, async () => {
+      const r = await api("fonte-testar", dados()), usar = f && Object.values(f.campos).some((x) => x in r.campos) ? f.campos : r.sugestao;
+      const escolher = (id, vazio) => { const s = el("select", {}, vazio && el("option", { value: "" }, vazio), Object.entries(r.campos).map(([k, v]) => el("option", { value: k }, `${k} — ${v}`))); s.value = usar[id] in r.campos ? usar[id] : ""; return s; };
+      escolhas = { titulo: escolher("titulo", "Escolha"), conteudo: escolher("conteudo", "Escolha"), tags: escolher("tags", "Não tem"), palavras: escolher("palavras", "Não tem"), id: escolher("id", "Não tem") };
+      escolhas.fixa = el("input", { value: f?.etiqueta || "", placeholder: "Ex.: atendimento" });
+      escolhas.vezes = el("select", {}, Object.entries(FREQUENCIA).sort((a, b) => (+a[0] || 99) - (+b[0] || 99)).map(([v, t]) => el("option", { value: v }, t))); escolhas.vezes.value = f ? f.intervalo : 24;
+      const salvar = el("button", { className: "principal" }, "Salvar e trazer os temas"); escolhas.salvar = salvar;
+      mapa.replaceChildren(...[aviso(`A API respondeu com ${r.total === 1 ? "1 item" : `${n(r.total)} itens`}. ${r.aviso}`.trim(), true), el("h2", {}, "Confira os campos"),
+        campo("Título", escolhas.titulo), campo("Procedimento", escolhas.conteudo), campo("Etiqueta", escolhas.tags), campo("Etiqueta para quem não tiver", escolhas.fixa),
+        campo("Palavras relacionadas", escolhas.palavras), campo("Código do item", escolhas.id, "Serve para reconhecer o mesmo item quando o título mudar."), campo("Buscar de novo", escolhas.vezes),
+        el("div", { className: "acoes" }, salvar)].flat());
+    }));
+    novo.replaceChildren(el("form", { className: "cartao", onsubmit: (e) => { e.preventDefault(); if (!escolhas) return ler.click(); const caixa = el("div"); mapa.append(caixa); agir(escolhas.salvar, caixa, async () => {
+        const { titulo, conteudo, tags, palavras, id } = escolhas;
+        Object.assign(c, await api("fonte", { ...dados(), campos: { titulo: titulo.value, conteudo: conteudo.value, tags: tags.value, palavras: palavras.value, id: id.value }, etiqueta: escolhas.fixa.value, intervalo: +escolhas.vezes.value }));
+        mostrar(); recado.replaceChildren(aviso("Pronto. Os temas já valem para a próxima pergunta.", true)); recado.scrollIntoView({ block: "center" }); }); } },
+      el("h2", {}, f ? `Mudar ${f.nome}` : "Ligar a API do cliente"), campo("Nome do sistema", nome), campo("Endereço da lista", endereco, "O endereço da API que devolve os artigos, procedimentos ou perguntas frequentes, em JSON."),
+      campo("Como a API confere o acesso?", auth), blocoCab, blocoChave, el("div", { className: "linha acoes" }, ler, el("button", { type: "button", onclick: mostrar }, "Cancelar")), erro, mapa));
+    nome.focus();
+  }
+  mostrar();
+  return [el("p", {}, "O painel lê os procedimentos onde eles já estão e guarda uma cópia aqui, só para consulta. Nada é alterado no sistema do cliente."), recado, lista, novo];
 }
 
 async function telaConfig() {
@@ -318,6 +484,7 @@ async function telaConfig() {
     c.local ? el("section", { className: "cartao" }, el("h2", {}, "Outra empresa"), el("p", { className: "suave" }, "Cada empresa tem os seus temas, senhas, chaves e histórico. Uma não vê os dados da outra no painel."),
       el("button", { onclick: () => formularioEmpresa("Cadastrar outra empresa", "Você vai entrar nela em seguida. Para voltar, saia e entre com a outra senha.", "Cadastrar", () => ir("Configurações")) }, "Cadastrar outra empresa")) : null];
 }
+$("sair").addEventListener("click", async () => { await api("sair", {}); iniciar(); });
 iniciar();
 </script>
 </body>

@@ -44,7 +44,8 @@ O guia do dia a dia está em [docs/usar-o-painel.md](docs/usar-o-painel.md).
 | **Claude no computador** | Um clique em **Ligar ao Claude**. Ele consulta os temas sozinho e recebe só o trecho da pergunta. |
 | **ChatGPT** | Você sobe os temas em um [Projeto](docs/04-chatgpt-e-claude.md#a-projeto-sem-programar), ou copia o trecho certo pelo painel. |
 | **API** (OpenAI, Claude, Gemini ou Ollama) | A equipe pergunta no próprio painel, pelo navegador. |
-| **CRM ou outro sistema** | Ele consulta o painel com uma chave. Se já usa a OpenAI, troca só o endereço: [guia](docs/integrar-crm.md). |
+| **CRM ou outro sistema, pela nossa API** | Ele consulta o painel com uma chave. Se já usa a OpenAI, troca só o endereço: [guia](docs/integrar-crm.md#a-o-sistema-pergunta-ao-painel). |
+| **CRM ou outro sistema, pela API dele** | O painel lê os procedimentos onde já estão e os mantém atualizados: [guia](docs/integrar-crm.md#b-o-painel-busca-no-sistema). |
 | **Sistema próprio, com banco** | O recorte entra no Supabase ou PostgreSQL: [guia](docs/03-instalar-no-seu-sistema.md). |
 
 ## Várias empresas
@@ -96,4 +97,4 @@ O código deste repositório é uma implementação de referência, escrita para
 
 ## Licença
 
-[MIT](LICENSE)
+[MIT](LICENSE). As letras em `programa/fontes-tipograficas` seguem a SIL Open Font License, incluída na pasta.

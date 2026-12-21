@@ -21,7 +21,11 @@ Um assunto que não vale mais? Desmarque **Ativo** em vez de apagar.
 
 Cada tema é um arquivo `.md` em `empresas/<nome-da-empresa>`. No Obsidian, use **Abrir pasta como cofre** e escolha essa pasta. O nome do arquivo é o título; as etiquetas ficam na propriedade `tags` e as palavras relacionadas em `palavras`. A mudança vale na próxima pergunta.
 
-Arquivo sem etiqueta não é usado, e o painel avisa em **Temas**. Subpastas não são lidas.
+Arquivo sem etiqueta não é usado, e o painel avisa em **Temas**. Subpastas também são lidas.
+
+## Os procedimentos já estão em outro sistema?
+
+Não precisa copiar. O painel lê a API desse sistema e mantém os temas atualizados: [como ligar](integrar-crm.md#b-o-painel-busca-no-sistema).
 
 ## Várias empresas
 
