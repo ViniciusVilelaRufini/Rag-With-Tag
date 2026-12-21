@@ -23,15 +23,21 @@ PYTHON = AMBIENTE / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 sys.path.insert(0, str(RAIZ / "programa"))
 
 
+def pastas_no_windows(roaming, local):
+    """O aplicativo já mudou de lugar mais de uma vez. Como não dá para saber de fora qual
+    pasta a versão instalada lê, gravamos em todas as que existem."""
+    return [*sorted((local / "Claude-Data").glob("[Cc]laude_*")),                          # versões atuais
+            *(p / "LocalCache/Roaming/Claude" for p in (local / "Packages").glob("Claude_*")),  # versões anteriores
+            roaming / "Claude"]                                                            # instalador antigo
+
+
 def pastas_do_claude():
     casa = Path.home()
     if sys.platform == "darwin":
         candidatas = [casa / "Library/Application Support/Claude"]
     elif os.name == "nt":
-        candidatas = [Path(os.environ.get("APPDATA", casa / "AppData/Roaming")) / "Claude"]
-        pacotes = Path(os.environ.get("LOCALAPPDATA", casa / "AppData/Local")) / "Packages"
-        if pacotes.is_dir():
-            candidatas += [p / "LocalCache/Roaming/Claude" for p in pacotes.glob("Claude_*")]
+        candidatas = pastas_no_windows(Path(os.environ.get("APPDATA", casa / "AppData/Roaming")),
+                                       Path(os.environ.get("LOCALAPPDATA", casa / "AppData/Local")))
     else:
         candidatas = [Path(os.environ.get("XDG_CONFIG_HOME", casa / ".config")) / "Claude"]
     return [p for p in candidatas if p.is_dir()]
@@ -107,7 +113,10 @@ def main():
     for pasta in pastas:
         alterar_configuracao(pasta, nome, entrada)
     if pastas:
-        print("Claude Desktop configurado. Feche o aplicativo por completo e abra de novo.")
+        print("Claude Desktop configurado em:")
+        for pasta in pastas:
+            print(f"  {pasta}")
+        print("Se o Claude estava aberto, feche-o por completo (no Windows, pelo ícone perto do relógio) e abra de novo.")
     else:
         print("Claude Desktop não encontrado neste computador. Para outro cliente MCP, use esta configuração:")
         print(json.dumps({"mcpServers": {nome: entrada}}, indent=2, ensure_ascii=False))

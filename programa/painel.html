@@ -747,7 +747,7 @@ async function telaUsar() {
   const caminhos = {
     claude: ["Claude no computador", "O Claude consulta os temas sozinho.", () => {
       const saida = el("div"), botao = el("button", { className: "principal", disabled: !c.local, onclick: () => agir(botao, saida, async () => { const r = await api("ligar-claude", {}); saida.replaceChildren(el("pre", { tabIndex: 0 }, r.mensagem)); }) }, "Ligar ao Claude");
-      return [el("h2", {}, "Ligar ao Claude Desktop"), el("ol", {}, passo("Instale o aplicativo Claude neste computador e entre na sua conta."), passo("Clique no botão. Na primeira vez leva cerca de um minuto."), passo("Feche o Claude por completo, abra de novo e pergunte sobre um dos temas.")), botao, saida,
+      return [el("h2", {}, "Ligar ao Claude Desktop"), el("ol", {}, passo("Instale o aplicativo Claude neste computador e entre na sua conta."), passo("Feche o Claude por completo. No Windows, clique com o botão direito no ícone dele, perto do relógio, e escolha sair."), passo("Clique no botão. Na primeira vez leva cerca de um minuto."), passo("Abra o Claude e pergunte sobre um dos temas.")), botao, saida,
         c.local ? null : aviso("Faça isto no computador onde o programa está instalado."),
         el("p", { className: "suave pequeno acoes" }, "O Claude recebe só o tema da pergunta. Os temas ficam nesta pasta:"), codigo(c.pasta)]; }],
     chatgpt: ["ChatGPT", "Você sobe os temas em um Projeto.", () => [el("h2", {}, "Usar em um Projeto do ChatGPT"),

@@ -875,6 +875,15 @@ class PrimeirosTemas(ComPainel):
 
 
 class Instalador(unittest.TestCase):
+    def test_encontra_o_claude_em_todas_as_pastas_do_windows(self):
+        with tempfile.TemporaryDirectory() as d:
+            roaming, local = Path(d, "Roaming"), Path(d, "Local")
+            self.assertEqual([p for p in instalar.pastas_no_windows(roaming, local) if p.is_dir()], [])
+            esperadas = [local / "Claude-Data/claude_abc", local / "Packages/Claude_abc/LocalCache/Roaming/Claude", roaming / "Claude"]
+            for pasta in [*esperadas, local / "Claude-Data/outra", local / "Packages/Outro_abc"]:
+                pasta.mkdir(parents=True)
+            self.assertEqual([p for p in instalar.pastas_no_windows(roaming, local) if p.is_dir()], esperadas)
+
     def test_preserva_outros_conectores_e_desfaz(self):
         with tempfile.TemporaryDirectory() as d:
             arquivo = Path(d) / "claude_desktop_config.json"

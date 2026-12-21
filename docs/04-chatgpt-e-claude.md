@@ -37,7 +37,7 @@ Com ele, o modelo recebe só o trecho do assunto, e não o acervo. Precisa de [P
 
 1. Cadastre os temas no [painel](usar-o-painel.md).
 2. Abra **Onde usar → Claude no computador** e clique em **Ligar ao Claude**.
-3. Feche o Claude Desktop por completo e abra de novo.
+3. Feche o Claude Desktop por completo e abra de novo. No Windows, fechar a janela não basta: use o ícone perto do relógio.
 
 Isso cria um conector chamado `rag-<empresa>`. Ele guarda uma cópia da configuração anterior e não mexe nos outros conectores. Para o **Claude Code**, o painel mostra o comando pronto para copiar.
 
