@@ -3,6 +3,7 @@ import contextlib
 import http.client
 import io
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -109,6 +110,10 @@ class Recorte(unittest.TestCase):
                 self.assertEqual(temas[0]["conteudo"], texto)
                 temas[0]["tags"].append("INVASORA")  # mexer no que recebeu não afeta a próxima leitura
                 self.assertEqual(recorte.carregar(d)[0]["tags"], ["A"])
+            os.utime(nota, (1, 1))  # arquivo antigo: lido uma vez só
+            recorte.carregar(d)
+            with mock.patch.object(recorte, "ler_nota", side_effect=AssertionError):
+                self.assertEqual(recorte.carregar(d)[0]["conteudo"], "tres")
             nota.unlink()
             self.assertEqual(recorte.carregar(d), [])
 

@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import time
 import unicodedata
 from pathlib import Path
 
@@ -148,7 +149,10 @@ def _ler_arquivo(arquivo):
     if not guardado or guardado[0] != marca:
         texto = arquivo.read_text(encoding="utf-8-sig")
         tema = ler_nota(texto, unicodedata.normalize("NFC", arquivo.stem))
-        guardado = _LIDOS[str(arquivo)] = (marca, {**tema, "versao": versao(texto)}, validar(tema))
+        guardado = (marca, {**tema, "versao": versao(texto)}, validar(tema))
+        # O relógio de arquivos é impreciso (no Windows, cerca de 15 ms): o que acabou de mudar é relido
+        if abs(time.time() - s.st_mtime) > 2:
+            _LIDOS[str(arquivo)] = guardado
     _, tema, erros = guardado
     return {k: list(v) if isinstance(v, list) else v for k, v in tema.items()}, erros  # cópia: quem recebe pode mexer
 
