@@ -29,7 +29,9 @@ import modelos  # noqa: E402
 import recorte  # noqa: E402
 from empresas import SESSAO, Central, Recusado, uma_linha  # noqa: E402
 
-PAGINA = Path(__file__).with_name("painel.html")
+# Lida uma vez só: se os arquivos forem atualizados com o painel aberto, tela e programa continuam combinando
+PAGINA = Path(__file__).with_name("painel.html").read_text(encoding="utf-8")
+VERSAO = hashlib.sha256(b"".join(p.read_bytes() for p in sorted(Path(__file__).parent.glob("*.*")) if p.suffix in (".py", ".html"))).hexdigest()[:12]
 LETRAS = {p.name: p for p in Path(__file__).with_name("fontes-tipograficas").glob("*.woff2")}
 INSTRUCOES = recorte.RAIZ / "prompts" / "projeto.md"
 MAXIMO = 5 * 1024 * 1024
@@ -214,7 +216,7 @@ class Pedido(BaseHTTPRequestHandler):
             nonce = secrets.token_urlsafe(16)
             politica = (f"default-src 'none'; connect-src 'self'; img-src data:; font-src 'self'; form-action 'none'; base-uri 'none'; "
                         f"script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'")
-            return self.enviar(200, PAGINA.read_text(encoding="utf-8").replace("{{nonce}}", nonce).encode(),
+            return self.enviar(200, PAGINA.replace("{{nonce}}", nonce).encode(),
                                "text/html; charset=utf-8", [("Content-Security-Policy", politica)])
         if metodo == "GET" and caminho.startswith("/letras/") and caminho[8:] in LETRAS:
             return self.enviar(200, LETRAS[caminho[8:]].read_bytes(), "font/woff2", guardar=True)
@@ -237,8 +239,15 @@ class Pedido(BaseHTTPRequestHandler):
 
     def r_estado(self, _):
         central = self.server.central
-        return {"programa": "rag-with-tag", "configurado": bool(central.empresas), "varias": len(central.empresas) > 1, "papel": self.papel,
+        return {"programa": "rag-with-tag", "versao": VERSAO, "configurado": bool(central.empresas), "varias": len(central.empresas) > 1, "papel": self.papel,
                 "empresa": self.empresa.config["empresa"] if self.empresa else "", "local": self.neste_computador}
+
+    def r_encerrar(self, _):
+        """Uma versão nova foi aberta neste computador e pede o lugar desta."""
+        self.exigir_este_computador("Encerre o painel")
+        self.enviar(200, {"ok": True})
+        print("Uma versão mais nova do painel foi aberta. Esta janela pode ser fechada.", flush=True)
+        threading.Thread(target=self.server.shutdown, daemon=True).start()
 
     def _sessao(self, chave):
         self.enviar(200, {"ok": True}, extras=[
@@ -377,6 +386,7 @@ TRAVA_INSTALADOR = threading.Lock()
 
 ROTAS = {
     ("GET", "/api/estado"): (None, Pedido.r_estado),
+    ("POST", "/api/encerrar"): (None, Pedido.r_encerrar),
     ("POST", "/api/criar"): (None, Pedido.r_criar),
     ("POST", "/api/entrar"): (None, Pedido.r_entrar),
     ("POST", "/api/sair"): (None, Pedido.r_sair),
@@ -452,11 +462,33 @@ class Servidor(ThreadingHTTPServer):
 
 
 def ja_aberto(endereco):
+    """A versão do painel que já está rodando, "antiga" se ele nem sabe dizer, ou "" se não há nenhum."""
     try:
         with urllib.request.urlopen(f"{endereco}/api/estado", timeout=3) as r:
-            return json.load(r).get("programa") == "rag-with-tag"
+            estado = json.load(r)
+            return (estado.get("versao") or "antiga") if estado.get("programa") == "rag-with-tag" else ""
     except (OSError, ValueError):
+        return ""
+
+
+def porta_em_uso(porta):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(1)
+        return s.connect_ex(("127.0.0.1", porta)) == 0
+
+
+def substituir(endereco):
+    """Pede para a versão anterior sair e espera a porta ficar livre."""
+    try:
+        urllib.request.urlopen(urllib.request.Request(f"{endereco}/api/encerrar", b"{}", {"X-Painel": "1"}), timeout=5).close()
+    except OSError:
         return False
+    porta = endereco.rsplit(":", 1)[1]
+    for _ in range(40):
+        time.sleep(0.25)
+        if not ja_aberto(endereco) and not porta_em_uso(int(porta) + 1):
+            return True
+    return False
 
 
 def trocar_senha(central):
@@ -494,9 +526,14 @@ def main():
     args = opcoes.parse_args()
     endereco = f"http://127.0.0.1:{args.porta}"
 
-    if ja_aberto(endereco):
-        if args.nova_senha:
-            sys.exit("Feche o painel antes de trocar a senha.")
+    aberta = ja_aberto(endereco)
+    if aberta and args.nova_senha:
+        sys.exit("Feche o painel antes de trocar a senha.")
+    if aberta and aberta != VERSAO:
+        print("Há uma versão anterior do painel aberta. Trocando pela nova...", flush=True)
+        if not substituir(endereco):
+            sys.exit("Não consegui fechar a versão anterior. Feche a outra janela preta do painel e abra de novo.")
+    elif aberta:
         print("O painel já está aberto. Abrindo no navegador.")
         webbrowser.open(endereco)
         return

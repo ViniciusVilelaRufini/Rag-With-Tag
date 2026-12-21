@@ -152,7 +152,7 @@ Com IA, se nenhuma palavra bater, ela escolhe a etiqueta vendo só a lista de et
 ## Cópia de segurança e atualização
 
 - **Cópia:** guarde as pastas `empresas` e `dados`. A `dados` contém a chave de API; não a envie a ninguém.
-- **Atualizar:** baixe a versão nova e copie essas duas pastas para dentro dela.
+- **Atualizar:** baixe a versão nova e copie essas duas pastas para dentro dela. Ao abrir, ela toma o lugar da que estiver rodando. Se aparecer "Coluna desconhecida" ou outro erro estranho depois de atualizar, há uma janela preta antiga aberta: feche todas e abra o painel de novo.
 
 ## Segurança
 

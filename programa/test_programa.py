@@ -202,6 +202,17 @@ class PainelHTTP(ComPainel):
         self.cookie = ""
         self.assertEqual(self.pedir("/api/criar", {"empresa": "Invasora", "senha": "invasor-123"})[0], 403)
 
+    def test_versao_nova_toma_o_lugar_da_antiga(self):
+        self.criar()
+        endereco = f"http://127.0.0.1:{self.s.server_port}"
+        self.assertEqual(painel.ja_aberto(endereco), painel.VERSAO)
+        self.assertEqual(self.pedir("/api/encerrar", {}, {"X-Painel": ""})[0], 403)  # outro site não derruba o painel
+        with mock.patch.object(painel.Pedido, "neste_computador", False):
+            self.assertEqual(self.pedir("/api/encerrar", {})[0], 403)  # nem outro computador
+        threading.Thread(target=lambda: (time.sleep(0.3), self.s.server_close()), daemon=True).start()
+        self.assertTrue(painel.substituir(endereco))
+        self.assertEqual(painel.ja_aberto(endereco), "")
+
     def test_limite_de_tentativas(self):
         self.criar()
         self.assertEqual([self.pedir("/api/entrar", {"senha": "errada"})[0] for _ in range(6)], [401] * 5 + [429])
