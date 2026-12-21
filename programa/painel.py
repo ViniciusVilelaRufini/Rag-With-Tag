@@ -371,6 +371,7 @@ def texto_da_resposta(r):
 
 class Servidor(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 128  # o padrão é 5: com muita gente ao mesmo tempo, conexões seriam recusadas
     # No Windows esta opção deixaria dois programas usarem a mesma porta
     allow_reuse_address = os.name != "nt"
     reiniciar = False
