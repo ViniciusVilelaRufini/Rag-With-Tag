@@ -17,11 +17,24 @@
 
 Um assunto que não vale mais? Desmarque **Ativo** em vez de apagar.
 
-## Editar pelo Obsidian
+## O caderno de temas
 
-Cada tema é um arquivo `.md` em `empresas/<nome-da-empresa>`. No Obsidian, use **Abrir pasta como cofre** e escolha essa pasta. O nome do arquivo é o título; as etiquetas ficam na propriedade `tags` e as palavras relacionadas em `palavras`. A mudança vale na próxima pergunta.
+A aba **Temas** é o caderno da empresa. Só o gestor escreve nele.
 
-Arquivo sem etiqueta não é usado, e o painel avisa em **Temas**. Subpastas também são lidas.
+| Quero | Como |
+|---|---|
+| Formatar o texto | Use os botões acima do texto: título, negrito, lista, passos. Ao lado, aparece como vai ficar. |
+| Ligar um tema a outro | Escreva `[[` e escolha o tema na lista. Se ele mudar de título, a ligação acompanha. |
+| Criar o tema que falta | Escreva `[[Nome do tema]]`. Na leitura, ele aparece em laranja: clique para criar. |
+| Saber quem fala deste tema | Veja **Citado em**, no fim do tema |
+| Ver tudo de uma vez | **Ver o mapa**. As linhas laranja são ligações entre temas. |
+| Desfazer uma mudança | **Versões anteriores**, no tema aberto. Mostra até 20. |
+
+Trocou de aba sem salvar? O texto volta quando você abrir o tema de novo, enquanto a página não for fechada ou recarregada.
+
+As ligações servem para quem lê o caderno. A pergunta continua trazendo só o tema que bate com ela, sem puxar os ligados.
+
+Cada tema é um arquivo `.md` em `empresas/<nome-da-empresa>`. Um arquivo sem etiqueta não é usado: aparece em **Precisam de conserto**, no começo da lista.
 
 ## Os procedimentos já estão em outro sistema?
 
@@ -70,7 +83,7 @@ Com IA, se nenhuma palavra bater, ela escolhe a etiqueta vendo só a lista de et
 | O outro computador não abre o painel | O computador principal precisa estar ligado e com o painel aberto. No Windows, permita o Python em **redes privadas** no firewall. Os dois precisam estar na mesma rede. |
 | O endereço mudou | O roteador trocou o número do computador. Peça a quem cuida da rede para fixar o IP. |
 | Esqueci a senha | Feche o painel, abra o terminal na pasta e rode `python programa/painel.py --nova-senha`. Os temas não são apagados. |
-| Quero recuperar um tema antigo | As últimas 30 versões ficam em `dados/<empresa>/copias`. |
+| Apaguei um tema sem querer | As últimas 1.000 cópias ficam em `dados/<empresa>/copias`. |
 
 ## Cópia de segurança e atualização
 

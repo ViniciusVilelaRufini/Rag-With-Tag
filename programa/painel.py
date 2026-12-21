@@ -348,6 +348,7 @@ ROTAS = {
     ("POST", "/api/nao-ajudou"): ("equipe", Pedido.r_nao_ajudou),
     ("GET", "/api/temas"): ("gestor", lambda p, _: p.empresa.temas()),
     ("POST", "/api/temas"): ("gestor", lambda p, d: p.empresa.salvar_tema(d)),
+    ("POST", "/api/versoes"): ("gestor", lambda p, d: p.empresa.versoes(d)),
     ("POST", "/api/apagar"): ("gestor", lambda p, d: p.empresa.apagar_tema(d)),
     ("POST", "/api/importar"): ("gestor", lambda p, corpo: p.empresa.importar(corpo)),
     ("GET", "/api/acervo.md"): ("gestor", Pedido.r_baixar),

@@ -91,7 +91,7 @@ class Recorte(unittest.TestCase):
             nome = recorte.nome_de_arquivo(titulo)
             self.assertEqual(recorte.ler_nota(recorte.escrever_nota(tema, nome), nome), tema)
 
-    def test_le_o_que_o_obsidian_escreve(self):
+    def test_le_formas_comuns_de_escrever_as_propriedades(self):
         nota = recorte.ler_nota('---\ntags: [Convênio, "a b"]\naliases:\n  - x\npalavras: plano, guia\n---\nTexto', "T")
         self.assertEqual((nota["tags"], nota["palavras"], nota["status"], nota["extras"]),
                          (["CONVENIO", "A_B"], ["plano", "guia"], "ATIVO", ["aliases:", "  - x"]))
@@ -121,8 +121,8 @@ class Recorte(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             Path(d, "boa.md").write_text("---\ntags: [A]\n---\nok", encoding="utf-8")
             Path(d, "rascunho.md").write_text("sem propriedades", encoding="utf-8")
-            Path(d, ".obsidian").mkdir()
-            Path(d, ".obsidian", "x.md").write_text("ignorar", encoding="utf-8")
+            Path(d, ".oculta").mkdir()
+            Path(d, ".oculta", "x.md").write_text("ignorar", encoding="utf-8")
             temas, problemas = recorte.ler_pasta(d)
             self.assertEqual(([t["titulo"] for t in temas], [p["arquivo"] for p in problemas]), (["boa"], ["rascunho.md"]))
 
@@ -263,6 +263,38 @@ class PainelHTTP(ComPainel):
         novo = next(t for t in self.pedir("/api/temas")[1]["temas"] if t["titulo"] == "Rede/Internet")
         self.assertEqual(self.pedir("/api/apagar", {"arquivo": novo["arquivo"], "versao": novo["versao"]})[0], 200)
         self.assertEqual(len(list((empresa.dados / "copias").iterdir())), 2)
+
+    def test_ligacoes_acompanham_o_novo_titulo(self):
+        self.criar()
+        self.salvar()
+        self.salvar(titulo="Visitas", etiquetas="portaria", palavras="visitante", conteudo="Passe o [[wi-fi]] ou o [[Wi-Fi|acesso]]. Veja [[Outro]].")
+        achar = lambda titulo: next(t for t in self.pedir("/api/temas")[1]["temas"] if t["titulo"] == titulo)  # noqa: E731
+        wifi = achar("Wi-Fi")
+        r = self.salvar(titulo="Rede sem fio", arquivo=wifi["arquivo"], versao=wifi["versao"])[1]
+        self.assertEqual(r["salvo"], "Rede sem fio.md")
+        self.assertEqual(achar("Visitas")["conteudo"], "Passe o [[Rede sem fio]] ou o [[Rede sem fio|acesso]]. Veja [[Outro]].")
+        # fora do caderno, a ligação é texto comum
+        resposta = self.pedir("/api/perguntar", {"pergunta": "visitante"})[1]
+        self.assertEqual(resposta["temas"][0]["conteudo"], "Passe o Rede sem fio ou o acesso. Veja Outro.")
+        self.assertNotIn("[[", resposta["prompt"] + str(self.pedir("/api/acervo.md")[1]))
+
+    def test_versoes_anteriores(self):
+        self.criar()
+        for conteudo in ("um", "dois", "tres"):
+            atual = next((t for t in self.pedir("/api/temas")[1]["temas"] if t["titulo"] == "Wi-Fi"), {})
+            self.salvar(conteudo=conteudo, arquivo=atual.get("arquivo"), versao=atual.get("versao"))
+        versoes = self.pedir("/api/versoes", {"arquivo": "Wi-Fi.md"})[1]["versoes"]
+        self.assertEqual(sorted(v["conteudo"] for v in versoes), ["dois", "um"])
+        for arquivo in ("", None, "../config.json", "Outro.md"):
+            self.assertEqual(self.pedir("/api/versoes", {"arquivo": arquivo})[1]["versoes"], [])
+
+    def test_arquivo_com_defeito_se_conserta_no_painel(self):
+        empresa = self.criar()
+        (empresa.pasta / "Solto.md").write_text("texto sem etiqueta", encoding="utf-8")
+        defeito = self.pedir("/api/temas")[1]["problemas"][0]
+        self.assertEqual((defeito["titulo"], defeito["conteudo"]), ("Solto", "texto sem etiqueta"))
+        r = self.salvar(titulo="Solto", etiquetas="x", conteudo=defeito["conteudo"], arquivo=defeito["arquivo"], versao=defeito["versao"])
+        self.assertEqual((r[0], r[1]["problemas"]), (200, []))
 
     def test_titulos_iguais_nao_se_sobrescrevem(self):
         empresa = self.criar()

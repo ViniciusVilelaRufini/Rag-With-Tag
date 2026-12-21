@@ -4,7 +4,7 @@
   python servidor_mcp.py clinica-aurora --http   # http://127.0.0.1:8000/mcp
 
 Cada servidor atende UMA empresa, definida aqui. O modelo não consegue trocá-la.
-A pasta é relida a cada consulta: mudanças no painel ou no Obsidian valem na hora.
+A pasta é relida a cada consulta: as mudanças feitas no painel valem na hora.
 
 ATENÇÃO: o modo --http NÃO tem autenticação. Não publique dados reais com ele.
 """

@@ -41,7 +41,7 @@ def radicais(texto):
 
 
 # ----------------------------------------------------------------- acervo
-# Cada tema é uma nota .md no formato do Obsidian: o nome do arquivo é o título, e as
+# Cada tema é uma nota .md: o nome do arquivo é o título, e as
 # propriedades no topo guardam tags, palavras relacionadas e status.
 def lista(texto):
     return [p.strip() for p in texto.split(",") if p.strip()]
@@ -66,7 +66,7 @@ def _itens(texto):
 
 
 def _propriedades(linhas):
-    """Lê o que o Obsidian escreve: 'nome: valor', 'nome: [a, b]' e listas com '- '."""
+    """Lê as formas comuns de escrever a mesma coisa: 'nome: valor', 'nome: [a, b]' e listas com '- '."""
     dados, extras, nome = {}, [], None
     for linha in linhas:
         campo = re.match(r"([^\s:#-][^:]*):(?:\s+(.*))?$", linha)
@@ -127,7 +127,7 @@ def escrever_nota(tema, nome_do_arquivo=None):
 
 
 def nome_de_arquivo(titulo):
-    """Um nome que Windows, Mac, Linux e Obsidian aceitam."""
+    """Um nome que Windows, Mac e Linux aceitam."""
     nome = re.sub(r'[\\/:*?"<>|#^\[\]\x00-\x1f]+', " ", titulo)
     nome = " ".join(nome.split()).strip(". ")[:80].strip(". ")
     if not nome or re.fullmatch(r"(?i)(con|prn|aux|nul|com\d|lpt\d)(\..*)?", nome):
@@ -164,7 +164,7 @@ def ler_pasta(pasta):
         raise AcervoInvalido(f"A pasta {pasta} não existe.")
     arquivos = []
     for raiz, subpastas, nomes in os.walk(pasta):
-        subpastas[:] = [p for p in subpastas if not p.startswith(".")]  # .obsidian, .trash, .git
+        subpastas[:] = [p for p in subpastas if not p.startswith(".")]  # pastas ocultas
         arquivos += [Path(raiz, n) for n in nomes if n.lower().endswith(".md") and not n.startswith(".")]
     for arquivo in sorted(arquivos, key=lambda a: sem_acento(str(a.relative_to(pasta))).lower()):
         relativo = arquivo.relative_to(pasta).as_posix()
@@ -174,7 +174,7 @@ def ler_pasta(pasta):
             problemas.append({"arquivo": relativo, "erros": ["não consegui ler o arquivo"]})
             continue
         if erros:
-            problemas.append({"arquivo": relativo, "erros": erros})
+            problemas.append({**tema, "arquivo": relativo, "erros": erros})
         else:
             temas.append({**tema, "arquivo": relativo})
     if len(_LIDOS) > 50_000:
@@ -190,7 +190,7 @@ def exportar(temas, empresa):
     """Um arquivo só, para enviar a um Projeto do ChatGPT ou do Claude."""
     partes = [f"# {empresa}"]
     for t in temas:
-        corpo = re.sub(r"(?m)^(#{1,2}) ", "### ", t["conteudo"])
+        corpo = re.sub(r"(?m)^(#{1,2}) ", "### ", sem_ligacoes(t["conteudo"]))
         linhas = [f"## {t['titulo']}", f"Etiquetas: {', '.join(t['tags'])}"]
         if t["palavras"]:
             linhas.append(f"Palavras: {', '.join(t['palavras'])}")
@@ -250,9 +250,26 @@ def encontrar_pelo_titulo(acervo, pergunta):
     return [(tema, c) for tema, c in comuns if maior and len(c) == maior][:LIMITE]
 
 
+# ----------------------------------------------------------------- ligações entre temas
+LIGACAO = re.compile(r"\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]*))?\]\]")  # [[Título]] ou [[Título|texto que aparece]]
+
+
+def sem_ligacoes(texto):
+    """Fora do caderno, a ligação vira texto comum."""
+    return LIGACAO.sub(lambda m: (m[2] or m[1]).strip(), texto)
+
+
+def mesmo_titulo(a, b):
+    return " ".join(sem_acento(a).lower().split()) == " ".join(sem_acento(b).lower().split())
+
+
+def renomear_ligacoes(texto, antigo, novo):
+    return LIGACAO.sub(lambda m: f"[[{novo}{'|' + m[2] if m[2] is not None else ''}]]" if mesmo_titulo(m[1], antigo) else m[0], texto)
+
+
 # ----------------------------------------------------------------- prompt
 def material(temas):
-    return "\n\n".join(f"[{', '.join(t['tags'])}] {t['titulo']}\n{t['conteudo']}" for t in temas)
+    return "\n\n".join(f"[{', '.join(t['tags'])}] {t['titulo']}\n{sem_ligacoes(t['conteudo'])}" for t in temas)
 
 
 def montar_prompt(pergunta, temas):

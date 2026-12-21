@@ -1,7 +1,7 @@
 """As empresas atendidas por esta instalação. Cada uma tem a sua pasta de temas, as suas
 senhas, chaves e histórico. Nada aqui sabe de HTTP.
 
-  empresas/<empresa>/*.md     os temas, no formato do Obsidian
+  empresas/<empresa>/*.md     os temas, um arquivo de texto para cada
   dados/<empresa>/            configuração, histórico e cópias de segurança
 """
 import csv
@@ -28,7 +28,7 @@ from quadro import COLUNAS, Quadro, procedimentos
 
 SESSAO = 12 * 3600
 SENHA_MINIMA = 8
-COPIAS = 100
+COPIAS = 1000
 
 
 class Recusado(Exception):
@@ -141,7 +141,7 @@ class Empresa:
         self.historico.registrar(boa, tokens(r["prompt"]), completo)
         if not boa:
             self.historico.lacuna(pergunta, "sem tema" if r["situacao"] == "recusada" else "tema incompleto")
-        temas = [{k: t[k] for k in ("titulo", "tags", "conteudo", "arquivo")} for t in r["temas"]]
+        temas = [{"titulo": t["titulo"], "tags": t["tags"], "conteudo": recorte.sem_ligacoes(t["conteudo"]), "arquivo": t["arquivo"]} for t in r["temas"]]
         return {**r, "temas": temas, "aviso": aviso, "enviados": tokens(r["prompt"]), "completo": completo}
 
     def lacunas(self):
@@ -157,7 +157,9 @@ class Empresa:
     # ------------------------------------------------------------ temas
     def temas(self):
         temas, problemas = recorte.ler_pasta(self.pasta)
-        for t in temas:
+        for t in temas + problemas:
+            if "extras" not in t:  # nem deu para ler o arquivo
+                continue
             fonte = self._fonte_do_tema(t)
             t["fonte"] = fonte["nome"] if fonte else ""
             t.pop("extras")
@@ -180,8 +182,9 @@ class Empresa:
 
     def _atual(self, d):
         """O tema que está no disco agora, se ninguém mexeu nele desde que a pessoa abriu."""
-        tema = next((t for t in recorte.carregar(self.pasta) if t["arquivo"] == d.get("arquivo")), None)
-        if not tema or tema["versao"] != d.get("versao"):
+        temas, problemas = recorte.ler_pasta(self.pasta)
+        tema = next((t for t in temas + problemas if t["arquivo"] == d.get("arquivo")), None)  # o defeituoso também pode ser corrigido aqui
+        if not tema or tema.get("versao") != d.get("versao"):
             raise Recusado(409, "Este tema foi alterado em outro lugar agora há pouco. Copie o seu texto, cancele e abra o tema de novo.")
         return tema
 
@@ -217,7 +220,33 @@ class Empresa:
             gravar(destino, recorte.escrever_nota(novo, nome))
             if antigo and antigo != destino and not (destino.exists() and antigo.exists() and antigo.samefile(destino)):
                 antigo.unlink(missing_ok=True)
-        return self.temas()
+            if antigo and not recorte.mesmo_titulo(atual["titulo"], novo["titulo"]):
+                self._renomear_ligacoes(atual["titulo"], novo["titulo"])
+        return {**self.temas(), "salvo": destino.relative_to(self.pasta).as_posix()}
+
+    def _renomear_ligacoes(self, antigo, novo):
+        """O tema mudou de título: as ligações dos outros temas acompanham."""
+        temas = recorte.carregar(self.pasta)
+        if any(recorte.mesmo_titulo(t["titulo"], antigo) for t in temas):  # ainda há um tema com esse título
+            return
+        for t in temas:
+            conteudo = recorte.renomear_ligacoes(t["conteudo"], antigo, novo)
+            if conteudo != t["conteudo"] and not self._fonte_do_tema(t):
+                arquivo = self.pasta / t["arquivo"]
+                self._guardar_copia(arquivo)
+                gravar(arquivo, recorte.escrever_nota({**t, "conteudo": conteudo}, arquivo.stem))
+
+    def versoes(self, d):
+        """Como o tema era antes de cada mudança, da mais recente para a mais antiga."""
+        nome, achadas = str(d.get("arquivo") or "").rpartition("/")[2], []
+        copias = self.dados / "copias"
+        for copia in sorted(copias.iterdir(), reverse=True) if nome and copias.is_dir() else ():
+            marca, _, original = copia.name.partition(" ")
+            if original == nome and len(achadas) < 20:
+                nota = recorte.ler_nota(copia.read_text(encoding="utf-8-sig", errors="replace"), copia.stem)
+                achadas.append({"quando": time.mktime(time.strptime(marca[:15], "%Y%m%d-%H%M%S")), "conteudo": nota["conteudo"],
+                                "tags": nota["tags"], "palavras": nota["palavras"]})
+        return {"versoes": achadas}
 
     def apagar_tema(self, d):
         with self.trava:
@@ -264,7 +293,7 @@ class Empresa:
         tarefas, antigas = self.quadro.listar()
         for t in tarefas:
             temas = procedimentos(acervo, t)
-            t["temas"] = [{k: x[k] for k in ("titulo", "tags", "conteudo")} for x in temas]
+            t["temas"] = [{"titulo": x["titulo"], "tags": x["tags"], "conteudo": recorte.sem_ligacoes(x["conteudo"])} for x in temas]
             t["etiquetas"] = t["tags"] or list(dict.fromkeys(tag for x in temas for tag in x["tags"]))
         return {"tarefas": tarefas, "antigas": antigas, "etiquetas": recorte.etiquetas(acervo)}
 

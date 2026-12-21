@@ -25,10 +25,10 @@ header { background:var(--papel); border-bottom:1.5px solid var(--tinta) }
 .quem { display:flex; align-items:center; gap:4px; min-width:0 }
 #empresa { color:var(--tinta2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 #sair { min-height:44px; padding:0 10px; border:0; background:none; font:500 16px var(--corpo); text-decoration:underline; text-underline-offset:4px }
-nav { max-width:960px; margin:auto; padding:0 6px; display:flex; flex-wrap:wrap }
-nav button { min-height:44px; background:none; border:0; border-bottom:4px solid transparent; border-radius:0; color:var(--tinta2); padding:0 10px; font:500 15px var(--mono) }
-nav button:hover { transform:none; color:var(--tinta) }
-nav button[aria-current=page] { color:var(--tinta); border-color:var(--laranja) }
+#menu { max-width:960px; margin:auto; padding:0 6px; display:flex; flex-wrap:wrap }
+#menu button { min-height:44px; background:none; border:0; border-bottom:4px solid transparent; border-radius:0; color:var(--tinta2); padding:0 10px; font:500 15px var(--mono) }
+#menu button:hover { transform:none; color:var(--tinta) }
+#menu button[aria-current=page] { color:var(--tinta); border-color:var(--laranja) }
 main { max-width:960px; margin:auto; padding:clamp(20px,3.4vw,44px) 16px 64px }
 main:focus { outline:none }
 /* texto */
@@ -78,6 +78,37 @@ summary { cursor:pointer; font-weight:600; min-height:32px }
 .escolhas label:has(:checked) { border-color:var(--azul); background:var(--azul-claro); box-shadow:0 3px 0 var(--azul) }
 .escolhas label:has(:focus-visible) { outline:3px solid var(--azul); outline-offset:3px }
 .escolhas small { margin-top:4px }
+/* texto formatado */
+.texto > :first-child { margin-top:0 } .texto > :last-child { margin-bottom:0 }
+.texto { white-space:normal } .texto p { margin:0 0 .7em; max-width:none } .texto h3 { margin:1.1em 0 .35em; font:400 1.35em/1.15 var(--serifa) } .texto h3.maior { font-size:1.6em }
+.texto ul,.texto ol { margin:0 0 .7em; padding-left:1.4em } .texto li { margin:.25em 0 } .texto li.caixa { list-style:none; margin-left:-1.3em } .texto li.caixa input { margin-right:8px }
+.texto blockquote { margin:0 0 .7em; padding:2px 0 2px 14px; border-left:2px solid var(--regua); color:var(--tinta2) } .texto hr { border:0; border-top:1.5px dashed var(--regua); margin:1em 0 }
+.texto code { padding:1px 5px; border-radius:4px; background:var(--movel); font:500 .9em var(--mono) }
+.ligacao { display:inline; min-height:0; padding:0; border:0; background:none; font:inherit; color:var(--azul); text-decoration:underline; text-underline-offset:3px; text-align:left } .ligacao:hover:enabled { transform:none } .ligacao.falta { color:var(--laranja-texto); text-decoration-style:dashed }
+/* o caderno */
+main.larga { max-width:1240px }
+.caderno { display:grid; grid-template-columns:300px minmax(0,1fr); gap:18px; align-items:start; margin-top:16px }
+.indice { position:sticky; top:12px; max-height:calc(100vh - 24px); overflow:auto; padding:12px; border:2px solid var(--tinta); border-radius:10px; background:var(--movel) }
+.indice .grupo { margin:14px 0 6px } .indice .grupo .tag { margin:0; font-size:12px; min-height:24px }
+.indice .item { display:block; width:100%; min-height:40px; margin:0 0 4px; padding:7px 10px; border-color:transparent; background:none; text-align:left; font:500 15px/1.35 var(--corpo); overflow-wrap:anywhere }
+.indice .item:hover { background:var(--painel); transform:none } .indice .item[aria-current=true] { background:var(--azul-claro); border-color:var(--azul) }
+.indice .item.apagado { color:var(--tinta2) } .indice .item.defeito { color:var(--laranja-texto) }
+.folhas { min-width:0; padding:24px clamp(16px,3vw,36px); border:1.5px solid var(--tinta); border-radius:10px; background:var(--painel) }
+.folhas > .so-celular { margin-bottom:16px }
+.folhas h2.titulo { font-size:clamp(32px,3.4vw,42px) } .folhas .corpo { margin-top:18px; font-size:18px; line-height:1.6 }
+.folhas .bloco { margin-top:26px; padding-top:18px; border-top:1.5px dashed var(--regua) } .folhas .bloco h3 { margin:0 0 6px; font:600 16px var(--corpo) } .folhas .bloco ul { margin:0; padding-left:20px }
+.edicao { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 20px } .edicao textarea { min-height:340px; font:500 15px/1.6 var(--mono) }
+.previa { min-height:340px; padding:12px 16px; border:1.5px dashed var(--regua); border-radius:6px } .edicao .rot { margin:16px 0 4px; font-weight:600 }
+.ferramentas { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 6px } .ferramentas button { min-height:40px; padding:0 11px; font-size:14px }
+.sugestoes { display:flex; flex-wrap:wrap; gap:6px; min-height:0; margin-top:6px } .sugestoes button { min-height:40px; font:500 14px var(--corpo) } .sugestoes button[aria-selected=true] { background:var(--azul-claro); border-color:var(--azul) }
+.mapa { display:block; width:100%; height:min(72vh,680px); border-radius:6px; background:var(--papel); cursor:grab; touch-action:none } .mapa.puxando { cursor:grabbing }
+.mapa line { stroke:var(--regua); stroke-width:1.3; vector-effect:non-scaling-stroke } .mapa line.direta { stroke:var(--laranja); stroke-width:2 }
+.mapa .no { cursor:pointer; outline:none } .mapa .no circle { fill:var(--painel); stroke:var(--tinta); stroke-width:1.6 } .mapa .no.parado circle { stroke-dasharray:3 3; stroke:var(--tinta2) }
+.mapa .no text { fill:var(--tinta); font:500 13px var(--corpo); text-anchor:middle; paint-order:stroke; stroke:var(--papel); stroke-width:4px } .mapa .no.etiqueta rect { fill:var(--azul-claro); stroke:var(--azul); stroke-width:1.6 } .mapa .no.etiqueta text { fill:var(--azul); font:600 13px var(--mono); stroke:none }
+.mapa .no .area { fill:transparent; stroke:none } .mapa.muitos .area { display:none }
+.mapa.muitos .no:not(.etiqueta):not(.perto) text { opacity:0 } .mapa.foco .no:not(.perto),.mapa.foco line:not(.perto) { opacity:.2 } .mapa .no:focus-visible circle,.mapa .etiqueta:focus-visible rect { stroke:var(--azul); stroke-width:4 }
+@media (max-width:860px) { .caderno { grid-template-columns:minmax(0,1fr) } .indice { position:static; max-height:none } .caderno.lendo .indice { display:none } .edicao { grid-template-columns:minmax(0,1fr) } }
+@media (min-width:861px) { .so-celular { display:none } }
 /* o quadro */
 .quadro { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; align-items:start; margin-top:18px }
 .coluna { min-height:220px; padding:12px; border:2px solid var(--tinta); border-radius:10px; background:var(--movel) }
@@ -134,7 +165,7 @@ dialog::backdrop { background:rgba(11,13,16,.6) }
 .espera { margin:24px 0 0; font:32px/1.15 var(--serifa) }
 .negada { margin-top:24px; padding:20px clamp(16px,2.4vw,28px); border:1.5px dashed var(--laranja); border-radius:10px; background:var(--painel) }
 .negada h2 { font-size:clamp(30px,3vw,38px) } .negada p { margin:8px 0 0; color:var(--tinta2); font-size:18px }
-@media (max-width:700px) { .fios .ramos { display:none } .fios .tronco { display:block } .aberta { order:-1 } .rotulo { font-size:13px } nav button { padding:0 8px; font-size:14px } }
+@media (max-width:700px) { .fios .ramos { display:none } .fios .tronco { display:block } .aberta { order:-1 } .rotulo { font-size:13px } #menu button { padding:0 8px; font-size:14px } }
 @media (prefers-reduced-motion:reduce) { .procurando .frente,.procurando path.ligado { animation:none } .frente,button,.botao { transition:none } }
 </style>
 </head>
@@ -189,6 +220,41 @@ async function copiar(texto) {
 const simples = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const n = (x) => x.toLocaleString("pt-BR"), quando = (s) => new Date(s * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
+// Texto simples com formatação. Monta os elementos um a um: nada do que a pessoa escreve vira código da página.
+const EM_LINHA = /\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]*))?\]\]|\[([^\[\]\n]+)\]\((https?:\/\/[^\s()]+)\)|\*\*([^*\n]+)\*\*|`([^`\n]+)`|\*([^*\s][^*\n]*)\*/g;
+function emLinha(texto, ligar) {
+  const partes = []; let fim = 0;
+  for (const m of texto.matchAll(EM_LINHA)) {
+    partes.push(texto.slice(fim, m.index)); fim = m.index + m[0].length;
+    if (m[1]) partes.push(ligar ? ligar(m[1].trim(), (m[2] || m[1]).trim()) : (m[2] || m[1]).trim());
+    else if (m[3]) partes.push(el("a", { href: m[4], target: "_blank", rel: "noopener noreferrer" }, m[3]));
+    else partes.push(m[5] ? el("strong", {}, emLinha(m[5], ligar)) : m[6] ? el("code", {}, m[6]) : el("em", {}, m[7]));
+  }
+  return [...partes, texto.slice(fim)].filter((x) => x !== "");
+}
+function md(texto, ligar) {
+  const saida = el("div", { className: "texto" }); let lista = null, tipo = "", paragrafo = null;
+  for (const linha of texto.split("\n")) {
+    const item = linha.match(/^\s*(?:([-*+])|(\d{1,4})[.)])\s+(.*)$/), titulo = linha.match(/^(#{1,6})\s+(.*)$/);
+    if (item && !/^\s*([-*])(\s*\1){2,}\s*$/.test(linha)) {
+      paragrafo = null; const novo = item[1] ? "ul" : "ol";
+      if (!lista || tipo !== novo) { lista = el(novo, novo === "ol" ? { start: +item[2] } : {}); tipo = novo; saida.append(lista); }
+      const caixa = item[3].match(/^\[([ xX])\]\s+(.*)$/);
+      lista.append(caixa ? el("li", { className: "caixa" }, el("input", { type: "checkbox", checked: caixa[1] !== " ", disabled: true, "aria-label": "Passo" }), emLinha(caixa[2], ligar)) : el("li", {}, emLinha(item[3], ligar)));
+      continue;
+    }
+    if (!linha.trim()) { paragrafo = null; continue; }
+    if (lista && /^\s{2,}/.test(linha)) { lista.lastChild.append(el("br"), ...emLinha(linha.trim(), ligar)); continue; }
+    lista = null;
+    if (titulo) { paragrafo = null; saida.append(el("h3", { className: titulo[1].length < 3 ? "maior" : "" }, emLinha(titulo[2], ligar))); }
+    else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(linha)) { paragrafo = null; saida.append(el("hr")); }
+    else if (linha.startsWith(">")) { paragrafo = null; saida.append(el("blockquote", {}, emLinha(linha.replace(/^>\s?/, ""), ligar))); }
+    else if (paragrafo) paragrafo.append(el("br"), ...emLinha(linha, ligar));
+    else saida.append(paragrafo = el("p", {}, emLinha(linha, ligar)));
+  }
+  return saida;
+}
+
 // ----------------------------------------------------------------- telas
 let estado, atual;
 const TELAS = { Perguntar: telaPerguntar, Quadro: telaQuadro, Temas: telaTemas, "Sem resposta": telaLacunas, "Onde usar": telaUsar, Configurações: telaConfig };
@@ -197,6 +263,7 @@ async function iniciar(destino = "Perguntar") {
   try { estado = await api("estado"); } catch (e) { return $("tela").replaceChildren(aviso(e.message)); }
   document.title = (estado.empresa ? estado.empresa + ": " : "") + "Consulta de procedimentos";
   $("empresa").textContent = estado.empresa;
+  if (estado.papel && rascunhos.empresa !== estado.empresa) { rascunhos.clear(); rascunhos.empresa = estado.empresa; }
   $("sair").hidden = !estado.papel; $("menu").hidden = !estado.papel;
   if (!estado.configurado) return telaPrimeira();
   if (!estado.papel) return telaEntrar();
@@ -210,6 +277,7 @@ async function ir(nome, ...dados) {
   try {
     const partes = await TELAS[nome](...dados);
     if (atual !== nome) return;
+    $("tela").classList.toggle("larga", nome === "Temas");
     $("tela").replaceChildren(...partes.filter(Boolean)); scrollTo(0, 0);
     ($("tela").querySelector("[data-foco]") || $("tela")).focus({ preventScroll: true });
   } catch (e) { if (atual === nome && estado.papel) $("tela").replaceChildren(aviso(e.message)); }
@@ -299,13 +367,13 @@ function resposta(pergunta, r) {
   const cadastrar = gestor && el("button", { onclick: () => ir("Temas", { pergunta }) }, "Cadastrar um tema para isto");
   if (r.situacao === "recusada") return [el("div", { className: "negada" }, el("h2", {}, r.resposta),
     el("p", {}, "Nenhuma gaveta abriu. A pergunta ficou anotada para o gestor."), cadastrar && el("div", { className: "acoes" }, cadastrar))];
-  const recado = el("div"), procedimento = (t) => el("section", {}, el("h2", {}, t.titulo), el("div", { className: "texto" }, t.conteudo));
+  const recado = el("div"), procedimento = (t) => el("section", {}, el("h2", {}, t.titulo), md(t.conteudo));
   const copiarBotao = el("button", { onclick: async () => { try { await copiar(r.prompt); copiarBotao.textContent = "Copiado"; } catch (e) { recado.replaceChildren(aviso(e.message)); } } }, "Copiar para usar no ChatGPT");
   const ajudou = el("button", { className: "contra", onclick: () => agir(ajudou, recado, async () => { await api("nao-ajudou", { pergunta }); }).then((erro) => { if (!erro) { ajudou.textContent = "Gestor avisado"; ajudou.disabled = true; } }) }, "Não ajudou");
   const varios = r.temas.length > 1;
   const corpo = r.situacao === "procedimento"
     ? [el("div", { className: "suave" }, varios ? "Procedimentos usados" : "Procedimento usado"), ...r.temas.map(procedimento)]
-    : [el("div", { className: "suave" }, "Resposta"), el("div", { className: "texto" }, r.resposta), r.situacao === "incompleta" ? el("p", { className: "suave acoes" }, "A pergunta ficou anotada para o gestor.") : null,
+    : [el("div", { className: "suave" }, "Resposta"), md(r.resposta), r.situacao === "incompleta" ? el("p", { className: "suave acoes" }, "A pergunta ficou anotada para o gestor.") : null,
       el("details", {}, el("summary", {}, varios ? `Ver os ${r.temas.length} procedimentos usados` : "Ver o procedimento usado"), r.temas.map(procedimento))];
   const porque = gestor && el("p", { className: "suave pequeno porque" }, r.motivos.length ? `Encontrado por: ${r.motivos.join(", ")}. ` : "",
     `Enviaria cerca de ${n(r.enviados)} tokens; com todos os temas seriam ${n(r.completo)} (estimativa).`);
@@ -361,7 +429,7 @@ async function telaQuadro() {
       agir(apagar, erro, async () => { receber(await api("apagar-tarefa", { id: t.id })); janela.close(); }); } }, "Apagar");
     const texto = t && [t.titulo, t.descricao].filter(Boolean).join(". ").slice(0, 2000);
     const guia = t && el("section", { className: "guia", "aria-label": "Procedimento da empresa" }, el("div", { className: "suave" }, t.temas.length ? "Como a empresa faz" : "Nenhum procedimento cadastrado para esta tarefa."),
-      t.temas.map((x) => el("section", {}, el("h2", {}, x.titulo), el("div", { className: "texto" }, x.conteudo))),
+      t.temas.map((x) => el("section", {}, el("h2", {}, x.titulo), md(x.conteudo))),
       t.temas.length ? el("div", { className: "acoes" }, el("button", { type: "button", onclick: () => { janela.close(); ir("Perguntar", texto); } }, "Perguntar sobre isto"))
         : gestor ? el("div", { className: "acoes" }, el("button", { type: "button", onclick: () => { janela.close(); ir("Temas", { pergunta: t.titulo }); } }, "Cadastrar um tema para isto")) : null);
     janela.replaceChildren(el("form", { onsubmit: (e) => { e.preventDefault(); agir(botao, erro, async () => {
@@ -380,57 +448,184 @@ async function telaQuadro() {
     el("div", { className: "linha" }, el("button", { className: "principal", onclick: () => abrir() }, "Nova tarefa"), busca), recado, quadro, janela];
 }
 
+// ------------------------------------------------------- o caderno de temas
+const rascunhos = new Map(); // o que foi escrito e ainda não foi salvo, para não se perder ao trocar de tela
 async function telaTemas(novo) {
-  let dados = await api("temas");
-  const lista = el("div"), busca = el("input", { type: "search", "aria-label": "Procurar tema", placeholder: "Procurar tema" }), recado = el("div");
-  function mostrar() {
-    const alvo = simples(busca.value);
-    const cartoes = dados.temas.filter((t) => simples([t.titulo, t.conteudo, ...t.tags, ...t.palavras].join(" ")).includes(alvo)).map((t) =>
-      el("article", { className: "cartao" + (t.status === "ATIVO" ? "" : " inativo") },
-        el("div", { className: "linha" }, el("h2", {}, t.titulo), t.status === "ATIVO" ? null : el("span", { className: "suave pequeno" }, "Inativo")),
-        tags(t.tags), el("div", { className: "texto" }, t.conteudo),
-        el("div", { className: "acoes linha" }, el("button", { "aria-label": "Editar " + t.titulo, onclick: () => editar(t) }, "Editar"), el("span", { className: "suave pequeno" }, t.fonte ? `Vem de ${t.fonte}` : t.arquivo))));
-    const defeitos = dados.problemas.map((d) => aviso(`${d.arquivo} não está sendo usado: ${d.erros.join("; ")}. Corrija o arquivo na pasta de temas.`));
-    lista.replaceChildren(...defeitos, ...(cartoes.length ? cartoes : [el("p", { className: "suave" }, dados.temas.length ? "Nenhum tema encontrado." : "Nenhum tema ainda. Crie o primeiro.")]));
+  let dados = await api("temas"), aberto = null;
+  const indice = el("div"), folhas = el("section", { className: "folhas", "aria-label": "Tema aberto" }), recado = el("div"), caderno = el("div", { className: "caderno" });
+  const busca = el("input", { type: "search", "aria-label": "Procurar tema", placeholder: "Procurar no caderno" });
+  const chave = (t) => simples(t).trim().replace(/\s+/g, " ");
+  const achar = (titulo) => dados.temas.find((t) => chave(t.titulo) === chave(titulo));
+  const ligacoes = (t) => [...new Set([...t.conteudo.matchAll(/\[\[([^\[\]|\n]+)(?:\|[^\[\]\n]*)?\]\]/g)].map((m) => chave(m[1])))];
+  const mostrarFolha = (...partes) => { folhas.replaceChildren(...partes.flat().filter(Boolean)); caderno.classList.add("lendo"); };
+  const ligar = (titulo, texto) => { const t = achar(titulo);
+    return el("button", { type: "button", className: "ligacao" + (t ? "" : " falta"), title: t ? "Abrir " + t.titulo : "Este tema ainda não existe. Clique para criar", onclick: () => t ? ler(t) : editar(null, { titulo }) }, texto); };
+  const voltarIndice = () => el("button", { type: "button", className: "so-celular", onclick: () => { caderno.classList.remove("lendo"); scrollTo(0, 0); } }, "Voltar à lista");
+
+  function listar() {
+    const alvo = simples(busca.value), LIMITE = 200, grupos = new Map(); let total = 0;
+    const item = (t, classe, abrir) => el("button", { type: "button", className: "item" + classe, "aria-current": String(aberto === t.arquivo), onclick: () => { recado.replaceChildren(); abrir(); } }, t.titulo);
+    for (const t of dados.temas) {
+      if (alvo && !simples([t.titulo, t.conteudo, ...t.tags, ...t.palavras].join(" ")).includes(alvo)) continue;
+      if (++total > LIMITE) continue;
+      if (!grupos.has(t.tags[0])) grupos.set(t.tags[0], []);
+      grupos.get(t.tags[0]).push(t);
+    }
+    const defeitos = dados.problemas.filter((d) => simples(d.arquivo).includes(alvo));
+    indice.replaceChildren(...(defeitos.length ? [el("p", { className: "grupo suave pequeno" }, "Precisam de conserto"), ...defeitos.map((d) => item({ titulo: d.arquivo, arquivo: d.arquivo }, " defeito", () => consertar(d)))] : []),
+      ...[...grupos].sort((a, b) => a[0].localeCompare(b[0])).flatMap(([tag, temas]) => [el("div", { className: "grupo" }, el("span", { className: "tag" }, tag)),
+        ...temas.map((t) => item(t.status === "ATIVO" ? t : { ...t, titulo: t.titulo + " (inativo)" }, t.status === "ATIVO" ? "" : " apagado", () => ler(t)))]),
+      total > LIMITE ? el("p", { className: "suave pequeno" }, `Mais ${n(total - LIMITE)} temas. Use a busca.`) : "",
+      total || defeitos.length ? "" : el("p", { className: "suave" }, dados.temas.length ? "Nada encontrado." : "O caderno está vazio."));
   }
-  function editar(t, pergunta) {
-    const titulo = el("input", { value: t?.titulo || "", required: true }), etiquetas = el("input", { value: t?.tags.join(", ") || "", required: true });
-    const palavras = el("input", { value: t?.palavras.join(", ") || "" }), conteudo = el("textarea", { value: t?.conteudo || "", required: true });
+  function consertar(d) {
+    if (!d.versao) { aberto = d.arquivo; listar(); return mostrarFolha(voltarIndice(), el("h2", { className: "titulo" }, d.arquivo), aviso(`${d.erros.join("; ")}. O arquivo precisa estar salvo como texto UTF-8.`)); }
+    editar({ ...d, status: d.status === "INATIVO" ? "INATIVO" : "ATIVO" }, {}, `Este arquivo não está sendo usado: ${d.erros.join("; ")}.`);
+  }
+  function inicio() {
+    aberto = null; listar();
+    mostrarFolha(el("h2", { className: "titulo" }, dados.temas.length ? "Escolha um tema" : "Comece pelo primeiro tema"), el("p", { className: "suave acoes" }, "Cada tema é um procedimento da empresa. Ligue um ao outro escrevendo o título entre colchetes duplos, como [[Prazo de reembolso]]."));
+    caderno.classList.remove("lendo");
+  }
+  function ler(t) {
+    aberto = t.arquivo; listar();
+    const citam = dados.temas.filter((x) => x !== t && ligacoes(x).includes(chave(t.titulo)));
+    const versoes = el("div"), antigas = el("button", { type: "button", onclick: () => agir(antigas, versoes, async () => {
+      const r = await api("versoes", { arquivo: t.arquivo });
+      versoes.replaceChildren(el("div", { className: "bloco" }, el("h3", {}, "Versões anteriores"), r.versoes.length ? r.versoes.map((v) => el("details", {}, el("summary", {}, quando(v.quando)), md(v.conteudo),
+        t.fonte ? null : el("div", { className: "acoes" }, el("button", { type: "button", onclick: () => editar(t, { conteudo: v.conteudo, etiquetas: v.tags.join(", "), palavras: v.palavras.join(", ") }, "Versão antiga carregada. Confira e salve para voltar a usá-la.") }, "Voltar a esta versão")))) : el("p", { className: "suave" }, "Este tema ainda não foi alterado.")));
+    }) }, "Versões anteriores");
+    mostrarFolha(voltarIndice(), el("h2", { className: "titulo" }, t.titulo), tags(t.tags),
+      t.status === "ATIVO" ? null : aviso("Inativo: não é usado nas respostas."), rascunhos.has(t.arquivo) ? aviso("Há mudanças que você escreveu e não salvou. Clique em Editar para continuar.") : null,
+      el("div", { className: "corpo" }, md(t.conteudo, ligar)),
+      t.palavras.length ? el("p", { className: "suave acoes" }, "Também encontrado por: " + t.palavras.join(", ")) : el("p", { className: "suave acoes" }, "Sem palavras relacionadas. Acrescente os outros jeitos de falar deste assunto para ele ser encontrado mais vezes."),
+      citam.length ? el("div", { className: "bloco" }, el("h3", {}, "Citado em"), el("ul", {}, citam.map((x) => el("li", {}, ligar(x.titulo, x.titulo))))) : null,
+      el("div", { className: "linha acoes" }, el("button", { type: "button", className: "principal", "aria-label": "Editar " + t.titulo, onclick: () => editar(t) }, "Editar"), antigas, t.fonte ? el("span", { className: "suave pequeno" }, `Vem de ${t.fonte}`) : null), versoes);
+    if (innerWidth < 861) scrollTo(0, 0);
+  }
+
+  function editar(t, valores = {}, motivo) {
+    recado.replaceChildren(); aberto = t?.arquivo || null; listar();
+    const guarda = t?.arquivo || "", antes = Object.keys(valores).length ? {} : rascunhos.get(guarda) || {};
+    const v = { titulo: t?.titulo || "", etiquetas: t?.tags.join(", ") || "", palavras: t?.palavras.join(", ") || "", conteudo: t?.conteudo || "", ativo: !t || t.status === "ATIVO", versao: t?.versao, ...valores, ...antes };
+    const titulo = el("input", { value: v.titulo, required: true, maxLength: 150 }), etiquetas = el("input", { value: v.etiquetas, required: true }), palavras = el("input", { value: v.palavras });
+    const conteudo = el("textarea", { value: v.conteudo, required: true }), ativo = el("input", { type: "checkbox", checked: v.ativo });
     if (t?.fonte) for (const c of [titulo, etiquetas, conteudo]) c.disabled = true;
-    const ativo = el("input", { type: "checkbox", checked: !t || t.status === "ATIVO" });
-    const existentes = [...new Set(dados.temas.flatMap((x) => x.tags))].sort();
-    const botao = el("button", { className: "principal" }, "Salvar tema"), erro = el("div");
-    const guardar = async (tarefa, texto) => { dados = await tarefa(); recado.replaceChildren(aviso(texto, true)); voltar(); };
-    const apagar = t && !t.fonte && el("button", { type: "button", onclick: async () => {
-      if (!apagar.dataset.certeza) { apagar.dataset.certeza = 1; apagar.textContent = "Clique de novo para apagar"; return; }
-      agir(apagar, erro, () => guardar(() => api("apagar", { arquivo: t.arquivo, versao: t.versao }), "Tema apagado.")); } }, "Apagar");
-    $("tela").replaceChildren(el("form", { onsubmit: (e) => { e.preventDefault(); agir(botao, erro, () => guardar(() => api("temas", {
-        arquivo: t?.arquivo, versao: t?.versao, titulo: titulo.value, etiquetas: etiquetas.value, palavras: palavras.value, conteudo: conteudo.value,
-        status: ativo.checked ? "ATIVO" : "INATIVO" }), "Tema salvo. Já vale para a próxima pergunta.")); } },
-      el("h1", {}, t ? "Editar tema" : "Novo tema"), pergunta ? el("p", { className: "suave" }, `Para responder: “${pergunta}”`) : null,
+    const existentes = [...new Set(dados.temas.flatMap((x) => x.tags))].sort(), previa = el("div", { className: "previa" }), sugestoes = el("div", { className: "sugestoes" });
+    const botao = el("button", { className: "principal" }, "Salvar tema"), erro = el("div"); let opcoes = [], escolhida = 0;
+    const lidos = () => ({ titulo: titulo.value, etiquetas: etiquetas.value, palavras: palavras.value, conteudo: conteudo.value, ativo: ativo.checked, versao: v.versao });
+    const mudou = () => { rascunhos.set(guarda, lidos()); };
+    const escrever = (inicio, fim, texto, cursor) => { conteudo.focus(); conteudo.setRangeText(texto, inicio, fim, "end"); if (cursor !== undefined) conteudo.setSelectionRange(cursor, cursor); conteudo.dispatchEvent(new Event("input", { bubbles: true })); };
+    const envolver = (a, b) => { const { selectionStart: i, selectionEnd: f, value } = conteudo, meio = value.slice(i, f); escrever(i, f, a + meio + b, i + a.length + meio.length + (meio ? b.length : 0)); };
+    const inicioDasLinhas = (marca) => { const { selectionStart: i, selectionEnd: f, value } = conteudo, a = value.lastIndexOf("\n", i - 1) + 1; escrever(a, f, value.slice(a, f).split("\n").map((l, k) => (typeof marca === "function" ? marca(k) : marca) + l).join("\n")); };
+    // Ao escrever [[, oferece os temas que existem
+    const trecho = () => conteudo.value.slice(0, conteudo.selectionStart).match(/\[\[([^\[\]|\n]{0,80})$/);
+    function sugerir() {
+      const m = trecho(); opcoes = m ? dados.temas.filter((x) => x.arquivo !== t?.arquivo && simples(x.titulo).includes(simples(m[1]))).slice(0, 6) : []; escolhida = Math.min(escolhida, Math.max(0, opcoes.length - 1));
+      sugestoes.replaceChildren(...opcoes.map((x, i) => el("button", { type: "button", "aria-selected": String(i === escolhida), onmousedown: (e) => { e.preventDefault(); completar(x); } }, x.titulo)));
+    }
+    function completar(x) { const m = trecho(), f = conteudo.selectionStart; if (!m) return; escrever(f - m[1].length, f + (conteudo.value.startsWith("]]", f) ? 2 : 0), x.titulo + "]]"); }
+    conteudo.addEventListener("keydown", (e) => {
+      if (opcoes.length && ["ArrowDown", "ArrowUp"].includes(e.key)) { e.preventDefault(); escolhida = (escolhida + (e.key === "ArrowDown" ? 1 : opcoes.length - 1)) % opcoes.length; sugerir(); }
+      else if (opcoes.length && (e.key === "Enter" || e.key === "Tab")) { e.preventDefault(); completar(opcoes[escolhida]); }
+      else if (opcoes.length && e.key === "Escape") { e.preventDefault(); opcoes = []; sugestoes.replaceChildren(); }
+      else if (e.key === "Enter" && !e.shiftKey) { // continua a lista sozinho
+        const i = conteudo.selectionStart, linha = conteudo.value.slice(conteudo.value.lastIndexOf("\n", i - 1) + 1, i), m = linha.match(/^(\s*)([-*+]|\d+([.)]))(\s+\[[ xX]\])?\s+(.*)$/); if (!m) return;
+        e.preventDefault(); if (!m[5]) return escrever(i - linha.length, i, "");
+        escrever(i, conteudo.selectionEnd, "\n" + m[1] + (m[3] ? parseInt(m[2]) + 1 + m[3] : m[2]) + (m[4] ? " [ ]" : "") + " ");
+      }
+    });
+    const pintar = () => { previa.replaceChildren(conteudo.value.trim() ? md(conteudo.value, (_, texto) => el("span", { className: "ligacao" }, texto)) : el("p", { className: "suave" }, "A leitura aparece aqui.")); };
+    conteudo.addEventListener("input", () => { pintar(); sugerir(); }); conteudo.addEventListener("click", sugerir); pintar();
+    const ferramenta = (nome, dica, acao) => el("button", { type: "button", title: dica, "aria-label": dica, onclick: acao }, nome);
+    const barra = el("div", { className: "ferramentas", role: "toolbar", "aria-label": "Formatação" }, ferramenta("Título", "Transformar em título", () => inicioDasLinhas("## ")), ferramenta("Negrito", "Negrito", () => envolver("**", "**")),
+      ferramenta("Lista", "Lista", () => inicioDasLinhas("- ")), ferramenta("1, 2, 3", "Lista numerada", () => inicioDasLinhas((k) => `${k + 1}. `)), ferramenta("Passos", "Passos para marcar", () => inicioDasLinhas("- [ ] ")), ferramenta("Ligar a outro tema", "Ligar a outro tema", () => { envolver("[[", ""); sugerir(); }));
+    const apagar = t && !t.fonte && el("button", { type: "button", className: "contra", onclick: () => { if (!apagar.dataset.certeza) { apagar.dataset.certeza = 1; apagar.textContent = "Clique de novo para apagar"; return; }
+      agir(apagar, erro, async () => { dados = await api("apagar", { arquivo: t.arquivo, versao: v.versao }); rascunhos.delete(guarda); recado.replaceChildren(aviso("Tema apagado.", true)); inicio(); }); } }, "Apagar");
+    const cancelar = () => { rascunhos.delete(guarda); const atual = dados.temas.find((x) => x.arquivo === t?.arquivo); atual ? ler(atual) : inicio(); };
+    mostrarFolha(voltarIndice(), el("form", { oninput: mudou, onsubmit: (e) => { e.preventDefault(); agir(botao, erro, async () => {
+        dados = await api("temas", { arquivo: t?.arquivo, versao: v.versao, titulo: titulo.value, etiquetas: etiquetas.value, palavras: palavras.value, conteudo: conteudo.value, status: ativo.checked ? "ATIVO" : "INATIVO" });
+        rascunhos.delete(guarda); recado.replaceChildren(aviso("Tema salvo. Já vale para a próxima pergunta.", true)); ler(dados.temas.find((x) => x.arquivo === dados.salvo)); scrollTo(0, 0); }); } },
+      el("h2", { className: "titulo" }, t ? "Editar tema" : "Novo tema"), valores.pergunta ? el("p", { className: "suave" }, `Para responder: “${valores.pergunta}”`) : null, motivo ? aviso(motivo) : null,
+      Object.keys(antes).length ? aviso("Recuperei o que você tinha escrito e não salvou.", true) : null,
       t?.fonte ? aviso(`Este tema vem de ${t.fonte}. O texto se muda lá. Aqui você melhora as palavras relacionadas e escolhe se ele está ativo.`, true) : null,
-      campo("Título", titulo), campo("Etiquetas", etiquetas, "O assunto, em uma ou duas palavras. Separe por vírgula." + (existentes.length ? " Já usadas: " + existentes.join(", ") : "")),
+      campo("Título", titulo), campo("Etiquetas", etiquetas, "O assunto, em uma ou duas palavras. Separe por vírgula." + (existentes.length ? " Já usadas: " + existentes.slice(0, 20).join(", ") : "")),
       campo("Palavras relacionadas", palavras, "Outros jeitos de falar disso. Ex.: plano de saúde, carteirinha. É assim que a pergunta encontra o tema."),
-      campo("Procedimento", conteudo, "Escreva como se explicasse a alguém no primeiro dia de trabalho."),
+      el("div", { className: "edicao" }, el("div", {}, campo("Procedimento", conteudo).slice(0, 1), t?.fonte ? null : barra, conteudo, sugestoes), el("div", {}, el("div", { className: "rot" }, "Como vai aparecer"), previa)),
       el("label", {}, ativo, "Ativo (pode ser usado nas respostas)"),
-      el("div", { className: "linha acoes" }, botao, el("button", { type: "button", onclick: () => voltar() }, "Cancelar"), apagar), erro));
-    (t?.fonte ? palavras : titulo).focus(); scrollTo(0, 0);
+      el("div", { className: "linha acoes" }, botao, el("button", { type: "button", onclick: cancelar }, "Cancelar"), apagar), erro));
+    (t?.fonte ? palavras : v.titulo ? conteudo : titulo).focus({ preventScroll: true }); scrollTo(0, 0);
   }
+
+  // --------------------------------------------------------------- mapa
+  function mapa() {
+    aberto = null; recado.replaceChildren(); listar();
+    const alvo = simples(busca.value), MAXIMO = 250;
+    const todos = dados.temas.filter((t) => !alvo || simples([t.titulo, t.conteudo, ...t.tags, ...t.palavras].join(" ")).includes(alvo)), temas = todos.slice(0, MAXIMO);
+    const nos = [], porChave = new Map(), arestas = [];
+    const no = (id, dadosDoNo) => { if (!porChave.has(id)) { const a = nos.length * 2.4, d = 30 * Math.sqrt(nos.length + 1); const nome = dadosDoNo.tag || dadosDoNo.tema.titulo, curto = nome.length > 26 ? nome.slice(0, 25) + "…" : nome;
+      const x = { ...dadosDoNo, nome, curto, largura: curto.length * 8 + 22, x: Math.cos(a) * d, y: Math.sin(a) * d, vx: 0, vy: 0, perto: new Set() }; nos.push(x); porChave.set(id, x); } return porChave.get(id); };
+    const unir = (a, b, direta) => { arestas.push({ a, b, direta }); a.perto.add(b); b.perto.add(a); };
+    for (const t of temas) { const a = no("t:" + chave(t.titulo), { tema: t }); for (const tag of t.tags) unir(a, no("e:" + tag, { tag })); }
+    for (const t of temas) for (const destino of ligacoes(t)) { const a = porChave.get("t:" + chave(t.titulo)), b = porChave.get("t:" + destino); if (b && a !== b) unir(a, b, true); }
+    // Cada nó empurra os outros e as ligações puxam, até assentar
+    for (let passo = 0, forca = 1; passo < 220; passo++, forca *= .985) {
+      for (let i = 0; i < nos.length; i++) for (let j = i + 1; j < nos.length; j++) { const a = nos[i], b = nos[j]; let dx = a.x - b.x || .1, dy = a.y - b.y || .1; const d2 = dx * dx + dy * dy, f = Math.min(16000 / d2, 40) * forca / Math.sqrt(d2); dx *= f; dy *= f; a.vx += dx; a.vy += dy; b.vx -= dx; b.vy -= dy; }
+      for (const { a, b } of arestas) { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - 130) * .06 * forca / d; a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f; }
+      for (const x of nos) { x.vx -= x.x * .012 * forca; x.vy -= x.y * .016 * forca; x.x += x.vx *= .6; x.y += x.vy *= .6; }
+    }
+    // Por fim, afasta as caixas que ainda se cobrem, para todo nome ficar legível
+    const apertado = nos.length <= 70;
+    for (let passo = 0, cobre = true; cobre && passo < 300; passo++) {
+      cobre = false;
+      for (let i = 0; i < nos.length; i++) for (let j = i + 1; j < nos.length; j++) {
+        const a = nos[i], b = nos[j], dx = b.x - a.x, dy = (b.y + (b.tema ? 12 : 0)) - (a.y + (a.tema ? 12 : 0));
+        const sx = (apertado ? (a.largura + b.largura) / 2 + 14 : 40) - Math.abs(dx), sy = (apertado ? (a.tema ? 30 : 18) + (b.tema ? 30 : 18) + 8 : 40) - Math.abs(dy);
+        if (sx <= 0 || sy <= 0) continue; cobre = true;
+        if (sx < sy) { const m = (sx / 2 + .5) * (dx < 0 ? -1 : 1); a.x -= m; b.x += m; } else { const m = (sy / 2 + .5) * (dy < 0 ? -1 : 1); a.y -= m; b.y += m; }
+      }
+    }
+    const desenho = svg("svg", { class: "mapa" + (nos.length > 70 ? " muitos" : ""), role: "group", "aria-label": "Mapa dos temas e das etiquetas" });
+    const linhas = arestas.map((l) => { l.linha = svg("line", { x1: l.a.x, y1: l.a.y, x2: l.b.x, y2: l.b.y, class: l.direta ? "direta" : "" }); return l.linha; });
+    const focar = (x) => { desenho.classList.toggle("foco", !!x); for (const y of nos) y.g.classList.toggle("perto", !!x && (y === x || x.perto.has(y))); for (const l of arestas) l.linha.classList.toggle("perto", !!x && (l.a === x || l.b === x)); };
+    let arrastou = false;
+    for (const x of nos) {
+      const { nome, curto, largura } = x;
+      const abrir = () => { if (x.tema) return ler(x.tema); busca.value = x.tag; mapa(); };
+      x.g = svg("g", { class: "no" + (x.tag ? " etiqueta" : x.tema.status === "ATIVO" ? "" : " parado"), transform: `translate(${x.x} ${x.y})`, tabindex: 0, role: "button", "aria-label": x.tag ? "Etiqueta " + nome : "Tema " + nome },
+        ...(x.tag ? [svg("rect", { x: -largura / 2, y: -14, width: largura, height: 28, rx: 5 }), svg("text", { y: 5 }, curto)] : [svg("rect", { class: "area", x: -largura / 2, y: -18, width: largura, height: 56 }), svg("circle", { r: 8 + Math.min(8, x.perto.size) }), svg("text", { y: 30 }, curto)]));
+      x.g.addEventListener("click", () => { if (!arrastou) abrir(); }); x.g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(); } });
+      x.g.addEventListener("pointerenter", () => focar(x)); x.g.addEventListener("pointerleave", () => focar(null)); x.g.addEventListener("focus", () => focar(x)); x.g.addEventListener("blur", () => focar(null));
+    }
+    desenho.append(...linhas, ...nos.map((x) => x.g));
+    const xs = nos.flatMap((x) => [x.x - x.largura / 2, x.x + x.largura / 2]), ys = nos.map((x) => x.y); let v = nos.length ? { x: Math.min(...xs) - 30, y: Math.min(...ys) - 50, w: Math.max(...xs) - Math.min(...xs) + 60, h: Math.max(...ys) - Math.min(...ys) + 110 } : { x: 0, y: 0, w: 1, h: 1 };
+    const aplicar = () => desenho.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`); aplicar();
+    const zoom = (f) => { v = { x: v.x + v.w * (1 - f) / 2, y: v.y + v.h * (1 - f) / 2, w: v.w * f, h: v.h * f }; aplicar(); };
+    let pega = null;
+    desenho.addEventListener("pointerdown", (e) => { pega = { x: e.clientX, y: e.clientY, v: { ...v } }; arrastou = false; });
+    desenho.addEventListener("pointermove", (e) => { if (!pega) return; const r = desenho.getBoundingClientRect(), k = Math.max(v.w / r.width, v.h / r.height), dx = e.clientX - pega.x, dy = e.clientY - pega.y; if (Math.hypot(dx, dy) > 4 && !arrastou) { arrastou = true; desenho.classList.add("puxando"); desenho.setPointerCapture(e.pointerId); } if (arrastou) { v.x = pega.v.x - dx * k; v.y = pega.v.y - dy * k; aplicar(); } });
+    for (const fim of ["pointerup", "pointercancel"]) desenho.addEventListener(fim, () => { pega = null; desenho.classList.remove("puxando"); });
+    desenho.addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); zoom(e.deltaY > 0 ? 1.12 : .89); }, { passive: false });
+    mostrarFolha(voltarIndice(), el("h2", { className: "titulo" }, "Mapa"), el("p", { className: "suave" }, "Clique em um tema para abrir ou em uma etiqueta para ver só ela. As linhas laranja são ligações entre temas. Arraste para mover."),
+      todos.length > MAXIMO ? aviso(`Mostrando ${MAXIMO} de ${n(todos.length)} temas. Use a busca para escolher quais.`) : null,
+      nos.length ? desenho : el("p", { className: "suave" }, "Nada para mostrar."),
+      el("div", { className: "linha acoes" }, el("button", { type: "button", onclick: () => zoom(.8) }, "Aproximar"), el("button", { type: "button", onclick: () => zoom(1.25) }, "Afastar"), alvo ? el("button", { type: "button", onclick: () => { busca.value = ""; mapa(); } }, "Ver tudo") : null));
+    desenho.dataset.mapa = "sim";
+  }
+
   const arquivo = el("input", { type: "file", accept: ".csv,text/csv", "aria-label": "Planilha CSV" });
   const importar = el("button", { onclick: () => agir(importar, recado, async () => {
     if (!arquivo.files[0]) throw new Error("Escolha o arquivo CSV primeiro.");
-    const r = await api("importar", arquivo.files[0]); dados = await api("temas"); mostrar(); arquivo.value = "";
+    const r = await api("importar", arquivo.files[0]); dados = await api("temas"); inicio(); arquivo.value = "";
     recado.replaceChildren(aviso(r.importados === 1 ? "1 tema importado." : `${r.importados} temas importados.`, true)); }) }, "Importar");
-  const tela = [el("h1", {}, "Temas"), el("p", { className: "suave" }, "Cada tema é um arquivo .md na pasta da empresa. Edite aqui, no Obsidian ou em qualquer editor de texto."),
-    el("div", { className: "linha" }, el("button", { className: "principal", onclick: () => editar() }, "Novo tema"), busca), recado, lista,
+  busca.addEventListener("input", () => folhas.querySelector("[data-mapa]") ? mapa() : listar());
+  caderno.append(el("nav", { className: "indice", "aria-label": "Temas do caderno" }, busca, indice), folhas); inicio();
+  if (novo) setTimeout(() => editar(null, novo)); else if (rascunhos.has("")) recado.append(el("div", { className: "aviso certo" }, "Há um tema novo que você começou e não salvou. ", el("button", { type: "button", className: "ligacao", onclick: () => { recado.replaceChildren(); editar(null); } }, "Continuar")));
+  return [el("h1", {}, "Caderno de temas"), el("div", { className: "linha" }, el("button", { className: "principal", onclick: () => editar(null) }, "Novo tema"), el("button", { onclick: mapa }, "Ver o mapa")), recado, caderno,
     el("details", { className: "cartao" }, el("summary", {}, "Importar planilha ou baixar os temas"),
       el("p", { className: "acoes" }, "Preencha o modelo no Excel ou no Google Planilhas e salve como CSV."),
       el("div", { className: "linha" }, el("a", { className: "botao", href: "/api/modelo.csv" }, "Baixar modelo"), arquivo, importar),
       el("p", { className: "acoes" }, "Todos os temas em um arquivo só:"), el("a", { className: "botao", href: "/api/acervo.md" }, "Baixar todos os temas"))];
-  const voltar = () => { $("tela").replaceChildren(...tela); mostrar(); scrollTo(0, 0); };
-  busca.addEventListener("input", mostrar); mostrar();
-  if (novo) setTimeout(() => editar(null, novo.pergunta));
-  return tela;
 }
 
 async function telaLacunas() {
@@ -458,7 +653,7 @@ async function telaUsar() {
       const saida = el("div"), botao = el("button", { className: "principal", disabled: !c.local, onclick: () => agir(botao, saida, async () => { const r = await api("ligar-claude", {}); saida.replaceChildren(el("pre", { tabIndex: 0 }, r.mensagem)); }) }, "Ligar ao Claude");
       return [el("h2", {}, "Ligar ao Claude Desktop"), el("ol", {}, passo("Instale o aplicativo Claude neste computador e entre na sua conta."), passo("Clique no botão. Na primeira vez leva cerca de um minuto."), passo("Feche o Claude por completo, abra de novo e pergunte sobre um dos temas.")), botao, saida,
         c.local ? null : aviso("Faça isto no computador onde o programa está instalado."),
-        el("p", { className: "suave pequeno acoes" }, "O Claude recebe só o tema da pergunta. Os temas ficam nesta pasta, que você também pode abrir no Obsidian:"), codigo(c.pasta)]; }],
+        el("p", { className: "suave pequeno acoes" }, "O Claude recebe só o tema da pergunta. Os temas ficam nesta pasta:"), codigo(c.pasta)]; }],
     chatgpt: ["ChatGPT", "Você sobe os temas em um Projeto.", () => [el("h2", {}, "Usar em um Projeto do ChatGPT"),
       el("ol", {}, passo("Baixe os temas. ", el("a", { className: "botao", href: "/api/acervo.md" }, "Baixar todos os temas")), passo("No ChatGPT, crie um Projeto e envie o arquivo para ele."), passo("Cole estas instruções nas configurações do Projeto. ", botaoCopiar("Copiar instruções", c.instrucoes)), passo("Mudou um tema? Baixe e envie o arquivo de novo.")),
       el("div", { className: "aviso" }, "No Projeto, o ChatGPT pode ver todos os temas, e a etiqueta serve só de orientação. Use um Projeto por empresa. Para enviar só o trecho certo, pergunte aqui no painel e use “Copiar para usar no ChatGPT”.")]],
