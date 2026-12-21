@@ -63,18 +63,17 @@ def confere_senha(senha, guardada):
 
 
 def enderecos_na_rede():
+    """Pergunta ao sistema qual placa de rede ele usaria. Nada é enviado, e não consulta o DNS,
+    que em alguns Macs demora dezenas de segundos para desistir."""
     achados = set()
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("10.255.255.255", 1))  # não envia nada; só descobre a placa de rede usada
-            achados.add(s.getsockname()[0])
-    except OSError:
-        pass
-    try:
-        achados.update(i[4][0] for i in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET))
-    except OSError:
-        pass
-    return sorted(a for a in achados if not a.startswith("127."))
+    for destino in ("192.168.254.254", "10.254.254.254", "172.30.254.254"):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.connect((destino, 9))
+                achados.add(s.getsockname()[0])
+        except OSError:
+            pass
+    return sorted(a for a in achados if not a.startswith(("127.", "0.")))
 
 
 class Painel:
