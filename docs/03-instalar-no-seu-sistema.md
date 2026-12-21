@@ -22,8 +22,8 @@ A empresa é criada na primeira vez. Novo cliente? Repita com outro nome.
 ## 3. Conhecimento
 
 ```sql
-insert into rag_conhecimento (empresa_id, titulo, conteudo, tags)
-select id, 'Prazo de reembolso', 'O reembolso é pago em até 30 dias.', '{Financeiro}'
+insert into rag_conhecimento (empresa_id, titulo, conteudo, tags, palavras)
+select id, 'Prazo de reembolso', 'O reembolso é pago em até 30 dias.', '{Financeiro}', '{devolução, nota fiscal}'
 from rag_empresas where nome = 'Cliente X';
 ```
 
@@ -41,12 +41,14 @@ const resposta = await responder({
   chavePublica: process.env.SUPABASE_ANON_KEY,
   tokenDoUsuario,              // o token de quem está logado
   pergunta: cartao.titulo,
-  tags: cartao.tags,
+  tags: cartao.tags,           // opcional: sem etiquetas, o tema é descoberto pela pergunta
   chamarModelo: async (prompt) => meuModelo(prompt),   // a chamada ao LLM que você já usa
 });
 ```
 
-Usa Python? O mesmo fluxo está em [`conector/recorte.py`](../conector/recorte.py).
+As perguntas sem tema ficam em `rag_sem_resposta`, visível só ao gestor de cada empresa. É a lista do que cadastrar em seguida. São apagadas depois de 90 dias.
+
+Usa Python? O mesmo fluxo está em [`programa/recorte.py`](../programa/recorte.py).
 
 ## Antes de ir para produção
 
@@ -63,6 +65,6 @@ createdb rag_tag
 psql -v ON_ERROR_STOP=1 -d rag_tag -f sql/ambiente-local.sql -f sql/instalar.sql -f sql/testes.sql
 ```
 
-O SQL foi testado no PostgreSQL 16 com um ambiente que imita o Supabase, não em um projeto Supabase real.
+O SQL é testado no PostgreSQL 16 e 17 com um ambiente que imita o Supabase, não em um projeto Supabase real.
 
 [← Como funciona](02-como-funciona.md) · [ChatGPT e Claude →](04-chatgpt-e-claude.md)

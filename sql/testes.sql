@@ -9,10 +9,10 @@ insert into rag_perfis (id, empresa_id, gestor) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000000', true),
   ('aaaaaaaa-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000000', false),
   ('bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000000', true);
-insert into rag_conhecimento (empresa_id, titulo, conteudo, tags, ativo) values
-  ('aaaaaaaa-0000-4000-8000-000000000000', 'Documentos', 'material da Alfa', '{Convênio}', true),
-  ('aaaaaaaa-0000-4000-8000-000000000000', 'Antigo', 'regra antiga', '{ANTIGO}', false),
-  ('bbbbbbbb-0000-4000-8000-000000000000', 'Documentos', 'material da Beta', '{CONVENIO}', true);
+insert into rag_conhecimento (empresa_id, titulo, conteudo, tags, palavras, ativo) values
+  ('aaaaaaaa-0000-4000-8000-000000000000', 'Documentos', 'material da Alfa', '{Convênio}', '{plano de saúde}', true),
+  ('aaaaaaaa-0000-4000-8000-000000000000', 'Antigo', 'regra antiga', '{ANTIGO}', '{}', false),
+  ('bbbbbbbb-0000-4000-8000-000000000000', 'Documentos', 'material da Beta', '{CONVENIO}', '{}', true);
 
 set local role authenticated;
 
@@ -69,6 +69,32 @@ begin
   perform set_config('request.jwt.claims', '{"sub":"cccccccc-0000-4000-8000-000000000001"}', true);
   select count(*) into n from rag_conhecimento;
   if n <> 0 then raise exception 'FALHOU: usuário sem empresa leu o acervo'; end if;
+
+  -- 10. A pergunta encontra o tema por palavra relacionada, sem etiqueta
+  perform set_config('request.jwt.claims', alfa_comum, true);
+  select count(*), max(conteudo) into n, txt from rag_perguntar('Vocês aceitam PLANOS de Saude?');
+  if n <> 1 or txt <> 'material da Alfa' then raise exception 'FALHOU: pergunta sem etiqueta'; end if;
+
+  -- 11. A mesma frase não encontra nada na Beta, que não tem essa palavra
+  perform set_config('request.jwt.claims', beta, true);
+  select count(*) into n from rag_perguntar('Vocês aceitam planos de saúde?');
+  if n <> 0 then raise exception 'FALHOU: tema de outra empresa'; end if;
+
+  -- 12. Sem tema: anotada uma vez, contada duas, visível só ao gestor da mesma empresa
+  perform set_config('request.jwt.claims', alfa_comum, true);
+  perform rag_perguntar('Tem estacionamento?');
+  perform rag_perguntar('tem  ESTACIONAMENTOS');
+  select count(*) into n from rag_sem_resposta;
+  if n <> 0 then raise exception 'FALHOU: usuário comum leu as perguntas'; end if;
+  perform set_config('request.jwt.claims', alfa_gestor, true);
+  select count(*), max(vezes)::text into n, txt from rag_sem_resposta;
+  if n <> 1 or txt <> '2' then raise exception 'FALHOU: perguntas sem resposta'; end if;
+
+  -- 13. Ninguém grava direto na lista
+  begin
+    insert into rag_sem_resposta (empresa_id, chave, pergunta) values ('bbbbbbbb-0000-4000-8000-000000000000', 'x', 'x');
+    raise exception 'FALHOU: gravação direta em rag_sem_resposta';
+  exception when insufficient_privilege then null; end;
 end $$;
 
 reset role;

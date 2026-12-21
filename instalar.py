@@ -20,7 +20,7 @@ NOME = "rag-with-tag"
 RAIZ = Path(__file__).resolve().parent
 AMBIENTE = RAIZ / ".venv"
 PYTHON = AMBIENTE / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-sys.path.insert(0, str(RAIZ / "conector"))
+sys.path.insert(0, str(RAIZ / "programa"))
 
 
 def pastas_do_claude():
@@ -80,7 +80,7 @@ def main():
 
     import recorte
 
-    acervo = args.acervo.resolve()
+    acervo = recorte.garantir_acervo(args.acervo.resolve())
     try:
         temas = recorte.carregar(acervo)
     except (OSError, recorte.AcervoInvalido) as erro:
@@ -91,11 +91,11 @@ def main():
     venv.create(AMBIENTE, with_pip=True)
     subprocess.run(
         [str(PYTHON), "-m", "pip", "install", "-q", "--disable-pip-version-check",
-         "-r", str(RAIZ / "conector" / "requirements.txt")],
+         "-r", str(RAIZ / "programa" / "requirements.txt")],
         check=True,
     )
 
-    entrada = {"command": str(PYTHON), "args": [str(RAIZ / "conector" / "servidor_mcp.py"), str(acervo)]}
+    entrada = {"command": str(PYTHON), "args": [str(RAIZ / "programa" / "servidor_mcp.py"), str(acervo)]}
     pastas = pastas_do_claude()
     for pasta in pastas:
         alterar_configuracao(pasta, entrada)

@@ -23,8 +23,21 @@ create table if not exists rag_conhecimento (
   titulo     text not null,
   conteudo   text not null,
   tags       text[] not null check (cardinality(tags) > 0),
+  palavras   text[] not null default '{}',   -- outros jeitos de falar do assunto
   ativo      boolean not null default true,
   prioridade integer not null default 0
+);
+
+alter table rag_conhecimento add column if not exists palavras text[] not null default '{}';
+
+-- Perguntas que ninguém conseguiu responder: a lista do que cadastrar em seguida.
+create table if not exists rag_sem_resposta (
+  empresa_id uuid not null references rag_empresas(id),
+  chave      text not null,
+  pergunta   text not null,
+  vezes      integer not null default 1,
+  ultima     timestamptz not null default now(),
+  primary key (empresa_id, chave)
 );
 
 -- Com RLS, é este o índice que trabalha (motivo em docs/02-como-funciona.md).
@@ -40,6 +53,17 @@ language sql immutable set search_path = '' as $$
       'aaaaaeeeeiiiiooooouuuucnAAAAAEEEEIIIIOOOOOUUUUCN')) as t
     from unnest(p_tags) x where btrim(x) <> ''
   ) n
+$$;
+
+-- Minúsculas, sem acento, pontuação nem plural. As mesmas regras de programa/recorte.py.
+create or replace function rag_radicais(p_texto text) returns text
+language sql immutable set search_path = '' as $$
+  select btrim(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
+    lower(translate(p_texto,
+      'áàâãäéèêëíìîïóòôõöúùûüçñÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ',
+      'aaaaaeeeeiiiiooooouuuucnaaaaaeeeeiiiiooooouuuucn')),
+    '[^a-z0-9]+', ' ', 'g'), '(oes|aes)\y', 'ao', 'g'), 'ns\y', 'm', 'g'),
+    '([rz])es\y', '\1', 'g'), '(\w{3,})s\y', '\1', 'g'))
 $$;
 
 create or replace function rag_conhecimento_antes() returns trigger
@@ -72,6 +96,7 @@ $$;
 alter table rag_empresas     enable row level security;
 alter table rag_perfis       enable row level security;
 alter table rag_conhecimento enable row level security;
+alter table rag_sem_resposta enable row level security;
 
 drop policy if exists rag_empresa_propria on rag_empresas;
 create policy rag_empresa_propria on rag_empresas for select to authenticated
@@ -101,6 +126,23 @@ drop policy if exists rag_apaga on rag_conhecimento;
 create policy rag_apaga on rag_conhecimento for delete to authenticated
   using (empresa_id = (select rag_privado.empresa_atual()) and (select rag_privado.e_gestor()));
 
+-- Só o gestor lê e limpa a lista. A gravação passa apenas por rag_perguntar().
+drop policy if exists rag_sem_resposta_le on rag_sem_resposta;
+create policy rag_sem_resposta_le on rag_sem_resposta for select to authenticated
+  using (empresa_id = (select rag_privado.empresa_atual()) and (select rag_privado.e_gestor()));
+drop policy if exists rag_sem_resposta_apaga on rag_sem_resposta;
+create policy rag_sem_resposta_apaga on rag_sem_resposta for delete to authenticated
+  using (empresa_id = (select rag_privado.empresa_atual()) and (select rag_privado.e_gestor()));
+
+create or replace function rag_privado.anotar_sem_resposta(p_pergunta text) returns void
+language sql security definer set search_path = '' as $$
+  delete from public.rag_sem_resposta where ultima < now() - interval '90 days';
+  insert into public.rag_sem_resposta as s (empresa_id, chave, pergunta)
+  select rag_privado.empresa_atual(), left(public.rag_radicais(p_pergunta), 500), left(btrim(p_pergunta), 500)
+  where rag_privado.empresa_atual() is not null and public.rag_radicais(p_pergunta) <> ''
+  on conflict (empresa_id, chave) do update set vezes = s.vezes + 1, ultima = now()
+$$;
+
 -- ---------------------------------------------------------------- recorte
 -- SECURITY INVOKER: roda com a permissão de quem chama, portanto com a RLS
 -- aplicada. NÃO troque para SECURITY DEFINER: isso desligaria o isolamento.
@@ -113,6 +155,29 @@ language sql stable security invoker set search_path = '' as $$
   order by c.prioridade desc, c.titulo
   limit least(greatest(p_limite, 0), 20)
 $$;
+
+-- Descobre o tema pela própria pergunta, sem IA: compara com etiquetas e palavras
+-- relacionadas. Se nada bater, anota a pergunta para o gestor.
+create or replace function rag_perguntar(p_pergunta text, p_limite integer default 5)
+returns table (titulo text, conteudo text, tags text[], motivos text[])
+language plpgsql volatile security invoker set search_path = '' as $$
+begin
+  return query
+    select c.titulo, c.conteudo, c.tags, m.motivos
+    from public.rag_conhecimento c
+    cross join lateral (
+      select array_agg(distinct f order by f) as motivos
+      from unnest(array(select lower(replace(t, '_', ' ')) from unnest(c.tags) t) || c.palavras) f
+      where public.rag_radicais(f) <> ''
+        and position(' ' || public.rag_radicais(f) || ' ' in ' ' || public.rag_radicais(p_pergunta) || ' ') > 0
+    ) m
+    where c.ativo and m.motivos is not null
+    order by cardinality(m.motivos) desc, c.prioridade desc, c.titulo
+    limit least(greatest(p_limite, 0), 20);
+  if not found then
+    perform rag_privado.anotar_sem_resposta(p_pergunta);
+  end if;
+end $$;
 
 -- --------------------------------------------------------- administração
 -- Liga um usuário já cadastrado a uma empresa, criando a empresa se preciso.
@@ -134,13 +199,14 @@ end $$;
 
 -- ------------------------------------------------------------- permissões
 -- A RLS decide QUAIS linhas; o GRANT decide QUAIS operações.
-revoke all on rag_empresas, rag_perfis, rag_conhecimento from public, anon, authenticated;
+revoke all on rag_empresas, rag_perfis, rag_conhecimento, rag_sem_resposta from public, anon, authenticated;
 grant select on rag_empresas, rag_perfis to authenticated;
 grant select, insert, update, delete on rag_conhecimento to authenticated;
+grant select, delete on rag_sem_resposta to authenticated;
 
-revoke all on function rag_buscar(text[], integer), rag_normalizar(text[]) from public, anon;
-grant execute on function rag_buscar(text[], integer), rag_normalizar(text[]) to authenticated;
+revoke all on function rag_buscar(text[], integer), rag_perguntar(text, integer), rag_normalizar(text[]), rag_radicais(text) from public, anon;
+grant execute on function rag_buscar(text[], integer), rag_perguntar(text, integer), rag_normalizar(text[]), rag_radicais(text) to authenticated;
 revoke all on all functions in schema rag_privado from public, anon, authenticated;
-grant execute on function rag_privado.empresa_atual(), rag_privado.e_gestor() to authenticated;
+grant execute on function rag_privado.empresa_atual(), rag_privado.e_gestor(), rag_privado.anotar_sem_resposta(text) to authenticated;
 
 commit;

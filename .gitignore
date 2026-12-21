@@ -10,3 +10,8 @@ node_modules/
 Thumbs.db
 .idea/
 .vscode/
+
+# Dados da sua empresa: nunca vão para o GitHub
+dados/
+acervo/*
+!acervo/exemplo.md

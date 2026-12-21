@@ -2,13 +2,17 @@
 
 **A qualidade depende de quem etiqueta.** Procedimento mal escrito gera resposta ruim. Etiqueta errada ou tema esquecido como inativo gera recusa indevida.
 
-**Etiqueta não entende sinônimo.** Maiúsculas e acentos não importam (`Convênio` e `CONVENIO` são iguais), mas `CONVENIO` não encontra `PLANO_DE_SAUDE`. Mantenha uma lista curta e combinada de etiquetas.
+**Etiqueta não entende sinônimo.** Maiúsculas e acentos não importam (`Convênio` e `CONVENIO` são iguais), mas "plano de saúde" só encontra `CONVENIO` se estiver nas palavras relacionadas do tema, ou com uma IA ligada.
 
 **O modelo ainda pode errar.** O recorte reduz a chance de invenção, mas o modelo pode interpretar mal o trecho que recebeu. Em áreas sensíveis, mantenha uma pessoa revisando.
 
-**Texto do acervo entra no prompt.** Quem edita o acervo pode influenciar o modelo. Por isso, no SQL daqui, só gestores o alteram.
+**Texto do acervo entra no prompt.** Quem edita o acervo pode influenciar o modelo. Por isso, só gestores o alteram.
 
 **Dados saem para o provedor do modelo.** O trecho e a pergunta são enviados a ele. Com dado pessoal, sobretudo de saúde, avalie a LGPD: base legal, contrato com o provedor e envio do mínimo necessário. Este repositório não resolve essa parte.
+
+**O painel atende uma empresa.** Ele usa uma senha de gestor e uma de equipe, sem conta por pessoa. Para vários clientes no mesmo lugar, use o SQL.
+
+**Palavra comum traz tema demais.** Uma palavra relacionada como "consulta" aparece em quase toda pergunta. Prefira termos específicos.
 
 **Dentro da empresa, todos leem todos os temas.** A RLS daqui separa empresas, não setores. Para restringir por cargo, acrescente essa regra à política de leitura.
 

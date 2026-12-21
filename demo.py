@@ -3,30 +3,31 @@ import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent
-sys.path.insert(0, str(RAIZ / "conector"))
+sys.path.insert(0, str(RAIZ / "programa"))
 import recorte  # noqa: E402
 
-acervo = recorte.carregar(RAIZ / "acervo" / "minha-empresa.md")
+acervo = recorte.carregar(RAIZ / "acervo" / "exemplo.md")
 
 
 def tokens(texto):
     return len(texto) // 4  # aproximação grosseira; a contagem real depende do modelo
 
 
-def modelo_de_mentira(prompt):
-    return f"(aqui entraria a resposta do modelo, que recebeu ~{tokens(prompt)} tokens)"
-
-
 print("Etiquetas ativas:", ", ".join(recorte.etiquetas(acervo)))
-for pergunta, tags in [
-    ("Quais documentos levar para o exame pelo convênio?", ["Convênio"]),
-    ("Qual foi o resultado do jogo ontem?", ["Futebol"]),
-    ("O estacionamento é gratuito?", ["Estacionamento"]),
+for pergunta in [
+    "Quais documentos preciso levar? É pelo plano de saúde.",
+    "Quero remarcar minha consulta",
+    "Qual foi o resultado do jogo ontem?",
+    "Tem vaga para carro?",
 ]:
-    temas = recorte.buscar(acervo, tags)
-    print(f"\n{pergunta}  {tags}")
-    print(f"  acervo inteiro: ~{tokens(recorte.montar_prompt(pergunta, recorte.ativos(acervo)))} tokens")
-    for t in temas:
-        print(f"  recorte: {t['titulo']}")
-    print(f"  resposta: {recorte.responder(acervo, pergunta, tags, modelo_de_mentira)}")
-print("\nEste acervo é minúsculo. A economia cresce com o tamanho do acervo.")
+    r = recorte.responder(acervo, pergunta)
+    print(f"\n> {pergunta}")
+    if r["temas"]:
+        print(f"  encontrado por: {', '.join(r['motivos'])}")
+        print(f"  {r['temas'][0]['titulo']}: {r['temas'][0]['conteudo']}")
+        print(f"  iriam para a IA: ~{tokens(r['prompt'])} tokens, em vez de "
+              f"~{tokens(recorte.montar_prompt(pergunta, recorte.ativos(acervo)))}")
+    else:
+        print(f"  {r['resposta']}")
+print("\nA última é recusada porque o tema de estacionamento está inativo.")
+print("Este acervo é minúsculo. A economia cresce com o tamanho dele.")

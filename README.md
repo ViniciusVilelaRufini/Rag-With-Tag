@@ -25,31 +25,25 @@ Um mecanismo para dar a um LLM (ChatGPT, Claude, Gemini ou outro) só o trecho d
 
 ## Comece em 5 minutos
 
-**1. Baixe.** No GitHub, **Code → Download ZIP**, e extraia. Ou:
+Você precisa de um computador com [Python 3.10 ou mais novo](https://www.python.org/downloads/). No Windows, marque **Add python.exe to PATH** ao instalar. Não precisa saber programar.
 
-```bash
-git clone https://github.com/ViniciusVilelaRufini/Rag-With-Tag
-```
+1. **Baixe:** em **Code → Download ZIP**, e extraia a pasta.
+2. **Abra:** dois cliques em **`Abrir painel.bat`** (Windows) ou **`abrir-painel.command`** (Mac: na primeira vez, botão direito → Abrir).
+3. **Crie a senha do gestor**, cadastre os temas e pergunte.
 
-**2. Coloque os seus procedimentos.** Edite [`acervo/minha-empresa.md`](acervo/minha-empresa.md) em qualquer editor de texto. Cada tema é assim:
+![Tela do painel respondendo a uma pergunta](docs/imagens/painel.png)
 
-```markdown
-## Prazo de reembolso
-Etiquetas: FINANCEIRO
-Status: ATIVO
+Funciona **sem IA e sem custo**: o painel encontra e mostra o procedimento certo. Quer a resposta redigida? Use o botão **Copiar para usar no ChatGPT**, ou ligue a OpenAI, o Claude, o Gemini ou o Ollama em **Configurações**.
 
-O reembolso é pago em até 30 dias.
-```
+O guia do dia a dia está em [docs/usar-o-painel.md](docs/usar-o-painel.md).
 
-**3. Escolha onde usar.**
+## Outras formas de usar
 
-| Quero usar em | O que fazer |
+| Quero usar em | Vá para |
 |---|---|
-| **ChatGPT ou Claude, sem programar** | Criar um projeto e colar dois textos: [passo a passo](docs/04-chatgpt-e-claude.md#a-projeto-sem-programar) |
-| **Claude Desktop ou Claude Code** | `python instalar.py` ([detalhes](docs/04-chatgpt-e-claude.md#b-conector)) |
-| **Meu sistema, com vários clientes** | Um arquivo SQL e um arquivo JS: [passo a passo](docs/03-instalar-no-seu-sistema.md) |
-
-Quer só ver funcionando? `python demo.py` roda sem instalar nada. No Mac e no Linux, use `python3`.
+| Projeto do ChatGPT ou do Claude | [docs/04-chatgpt-e-claude.md](docs/04-chatgpt-e-claude.md#a-projeto-sem-programar) |
+| Claude Desktop ou Claude Code | [docs/04-chatgpt-e-claude.md](docs/04-chatgpt-e-claude.md#b-conector) |
+| Meu sistema, com vários clientes | [docs/03-instalar-no-seu-sistema.md](docs/03-instalar-no-seu-sistema.md) |
 
 Para entender melhor: [conceito](docs/01-conceito.md), [funcionamento](docs/02-como-funciona.md) e [limitações](docs/05-limitacoes.md).
 
@@ -57,14 +51,11 @@ Para entender melhor: [conceito](docs/01-conceito.md), [funcionamento](docs/02-c
 
 | Item | Conteúdo |
 |---|---|
-| `acervo/` | Os procedimentos da empresa. **É o que você edita.** |
-| `instalar.py` | Instala o conector no Claude Desktop |
-| `prompts/` | Instruções prontas para colar |
-| `sql/` | Instalação completa no Supabase ou PostgreSQL, com testes |
-| `integracoes/` | Código pronto para chamar do seu backend |
-| `conector/` | O conector MCP e o mecanismo em Python |
-
-> Vai publicar uma cópia deste repositório? Não envie o seu acervo real junto.
+| `Abrir painel.bat`, `abrir-painel.command` | Abrem o painel |
+| `acervo/`, `dados/` | Os temas e as configurações da empresa. Ficam só no seu computador; o Git os ignora. |
+| `instalar.py` | Liga o acervo ao Claude Desktop |
+| `sql/`, `integracoes/` | Para quem tem sistema próprio |
+| `programa/` | O código |
 
 ## Quanto economiza
 

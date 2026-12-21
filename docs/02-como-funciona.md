@@ -1,9 +1,9 @@
 # 2. Como funciona
 
-1. **O item chega** com pergunta e etiquetas.
-2. **O backend identifica o usuário** pelo token de autenticação. A empresa é descoberta no banco, nunca aceita do que o cliente enviou.
+1. **A pergunta chega**, com ou sem etiquetas.
+2. **O sistema identifica o usuário.** Com vários clientes no mesmo banco, a empresa é descoberta no banco, nunca aceita do que o cliente enviou.
 3. **O banco recorta.** A RLS limita às linhas da empresa; a consulta exige etiqueta em comum e tema ativo.
-4. **Nada encontrado? Pare.** Responda "Este assunto não está autorizado." sem chamar o modelo. Se chamar, ele pode responder com o que aprendeu no treinamento.
+4. **Nada encontrado? Pare.** Responda "Este assunto não está autorizado." sem pedir a resposta ao modelo. Se pedir, ele pode responder com o que aprendeu no treinamento.
 5. **Encontrou? Monte o prompt** só com esses trechos e chame o modelo.
 
 ## A consulta
@@ -27,8 +27,12 @@ Quem trabalha é o índice por empresa: o banco vai direto às linhas dela e tes
 
 ## De onde vêm as etiquetas da pergunta
 
-- **Escolhidas por pessoa** ao criar o cartão. É o mais previsível.
-- **Herdadas** de um campo que já existe, como categoria, setor ou fila.
-- **Sugeridas pelo modelo** a partir da lista de temas ativos. É o que o conector MCP deste repositório faz. O modelo pode errar o tema, mas só enxerga os temas da própria empresa.
+Ninguém precisa digitá-las. Em ordem:
+
+1. **Palavras da pergunta.** Cada tema tem etiquetas e *palavras relacionadas* ("plano de saúde", "carteirinha"). Se uma aparece na pergunta, o tema entra. Acento, maiúscula e plural não importam. É imediato, sem custo, e o motivo é visível.
+2. **IA, se houver uma ligada e nada bater.** Ela recebe a lista de etiquetas e títulos e escolhe. Só vale etiqueta que exista na lista, e o texto dos procedimentos não é enviado nessa etapa. Isso vale para o painel e o conector; a integração para sistemas próprios usa só o passo 1.
+3. **Nada?** A pergunta é recusada e anotada para o gestor cadastrar o tema.
+
+Se o seu sistema já tem um campo de categoria, você pode enviar as etiquetas direto.
 
 [← Conceito](01-conceito.md) · [Instalar no seu sistema →](03-instalar-no-seu-sistema.md)
