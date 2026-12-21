@@ -6,10 +6,10 @@ Há dois caminhos:
 
 | | A. Projeto | B. Conector MCP |
 |---|---|---|
-| Dificuldade | Copiar e colar | Rodar um instalador |
+| Dificuldade | Copiar e colar | Um clique no painel |
 | Quem faz o recorte | O próprio modelo, seguindo instruções | O seu servidor |
 | O modelo vê o acervo inteiro? | **Pode ver** | Não, só o trecho devolvido |
-| Serve para separar clientes? | **Não** | Sim, com uma instalação por cliente |
+| Serve para separar clientes? | **Não** | Sim, cada empresa tem o seu conector |
 
 > **O caminho A é orientação, não segurança.** Os arquivos ficam todos disponíveis para o modelo, e ele pode errar ou ser convencido a ignorar a regra. Use um projeto por empresa e não coloque ali nada que as pessoas com acesso ao projeto não possam ler.
 
@@ -17,7 +17,7 @@ E os **GPTs personalizados**? A OpenAI os está encerrando: a data padrão foi 1
 
 ## A. Projeto, sem programar
 
-No [painel](usar-o-painel.md), cadastre os temas e use **Temas → Baixar todos os temas**. Isso gera o arquivo `acervo.md`.
+No [painel](usar-o-painel.md), cadastre os temas e abra **Onde usar → ChatGPT**. Ali você baixa o arquivo `acervo.md` e copia as instruções. O mesmo arquivo serve para o Claude.
 
 **ChatGPT**
 1. Na barra lateral, crie um projeto em **Projetos → +**.
@@ -36,17 +36,19 @@ No [painel](usar-o-painel.md), cadastre os temas e use **Temas → Baixar todos 
 Com ele, o modelo recebe só o trecho do assunto, e não o acervo. Precisa de [Python 3.10 ou mais novo](https://www.python.org/downloads/).
 
 1. Cadastre os temas no [painel](usar-o-painel.md).
-2. Abra o terminal na pasta do repositório e rode `python instalar.py` (no Mac e no Linux, `python3`).
+2. Abra **Onde usar → Claude no computador** e clique em **Ligar ao Claude**.
 3. Feche o Claude Desktop por completo e abra de novo.
 
-O instalador confere o acervo e diz a linha do erro, se houver. Ele guarda uma cópia da configuração anterior e não mexe nos outros conectores. Para o **Claude Code**, ele mostra o comando pronto para copiar.
+Isso cria um conector chamado `rag-<empresa>`. Ele guarda uma cópia da configuração anterior e não mexe nos outros conectores. Para o **Claude Code**, o painel mostra o comando pronto para copiar.
+
+Ligou duas empresas no mesmo Claude? Ele enxerga as duas. Para manter separado, ligue só uma por computador.
 
 | Quero | Como |
 |---|---|
 | Mudar um procedimento | Altere no painel. Vale na próxima pergunta. |
 | Ver o que o Claude não soube responder | Em **Sem resposta**, no painel |
-| Usar outro arquivo | `python instalar.py --acervo caminho/do/arquivo.md` |
-| Desinstalar | `python instalar.py --remover` |
+| Ligar pelo terminal | `python instalar.py --empresa nome-da-pasta` |
+| Desligar | `python instalar.py --empresa nome-da-pasta --remover` |
 
 **ChatGPT e Claude na web**: eles não alcançam o seu computador. O conector (`programa/servidor_mcp.py`, com `--http`) precisa estar em um endereço HTTPS público.
 

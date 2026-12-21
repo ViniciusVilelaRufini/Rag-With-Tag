@@ -8,14 +8,13 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from recorte import RAIZ, radicais
+from recorte import radicais
 
-PADRAO = RAIZ / "dados" / "historico.db"
 DIAS = 90
 
 
 class Historico:
-    def __init__(self, caminho=PADRAO):
+    def __init__(self, caminho):
         self.caminho = Path(caminho)
         self.caminho.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._abrir()) as db, db:

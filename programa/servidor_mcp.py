@@ -1,14 +1,15 @@
 """Conector MCP: entrega o recorte por etiqueta ao Claude, ao ChatGPT ou a outro cliente.
 
-  python servidor_mcp.py ../acervo/minha-empresa.md          # local
-  python servidor_mcp.py ../acervo/minha-empresa.md --http   # http://127.0.0.1:8000/mcp
+  python servidor_mcp.py clinica-aurora          # local
+  python servidor_mcp.py clinica-aurora --http   # http://127.0.0.1:8000/mcp
 
-Cada servidor atende UM acervo, definido aqui. O modelo não consegue trocá-lo.
-O arquivo é relido a cada consulta: mudanças feitas no painel valem na hora.
+Cada servidor atende UMA empresa, definida aqui. O modelo não consegue trocá-la.
+A pasta é relida a cada consulta: mudanças no painel ou no Obsidian valem na hora.
 
 ATENÇÃO: o modo --http NÃO tem autenticação. Não publique dados reais com ele.
 """
 import sys
+from pathlib import Path
 
 from mcp.server import MCPServer
 
@@ -17,14 +18,14 @@ from historico import Historico
 
 argumentos = [a for a in sys.argv[1:] if a != "--http"]
 if len(argumentos) != 1:
-    sys.exit("Uso: python servidor_mcp.py <acervo.md> [--http]")
-ACERVO = argumentos[0]
-try:
-    recorte.carregar(ACERVO)
-except (OSError, recorte.AcervoInvalido) as erro:
-    sys.exit(f"Não consegui ler o acervo {ACERVO}:\n{erro}")
+    sys.exit("Uso: python servidor_mcp.py <empresa> [--http]")
+EMPRESA = argumentos[0]
+TEMAS = recorte.EMPRESAS / EMPRESA
+if not EMPRESA or Path(EMPRESA).name != EMPRESA or not TEMAS.is_dir():
+    disponiveis = ", ".join(sorted(p.name for p in recorte.EMPRESAS.glob("*") if p.is_dir())) or "nenhuma"
+    sys.exit(f"Empresa não encontrada: {EMPRESA}. Disponíveis: {disponiveis}")
 
-historico = Historico()
+historico = Historico(recorte.RAIZ / "dados" / EMPRESA / "historico.db")
 servidor = MCPServer(
     "rag-with-tag",
     instructions=(
@@ -39,7 +40,7 @@ servidor = MCPServer(
 @servidor.tool()
 def listar_etiquetas() -> str:
     """Lista as etiquetas da empresa e os temas de cada uma."""
-    acervo = recorte.ativos(recorte.carregar(ACERVO))
+    acervo = recorte.ativos(recorte.carregar(TEMAS))
     return "\n".join(
         f"{tag}: {'; '.join(t['titulo'] for t in acervo if tag in t['tags'])}" for tag in recorte.etiquetas(acervo)
     )
@@ -48,7 +49,7 @@ def listar_etiquetas() -> str:
 @servidor.tool()
 def buscar_conhecimento(tags: list[str]) -> str:
     """Devolve os procedimentos da empresa que têm ao menos uma das etiquetas informadas."""
-    temas = recorte.buscar(recorte.carregar(ACERVO), tags)
+    temas = recorte.buscar(recorte.carregar(TEMAS), tags)
     return recorte.material(temas) if temas else recorte.RECUSA
 
 

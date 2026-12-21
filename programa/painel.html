@@ -46,7 +46,13 @@ button:disabled { opacity:.55; cursor:default }
 .numeros { display:flex; flex-wrap:wrap; gap:8px 34px }
 .numeros b { display:block; font-size:1.5rem; font-variant-numeric:tabular-nums }
 .estreito { max-width:430px; margin:6vh auto }
-code { overflow-wrap:anywhere }
+pre { background:var(--fundo); border:1px solid var(--linha); border-radius:8px; padding:12px; margin:10px 0; overflow-x:auto; font-size:.85rem; white-space:pre-wrap; overflow-wrap:anywhere }
+.escolhas { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; border:0; padding:0; margin:18px 0 }
+.escolhas label { margin:0; border:1px solid var(--linha); border-radius:10px; background:var(--papel); padding:14px; cursor:pointer }
+.escolhas label:has(:checked) { border-color:var(--verde); box-shadow:inset 0 0 0 1px var(--verde) }
+.escolhas input { width:18px; height:18px; margin:0 8px 0 0; vertical-align:-3px }
+.escolhas small { margin-top:4px }
+ol { padding-left:22px; margin:8px 0 } li { margin:8px 0 }
 </style>
 </head>
 <body>
@@ -92,7 +98,7 @@ function campo(titulo, controle, ajuda) {
 const tags = (lista) => el("div", {}, lista.map((t) => el("span", { className: "tag" }, t)));
 async function copiar(texto) {
   // Na rede interna (http) o navegador bloqueia a área de transferência moderna
-  if (window.isSecureContext && navigator.clipboard) return navigator.clipboard.writeText(texto);
+  if (window.isSecureContext && navigator.clipboard) try { return await navigator.clipboard.writeText(texto); } catch { /* sem permissão: tenta o jeito antigo */ }
   const t = el("textarea", { value: texto }); document.body.append(t); t.select();
   const ok = document.execCommand("copy"); t.remove();
   if (!ok) throw new Error("Não consegui copiar. Selecione o texto e use Ctrl+C.");
@@ -101,11 +107,11 @@ const n = (x) => x.toLocaleString("pt-BR");
 
 // ----------------------------------------------------------------- telas
 let estado, atual;
-const TELAS = { Perguntar: telaPerguntar, Temas: telaTemas, "Sem resposta": telaLacunas, Configurações: telaConfig };
+const TELAS = { Perguntar: telaPerguntar, Temas: telaTemas, "Sem resposta": telaLacunas, "Onde usar": telaUsar, Configurações: telaConfig };
 
-async function iniciar() {
+async function iniciar(destino = "Perguntar") {
   try { estado = await api("estado"); } catch (e) { return $("tela").replaceChildren(aviso(e.message)); }
-  document.title = estado.empresa + ": consulta de procedimentos";
+  document.title = (estado.empresa ? estado.empresa + ": " : "") + "Consulta de procedimentos";
   $("empresa").textContent = estado.empresa;
   $("topo").hidden = !estado.papel;
   if (!estado.configurado) return telaPrimeira();
@@ -113,7 +119,7 @@ async function iniciar() {
   const nomes = estado.papel === "gestor" ? Object.keys(TELAS) : ["Perguntar"];
   $("menu").replaceChildren(...nomes.map((nome) => el("button", { onclick: () => ir(nome) }, nome)),
     el("button", { onclick: async () => { await api("sair", {}); iniciar(); } }, "Sair"));
-  ir("Perguntar");
+  ir(destino);
 }
 async function ir(nome, ...dados) {
   atual = nome;
@@ -121,28 +127,32 @@ async function ir(nome, ...dados) {
   try {
     const partes = await TELAS[nome](...dados);
     if (atual !== nome) return;
-    $("tela").replaceChildren(...partes); scrollTo(0, 0);
+    $("tela").replaceChildren(...partes.filter(Boolean)); scrollTo(0, 0);
     ($("tela").querySelector("[data-foco]") || $("tela")).focus({ preventScroll: true });
   } catch (e) { if (atual === nome && estado.papel) $("tela").replaceChildren(aviso(e.message)); }
 }
 
-function telaPrimeira() {
-  const empresa = el("input", { autocomplete: "organization", maxLength: 80 }), senha = el("input", { type: "password", autocomplete: "new-password" });
-  const botao = el("button", { className: "principal" }, "Começar"), erro = el("div");
+function formularioEmpresa(titulo, texto, rotulo, cancelar) {
+  const empresa = el("input", { autocomplete: "off", maxLength: 80 }), senha = el("input", { type: "password", autocomplete: "new-password" });
+  const botao = el("button", { className: "principal" }, rotulo), erro = el("div");
   $("tela").replaceChildren(el("form", { className: "cartao estreito", onsubmit: (e) => {
-    e.preventDefault(); agir(botao, erro, async () => { await api("iniciar", { empresa: empresa.value, senha: senha.value }); await iniciar(); }); } },
-    el("h1", {}, "Vamos configurar o painel"), el("p", { className: "suave" }, "Só precisa fazer isto uma vez."),
+    e.preventDefault(); agir(botao, erro, async () => { await api("criar", { empresa: empresa.value, senha: senha.value }); await iniciar("Onde usar"); }); } },
+    el("h1", {}, titulo), el("p", { className: "suave" }, texto),
     campo("Nome da empresa", empresa), campo("Crie a senha do gestor", senha, "Pelo menos 8 caracteres. O gestor cadastra temas e muda configurações."),
-    el("div", { className: "acoes" }, botao), erro));
+    el("div", { className: "acoes linha" }, botao, cancelar && el("button", { type: "button", onclick: cancelar }, "Cancelar")), erro));
   empresa.focus();
 }
+function telaPrimeira() {
+  if (!estado.local) return $("tela").replaceChildren(aviso("O painel ainda não foi configurado. Abra-o no computador onde o programa está instalado."));
+  formularioEmpresa("Vamos configurar o painel", "Só precisa fazer isto uma vez.", "Começar");
+}
 function telaEntrar() {
-  const senha = el("input", { type: "password", autocomplete: "current-password" });
+  const empresa = estado.varias && el("input", { autocomplete: "organization" }), senha = el("input", { type: "password", autocomplete: "current-password" });
   const botao = el("button", { className: "principal" }, "Entrar"), erro = el("div");
   $("tela").replaceChildren(el("form", { className: "cartao estreito", onsubmit: (e) => {
-    e.preventDefault(); agir(botao, erro, async () => { await api("entrar", { senha: senha.value }); await iniciar(); }); } },
-    el("h1", {}, estado.empresa), campo("Senha", senha, "Use a senha da equipe ou a do gestor."), el("div", { className: "acoes" }, botao), erro));
-  senha.focus();
+    e.preventDefault(); agir(botao, erro, async () => { await api("entrar", { empresa: empresa ? empresa.value : "", senha: senha.value }); await iniciar(); }); } },
+    el("h1", {}, "Entrar"), empresa && campo("Empresa", empresa), campo("Senha", senha, "Use a senha da equipe ou a do gestor."), el("div", { className: "acoes" }, botao), erro));
+  (empresa || senha).focus();
 }
 
 function telaPerguntar() {
@@ -176,30 +186,27 @@ async function telaTemas(novo) {
   const simples = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   function mostrar() {
     const alvo = simples(busca.value);
-    const cartoes = dados.temas.map((t, i) => [t, i]).filter(([t]) => simples([t.titulo, t.conteudo, ...t.tags, ...t.palavras].join(" ")).includes(alvo)).map(([t, i]) =>
+    const cartoes = dados.temas.filter((t) => simples([t.titulo, t.conteudo, ...t.tags, ...t.palavras].join(" ")).includes(alvo)).map((t) =>
       el("article", { className: "cartao" + (t.status === "ATIVO" ? "" : " inativo") },
         el("div", { className: "linha" }, el("h2", {}, t.titulo), t.status === "ATIVO" ? null : el("span", { className: "suave pequeno" }, "Inativo")),
         tags(t.tags), el("div", { className: "texto" }, t.conteudo),
-        el("div", { className: "acoes linha" }, el("button", { "aria-label": "Editar " + t.titulo, onclick: () => editar(t, i) }, "Editar"))));
-    lista.replaceChildren(...(cartoes.length ? cartoes : [el("p", { className: "suave" }, dados.temas.length ? "Nenhum tema encontrado." : "Nenhum tema ainda. Crie o primeiro.")]));
+        el("div", { className: "acoes linha" }, el("button", { "aria-label": "Editar " + t.titulo, onclick: () => editar(t) }, "Editar"), el("span", { className: "suave pequeno" }, t.arquivo))));
+    const defeitos = dados.problemas.map((d) => aviso(`${d.arquivo} não está sendo usado: ${d.erros.join("; ")}. Corrija o arquivo na pasta de temas.`));
+    lista.replaceChildren(...defeitos, ...(cartoes.length ? cartoes : [el("p", { className: "suave" }, dados.temas.length ? "Nenhum tema encontrado." : "Nenhum tema ainda. Crie o primeiro.")]));
   }
-  function editar(t, indice, pergunta) {
+  function editar(t, pergunta) {
     const titulo = el("input", { value: t?.titulo || "", required: true }), etiquetas = el("input", { value: t?.tags.join(", ") || "", required: true });
     const palavras = el("input", { value: t?.palavras.join(", ") || "" }), conteudo = el("textarea", { value: t?.conteudo || "", required: true });
     const ativo = el("input", { type: "checkbox", checked: !t || t.status === "ATIVO" });
     const existentes = [...new Set(dados.temas.flatMap((x) => x.tags))].sort();
     const botao = el("button", { className: "principal" }, "Salvar tema"), erro = el("div");
     const guardar = async (tarefa, texto) => { dados = await tarefa(); recado.replaceChildren(aviso(texto, true)); voltar(); };
-    // Se outra pessoa mudou a lista, recarrega sem perder o que foi digitado
-    const conferir = async (e) => { if (e?.codigo !== 409) return; const antes = t && JSON.stringify(t); dados = await api("temas");
-      if (t) { indice = dados.temas.findIndex((x) => JSON.stringify(x) === antes); if (indice < 0) { erro.replaceChildren(aviso("Este tema foi alterado por outra pessoa. Copie o seu texto, cancele e abra o tema de novo.")); botao.remove(); return; } }
-      erro.replaceChildren(aviso("Outra pessoa alterou os temas agora há pouco. Seu texto continua aqui: clique de novo para salvar.")); };
     const apagar = t && el("button", { type: "button", onclick: async () => {
       if (!apagar.dataset.certeza) { apagar.dataset.certeza = 1; apagar.textContent = "Clique de novo para apagar"; return; }
-      conferir(await agir(apagar, erro, () => guardar(() => api("apagar", { indice, versao: dados.versao }), "Tema apagado."))); } }, "Apagar");
-    $("tela").replaceChildren(el("form", { onsubmit: async (e) => { e.preventDefault(); conferir(await agir(botao, erro, () => guardar(() => api("temas", {
-        indice: t ? indice : null, versao: dados.versao, titulo: titulo.value, etiquetas: etiquetas.value, palavras: palavras.value, conteudo: conteudo.value,
-        status: ativo.checked ? "ATIVO" : "INATIVO" }), "Tema salvo. Já vale para a próxima pergunta."))); } },
+      agir(apagar, erro, () => guardar(() => api("apagar", { arquivo: t.arquivo, versao: t.versao }), "Tema apagado.")); } }, "Apagar");
+    $("tela").replaceChildren(el("form", { onsubmit: (e) => { e.preventDefault(); agir(botao, erro, () => guardar(() => api("temas", {
+        arquivo: t?.arquivo, versao: t?.versao, titulo: titulo.value, etiquetas: etiquetas.value, palavras: palavras.value, conteudo: conteudo.value,
+        status: ativo.checked ? "ATIVO" : "INATIVO" }), "Tema salvo. Já vale para a próxima pergunta.")); } },
       el("h1", {}, t ? "Editar tema" : "Novo tema"), pergunta ? el("p", { className: "suave" }, `Para responder: “${pergunta}”`) : null,
       campo("Título", titulo), campo("Etiquetas", etiquetas, "O assunto, em uma ou duas palavras. Separe por vírgula." + (existentes.length ? " Já usadas: " + existentes.join(", ") : "")),
       campo("Palavras relacionadas", palavras, "Outros jeitos de falar disso. Ex.: plano de saúde, carteirinha. É assim que a pergunta encontra o tema."),
@@ -213,15 +220,15 @@ async function telaTemas(novo) {
     if (!arquivo.files[0]) throw new Error("Escolha o arquivo CSV primeiro.");
     const r = await api("importar", arquivo.files[0]); dados = await api("temas"); mostrar(); arquivo.value = "";
     recado.replaceChildren(aviso(r.importados === 1 ? "1 tema importado." : `${r.importados} temas importados.`, true)); }) }, "Importar");
-  const tela = [el("h1", {}, "Temas"), el("p", { className: "suave" }, "Cada tema é um procedimento que o sistema pode usar para responder."),
+  const tela = [el("h1", {}, "Temas"), el("p", { className: "suave" }, "Cada tema é um arquivo .md na pasta da empresa. Edite aqui, no Obsidian ou em qualquer editor de texto."),
     el("div", { className: "linha" }, el("button", { className: "principal", onclick: () => editar() }, "Novo tema"), busca), recado, lista,
     el("details", { className: "cartao" }, el("summary", {}, "Importar planilha ou baixar os temas"),
       el("p", { className: "acoes" }, "Preencha o modelo no Excel ou no Google Planilhas e salve como CSV."),
       el("div", { className: "linha" }, el("a", { className: "botao", href: "/api/modelo.csv" }, "Baixar modelo"), arquivo, importar),
-      el("p", { className: "acoes" }, "Para usar em um Projeto do ChatGPT ou do Claude, ou guardar uma cópia:"), el("a", { className: "botao", href: "/api/acervo.md" }, "Baixar todos os temas"))];
+      el("p", { className: "acoes" }, "Todos os temas em um arquivo só:"), el("a", { className: "botao", href: "/api/acervo.md" }, "Baixar todos os temas"))];
   const voltar = () => { $("tela").replaceChildren(...tela); mostrar(); scrollTo(0, 0); };
   busca.addEventListener("input", mostrar); mostrar();
-  if (novo) setTimeout(() => editar(null, null, novo.pergunta));
+  if (novo) setTimeout(() => editar(null, novo.pergunta));
   return tela;
 }
 
@@ -237,6 +244,40 @@ async function telaLacunas() {
       numero(n(resumo.perguntas), resumo.perguntas === 1 ? "pergunta" : "perguntas"), numero(Math.round(100 * resumo.respondidas / resumo.perguntas) + "%", "com resposta"),
       resumo.completo ? numero(Math.round(100 * (1 - resumo.enviados / resumo.completo)) + "%", "menos tokens (estimativa)") : null)) : null,
     erro, lacunas.length ? lista : el("p", {}, "Nenhuma pergunta pendente.")];
+}
+
+async function telaUsar() {
+  const c = await api("config"), passos = el("div", { "aria-live": "polite" });
+  const passo = (...x) => el("li", {}, ...x), codigo = (texto) => el("pre", { tabIndex: 0 }, texto);
+  function botaoCopiar(rotulo, texto) { const recado = el("span", { className: "suave pequeno", role: "status" });
+    return el("span", { className: "linha" }, el("button", { type: "button", onclick: async () => { try { await copiar(texto); recado.textContent = "Copiado."; } catch (e) { recado.textContent = e.message; } } }, rotulo), recado); }
+  const base = `http://127.0.0.1:${c.porta}/v1`;
+  const caminhos = {
+    claude: ["Claude no computador", "O Claude consulta os temas sozinho.", () => {
+      const saida = el("div"), botao = el("button", { className: "principal", disabled: !c.local, onclick: () => agir(botao, saida, async () => { const r = await api("ligar-claude", {}); saida.replaceChildren(el("pre", { tabIndex: 0 }, r.mensagem)); }) }, "Ligar ao Claude");
+      return [el("h2", {}, "Ligar ao Claude Desktop"), el("ol", {}, passo("Instale o aplicativo Claude neste computador e entre na sua conta."), passo("Clique no botão. Na primeira vez leva cerca de um minuto."), passo("Feche o Claude por completo, abra de novo e pergunte sobre um dos temas.")), botao, saida,
+        c.local ? null : aviso("Faça isto no computador onde o programa está instalado."),
+        el("p", { className: "suave pequeno acoes" }, "O Claude recebe só o tema da pergunta. Os temas ficam nesta pasta, que você também pode abrir no Obsidian:"), codigo(c.pasta)]; }],
+    chatgpt: ["ChatGPT", "Você sobe os temas em um Projeto.", () => [el("h2", {}, "Usar em um Projeto do ChatGPT"),
+      el("ol", {}, passo("Baixe os temas. ", el("a", { className: "botao", href: "/api/acervo.md" }, "Baixar todos os temas")), passo("No ChatGPT, crie um Projeto e envie o arquivo para ele."), passo("Cole estas instruções nas configurações do Projeto. ", botaoCopiar("Copiar instruções", c.instrucoes)), passo("Mudou um tema? Baixe e envie o arquivo de novo.")),
+      el("div", { className: "aviso" }, "No Projeto, o ChatGPT pode ver todos os temas, e a etiqueta serve só de orientação. Use um Projeto por empresa. Para enviar só o trecho certo, pergunte aqui no painel e use “Copiar para usar no ChatGPT”.")]],
+    api: ["API, neste painel", "A equipe pergunta aqui no navegador.", () => [el("h2", {}, "Usar com uma chave de API"),
+      el("p", {}, c.ia.modelo ? `Já está ligado ao modelo ${c.ia.modelo}. É só perguntar.` : "Ligue a OpenAI, o Claude, o Gemini ou o Ollama, e a resposta vem redigida. Sem isso, o painel mostra o procedimento, sem custo."),
+      el("div", { className: "linha acoes" }, el("button", { className: "principal", onclick: () => ir(c.ia.modelo ? "Perguntar" : "Configurações") }, c.ia.modelo ? "Ir para as perguntas" : "Ligar uma IA"))]],
+    sistema: ["CRM ou outro sistema", "O seu sistema consulta os temas.", () => {
+      const nome = el("input", { maxLength: 80, placeholder: "Ex.: CRM da recepção" }), saida = el("div"), lista = el("div");
+      const mostrar = () => lista.replaceChildren(...c.chaves.map((k) => { const b = el("button", { type: "button", "aria-label": "Apagar a chave " + k.nome, onclick: () => agir(b, saida, async () => { Object.assign(c, await api("apagar-chave", { id: k.id })); mostrar(); }) }, "Apagar"); return el("p", { className: "linha" }, el("b", {}, k.nome), el("span", { className: "suave pequeno" }, "criada em " + k.criada), b); }));
+      const botao = el("button", { className: "principal" }, "Gerar chave"); mostrar();
+      return [el("h2", {}, "Ligar um CRM ou outro sistema"), el("p", {}, "Gere uma chave para cada sistema. Ela só dá acesso a esta empresa."),
+        el("form", { onsubmit: (e) => { e.preventDefault(); agir(botao, saida, async () => { const r = await api("chave", { nome: nome.value }); Object.assign(c, r); mostrar(); nome.value = "";
+          saida.replaceChildren(aviso("Copie agora. Por segurança, a chave não aparece de novo.", true), codigo(r.chave), botaoCopiar("Copiar chave", r.chave)); }); } }, campo("Para qual sistema?", nome), el("div", { className: "acoes" }, botao)), saida, lista,
+        el("h2", { className: "acoes" }, "Se o sistema já usa a OpenAI"), el("p", {}, "Troque só o endereço e a chave. A economia passa a valer sem mudar o código."), codigo(`Endereço (base URL): ${base}\nChave: rag_...\nModelo: rag-with-tag`),
+        c.ia.modelo ? null : el("p", { className: "suave pequeno" }, "Sem uma IA ligada em Configurações, a resposta é o próprio procedimento."),
+        el("h2", { className: "acoes" }, "Se o sistema faz chamadas HTTP"), codigo(`curl ${base}/perguntar \\\n  -H "Authorization: Bearer rag_..." \\\n  -H "Content-Type: application/json" \\\n  -d '{"pergunta": "Aceitam plano de saúde?"}'`),
+        el("p", { className: "suave pequeno" }, `Para receber só o trecho e usar a sua própria IA, troque perguntar por recortar. O endereço acima vale para sistemas neste computador. Um CRM na internet precisa de um endereço público: o guia docs/integrar-crm.md mostra como liberar só a API${c.porta_api ? `, na porta ${c.porta_api}` : ""}.`)]; }],
+  };
+  const opcoes = Object.entries(caminhos).map(([id, [titulo, texto, montar]]) => el("label", {}, el("input", { type: "radio", name: "onde", value: id, onchange: () => passos.replaceChildren(el("section", { className: "cartao" }, ...montar().filter(Boolean))) }), titulo, el("small", {}, texto)));
+  return [el("h1", {}, "Onde você vai usar?"), el("p", { className: "suave" }, "Pode usar em mais de um lugar. Os temas são os mesmos em todos."), el("fieldset", { className: "escolhas", "aria-label": "Onde você vai usar" }, opcoes), passos];
 }
 
 async function telaConfig() {
@@ -255,7 +296,7 @@ async function telaConfig() {
   const ajustar = () => { blocoIA.hidden = !provedor.value; blocoEndereco.hidden = !["ollama", "outro"].includes(provedor.value); blocoChave.hidden = provedor.value === "ollama"; };
   provedor.addEventListener("change", () => { modelo.value = ""; endereco.value = ""; chave.value = ""; opcoes.replaceChildren(); ajustar(); }); ajustar();
   // --- geral
-  const empresa = el("input", { value: c.empresa, maxLength: 80 }), rede = el("input", { type: "checkbox", checked: c.rede });
+  const empresa = el("input", { value: c.empresa, maxLength: 80 }), rede = el("input", { type: "checkbox", checked: c.rede, disabled: !c.local });
   const equipe = el("input", { type: "password", autocomplete: "new-password", placeholder: c.tem_equipe ? "Já definida. Preencha só para trocar" : "" });
   const gestor = el("input", { type: "password", autocomplete: "new-password", placeholder: "Preencha só para trocar" });
   const erroG = el("div"), salvarG = el("button", { className: "principal" }, "Salvar");
@@ -268,12 +309,14 @@ async function telaConfig() {
         if (trocou) return iniciar();
         erroG.replaceChildren(aviso("Salvo.", true), r.rede ? comoAcessar() : ""); }); } },
       el("h2", {}, "Empresa e acesso"), campo("Nome da empresa", empresa), campo("Senha da equipe", equipe, "Quem entra com ela só pode perguntar. Pelo menos 8 caracteres."), campo("Nova senha do gestor", gestor),
-      el("label", {}, rede, "Permitir acesso de outros computadores da rede", el("small", {}, "Use só na rede da empresa, nunca em Wi-Fi público. Este computador precisa ficar ligado. O Windows pode pedir permissão: escolha redes privadas.")),
+      el("label", {}, rede, "Permitir acesso de outros computadores da rede", el("small", {}, "Use só na rede da empresa, nunca em Wi-Fi público. O computador do programa precisa ficar ligado. O Windows pode pedir permissão: escolha redes privadas. " + (c.local ? "Vale para todas as empresas." : "Só pode ser mudado no computador do programa."))),
       c.rede ? comoAcessar() : null, el("div", { className: "acoes" }, salvarG), erroG),
     el("form", { className: "cartao", onsubmit: (e) => { e.preventDefault(); agir(salvarIA, erroIA, async () => { const r = await api("ia", dadosIA()); estado.ia = !!r.ia.modelo; chave.value = "";
         erroIA.replaceChildren(aviso(r.ia.modelo ? "Funcionou. As respostas agora usam a IA." : "Salvo. O painel vai mostrar o procedimento cadastrado.", true)); }); } },
       el("h2", {}, "Inteligência artificial"), el("p", { className: "suave" }, "Opcional. Com IA, a resposta vem redigida e a pergunta é entendida mesmo com palavras diferentes. A pergunta e o trecho usado são enviados ao serviço escolhido, que cobra pelo uso."),
-      campo("Serviço", provedor), blocoIA, el("div", { className: "acoes" }, salvarIA), erroIA)];
+      campo("Serviço", provedor), blocoIA, el("div", { className: "acoes" }, salvarIA), erroIA),
+    c.local ? el("section", { className: "cartao" }, el("h2", {}, "Outra empresa"), el("p", { className: "suave" }, "Cada empresa tem os seus temas, senhas, chaves e histórico. Uma não vê os dados da outra no painel."),
+      el("button", { onclick: () => formularioEmpresa("Cadastrar outra empresa", "Você vai entrar nela em seguida. Para voltar, saia e entre com a outra senha.", "Cadastrar", () => ir("Configurações")) }, "Cadastrar outra empresa")) : null];
 }
 iniciar();
 </script>

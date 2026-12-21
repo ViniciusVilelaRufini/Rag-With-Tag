@@ -1,6 +1,6 @@
 # 3. Instalar no seu sistema
 
-Para quem tem um sistema próprio e atende vários clientes no mesmo banco.
+Para quem tem um sistema próprio e atende vários clientes no mesmo banco. Só quer ligar um CRM que já existe? Veja [Ligar um CRM](integrar-crm.md), que é mais simples.
 
 ## 1. Banco
 

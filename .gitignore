@@ -13,5 +13,4 @@ Thumbs.db
 
 # Dados da sua empresa: nunca vão para o GitHub
 dados/
-acervo/*
-!acervo/exemplo.md
+empresas/

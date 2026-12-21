@@ -10,7 +10,9 @@
 
 **Dados saem para o provedor do modelo.** O trecho e a pergunta são enviados a ele. Com dado pessoal, sobretudo de saúde, avalie a LGPD: base legal, contrato com o provedor e envio do mínimo necessário. Este repositório não resolve essa parte.
 
-**O painel atende uma empresa.** Ele usa uma senha de gestor e uma de equipe, sem conta por pessoa. Para vários clientes no mesmo lugar, use o SQL.
+**No painel, a separação depende do computador.** Cada empresa tem senhas e chaves próprias, mas as pastas ficam na mesma máquina, sem criptografia, e não há conta por pessoa. Para hospedar muitos clientes, use o SQL, em que o banco faz a separação.
+
+**Uma continuação pode não ser entendida.** O tema é escolhido pela última pergunta. "E o prazo?" sozinho não diz o assunto.
 
 **Palavra comum traz tema demais.** Uma palavra relacionada como "consulta" aparece em quase toda pergunta. Prefira termos específicos.
 

@@ -6,7 +6,7 @@ RAIZ = Path(__file__).resolve().parent
 sys.path.insert(0, str(RAIZ / "programa"))
 import recorte  # noqa: E402
 
-acervo = recorte.carregar(RAIZ / "acervo" / "exemplo.md")
+acervo = recorte.carregar(RAIZ / "exemplo")
 
 
 def tokens(texto):

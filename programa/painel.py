@@ -1,18 +1,19 @@
-"""Painel no navegador, para um computador ou para a rede interna da empresa.
+"""O painel no navegador e a API para outros sistemas.
 
   python programa/painel.py [--porta 8765] [--sem-navegador]
+
+Porta 8765: o painel e a API. Porta 8766: só a API, para quando for preciso liberá-la
+para um sistema de fora (veja docs/integrar-crm.md) sem expor o painel.
 """
 import argparse
-import csv
-import hashlib
-import hmac
-import io
+import getpass
 import ipaddress
 import json
 import os
 import re
 import secrets
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -24,42 +25,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import modelos  # noqa: E402
 import recorte  # noqa: E402
-from historico import Historico  # noqa: E402
+from empresas import SESSAO, Central, Recusado, uma_linha  # noqa: E402
 
 PAGINA = Path(__file__).with_name("painel.html")
-SESSAO = 12 * 3600
+INSTRUCOES = recorte.RAIZ / "prompts" / "projeto.md"
 MAXIMO = 5 * 1024 * 1024
-SENHA_MINIMA = 8
-
-
-class Recusado(Exception):
-    def __init__(self, codigo, mensagem):
-        super().__init__(mensagem)
-        self.codigo = codigo
-
-
-def tokens(texto):
-    return len(texto) // 4  # aproximação; a contagem real depende do modelo
-
-
-def gravar(caminho, texto, privado=False):
-    """Escreve de uma vez: uma queda de energia não deixa o arquivo pela metade."""
-    caminho.parent.mkdir(parents=True, exist_ok=True)
-    temporario = caminho.with_name(caminho.name + ".tmp")
-    temporario.unlink(missing_ok=True)
-    with os.fdopen(os.open(temporario, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600 if privado else 0o644), "w",
-                   encoding="utf-8", newline="\n") as f:
-        f.write(texto)
-    os.replace(temporario, caminho)
-
-
-def resumir_senha(senha, sal=None):
-    sal = sal or secrets.token_hex(16)
-    return f"{sal}${hashlib.pbkdf2_hmac('sha256', senha.encode(), bytes.fromhex(sal), 400_000).hex()}"
-
-
-def confere_senha(senha, guardada):
-    return bool(guardada) and hmac.compare_digest(resumir_senha(senha, guardada.split("$")[0]), guardada)
 
 
 def enderecos_na_rede():
@@ -74,209 +44,6 @@ def enderecos_na_rede():
         except OSError:
             pass
     return sorted(a for a in achados if not a.startswith(("127.", "0.")))
-
-
-class Painel:
-    """O estado do programa. Não sabe nada de HTTP."""
-
-    def __init__(self, acervo=recorte.PADRAO, dados=recorte.RAIZ / "dados"):
-        self.dados = Path(dados)
-        self.acervo = recorte.garantir_acervo(acervo)
-        self.historico = Historico(self.dados / "historico.db")
-        self.arquivo_config = self.dados / "config.json"
-        self.trava = threading.RLock()
-        self.sessoes = {}
-        self.falhas = {}
-        self.config = {"empresa": "Minha Empresa", "senhas": {}, "rede": False, "ia": {}}
-        if self.arquivo_config.exists():
-            self.config.update(json.loads(self.arquivo_config.read_text(encoding="utf-8")))
-
-    def salvar_config(self):
-        gravar(self.arquivo_config, json.dumps(self.config, indent=2, ensure_ascii=False), privado=True)
-
-    # ---------------------------------------------------------- acesso
-    @property
-    def configurado(self):
-        return bool(self.config["senhas"].get("gestor"))
-
-    def definir_senhas(self, gestor=None, equipe=None):
-        for nome, senha in (("gestor", gestor), ("equipe", equipe)):
-            if senha is not None and len(senha) < SENHA_MINIMA:
-                raise Recusado(400, f"A senha de {nome} precisa ter pelo menos {SENHA_MINIMA} caracteres.")
-        novas = dict(self.config["senhas"])
-        outra = {"gestor": "equipe", "equipe": "gestor"}
-        for nome, senha in (("gestor", gestor), ("equipe", equipe)):
-            if senha is not None:
-                par = {"gestor": gestor, "equipe": equipe}[outra[nome]]
-                if senha == par or (par is None and confere_senha(senha, novas.get(outra[nome]))):
-                    raise Recusado(400, "As senhas de gestor e de equipe precisam ser diferentes.")
-        for nome, senha in (("gestor", gestor), ("equipe", equipe)):
-            if senha is not None:
-                novas[nome] = resumir_senha(senha)
-                self.sessoes = {k: s for k, s in self.sessoes.items() if s[0] != nome}
-        self.config["senhas"] = novas
-
-    def entrar(self, senha, origem):
-        agora = time.time()
-        with self.trava:
-            recentes = [t for t in self.falhas.get(origem, []) if agora - t < 60]
-            if len(recentes) >= 5:
-                raise Recusado(429, "Muitas tentativas. Espere um minuto e tente de novo.")
-            self.falhas[origem] = recentes + [agora]  # conta antes de conferir: tentativas paralelas não escapam
-        for papel in ("gestor", "equipe"):
-            if confere_senha(senha, self.config["senhas"].get(papel)):
-                with self.trava:
-                    self.falhas.pop(origem, None)
-                    self.sessoes = {k: s for k, s in self.sessoes.items() if s[1] > agora}
-                    chave = secrets.token_urlsafe(32)
-                    self.sessoes[chave] = (papel, agora + SESSAO)
-                return chave
-        raise Recusado(401, "Senha incorreta.")
-
-    def papel(self, chave):
-        papel, validade = self.sessoes.get(chave, (None, 0))
-        return papel if validade > time.time() else None
-
-    # --------------------------------------------------------- perguntas
-    def modelo(self):
-        ia = self.config["ia"]
-        return (lambda prompt: modelos.completar(ia, prompt)) if ia.get("modelo") else None
-
-    def perguntar(self, pergunta):
-        pergunta = pergunta.strip()
-        if not pergunta or len(pergunta) > 2000:
-            raise Recusado(400, "Escreva uma pergunta de até 2.000 caracteres.")
-        acervo, aviso = recorte.carregar(self.acervo), ""
-        try:
-            r = recorte.responder(acervo, pergunta, self.modelo())
-        except modelos.ErroDoModelo as erro:
-            aviso = f"A IA não respondeu: {erro} Mostrando o procedimento."
-            r = recorte.responder(acervo, pergunta)
-            if r["situacao"] == "recusada":  # sem a IA não dá para saber se é lacuna de verdade
-                raise Recusado(502, f"A IA não respondeu, e nenhuma palavra da pergunta bate com um tema. {erro}")
-        boa = r["situacao"] in ("respondida", "procedimento")
-        completo = tokens(recorte.montar_prompt(pergunta, recorte.ativos(acervo)))
-        self.historico.registrar(boa, tokens(r["prompt"]), completo)
-        if not boa:
-            self.historico.lacuna(pergunta, "sem tema" if r["situacao"] == "recusada" else "tema incompleto")
-        return {**r, "aviso": aviso, "enviados": tokens(r["prompt"]), "completo": completo}
-
-    def lacunas(self):
-        """O que já ganhou um tema sai da lista sozinho."""
-        acervo, pendentes = recorte.carregar(self.acervo), []
-        for lacuna in self.historico.lacunas():
-            if lacuna["motivo"] == "sem tema" and recorte.encontrar(acervo, lacuna["pergunta"]):
-                self.historico.resolver(lacuna["chave"])
-            else:
-                pendentes.append(lacuna)
-        return {"lacunas": pendentes, "resumo": self.historico.resumo()}
-
-    # ------------------------------------------------------------ temas
-    def temas(self):
-        texto = recorte.ler_texto(self.acervo)
-        return {"temas": recorte.interpretar(texto), "versao": recorte.versao(texto)}
-
-    def _gravar_temas(self, temas, anterior):
-        novo = recorte.escrever(temas, self.config["empresa"])
-        if recorte.interpretar(novo) != temas:  # nunca grava algo que não consiga ler de volta igual
-            raise Recusado(400, "Não consegui salvar este texto. Tire linhas que começam com '#' e tente de novo.")
-        copias = self.dados / "copias"
-        gravar(copias / f"acervo-{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}.md", anterior)
-        for velha in sorted(copias.glob("acervo-*.md"))[:-30]:
-            velha.unlink(missing_ok=True)
-        gravar(self.acervo, novo)
-
-    def alterar(self, versao, mudar):
-        with self.trava:
-            texto = recorte.ler_texto(self.acervo)
-            if recorte.versao(texto) != versao:
-                raise Recusado(409, "Outra pessoa alterou os temas agora há pouco. Atualizei a lista; refaça a mudança.")
-            temas = recorte.interpretar(texto)
-            mudar(temas)
-            self._gravar_temas(temas, texto)
-        return self.temas()
-
-    @staticmethod
-    def montar_tema(d):
-        tema = {
-            "titulo": " ".join(str(d.get("titulo", "")).split()),
-            "tags": list(dict.fromkeys(recorte.normalizar(t) for t in recorte.lista(str(d.get("etiquetas", ""))))),
-            "palavras": [" ".join(p.split()) for p in recorte.lista(str(d.get("palavras", "")).replace("\n", ","))],
-            "status": str(d.get("status") or "ATIVO").strip().upper(),
-            "conteudo": re.sub(r"(?m)^## ", "### ", str(d.get("conteudo", "")).replace("\r\n", "\n").strip()),
-        }
-        erros = recorte.validar(tema)
-        if erros:
-            raise Recusado(400, f"{tema['titulo'] or 'Tema'}: {'; '.join(erros)}.")
-        return tema
-
-    def salvar_tema(self, d):
-        tema, indice = self.montar_tema(d), d.get("indice")
-
-        def mudar(temas):
-            if indice is None:
-                temas.append(tema)
-            else:
-                temas[self._posicao(indice, temas)] = tema
-        return self.alterar(d.get("versao"), mudar)
-
-    @staticmethod
-    def _posicao(indice, temas):
-        if type(indice) is not int or not 0 <= indice < len(temas):
-            raise Recusado(400, "Tema não encontrado.")
-        return indice
-
-    def apagar_tema(self, d):
-        return self.alterar(d.get("versao"), lambda temas: temas.pop(self._posicao(d.get("indice"), temas)))
-
-    def importar(self, conteudo):
-        """Planilha CSV com título, etiquetas e texto; palavras e status são opcionais."""
-        try:
-            texto = conteudo.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            texto = conteudo.decode("cp1252", "replace")  # como o Excel costuma salvar no Brasil
-        primeira = texto.split("\n", 1)[0]
-        leitor = csv.DictReader(io.StringIO(texto), delimiter=max(";,\t", key=primeira.count))
-        nomes = {"TITULO": "titulo", "ETIQUETAS": "etiquetas", "TEXTO": "conteudo", "PALAVRAS": "palavras", "STATUS": "status"}
-        colunas = {c: nomes[recorte.normalizar(c)] for c in leitor.fieldnames or [] if c and recorte.normalizar(c) in nomes}
-        if not {"titulo", "etiquetas", "conteudo"} <= set(colunas.values()):
-            raise Recusado(400, "A planilha precisa das colunas Título, Etiquetas e Texto. Baixe o modelo.")
-        novos = []
-        try:
-            for linha in leitor:
-                d = {destino: linha.get(origem) or "" for origem, destino in colunas.items()}
-                if any(d.values()):
-                    try:
-                        novos.append(self.montar_tema(d))
-                    except Recusado as erro:
-                        raise Recusado(400, f"Linha {leitor.line_num} da planilha. {erro} Nada foi importado.") from None
-        except csv.Error:
-            raise Recusado(400, "Não consegui ler o arquivo. Salve a planilha como CSV e tente de novo.") from None
-        if not novos:
-            raise Recusado(400, "A planilha está vazia.")
-        self.alterar(self.temas()["versao"], lambda temas: temas.extend(novos))
-        return {"importados": len(novos)}
-
-    # ----------------------------------------------------- configurações
-    def ver_config(self, porta):
-        ia = self.config["ia"]
-        return {
-            "empresa": self.config["empresa"], "rede": self.config["rede"], "tem_equipe": "equipe" in self.config["senhas"],
-            "enderecos": [f"http://{e}:{porta}" for e in enderecos_na_rede()],
-            "ia": {**{k: ia.get(k, "") for k in ("provedor", "modelo", "endereco")}, "tem_chave": bool(ia.get("chave"))},
-        }
-
-    def ler_ia(self, d):
-        provedor = d.get("provedor", "")
-        if provedor not in modelos.PROVEDORES:
-            raise Recusado(400, "Escolha o serviço de IA.")
-        atual = self.config["ia"]
-        nova = {"provedor": provedor, "endereco": str(d.get("endereco") or "").strip() if provedor in ("ollama", "outro") else "",
-                "modelo": str(d.get("modelo") or "").strip(), "chave": str(d.get("chave") or "").strip()}
-        # A chave guardada só é reaproveitada para o mesmo serviço e endereço
-        if not nova["chave"] and (atual.get("provedor"), atual.get("endereco")) == (provedor, nova["endereco"]):
-            nova["chave"] = atual.get("chave", "")
-        return nova
 
 
 class Pedido(BaseHTTPRequestHandler):
@@ -309,62 +76,55 @@ class Pedido(BaseHTTPRequestHandler):
         except ValueError:
             return False
 
-    def sessao(self):
-        achada = re.search(r"(?:^|;\s*)rag_sessao=([\w-]+)", self.headers.get("Cookie") or "")
-        return achada[1] if achada else ""
+    @property
+    def neste_computador(self):
+        return self.client_address[0] == "127.0.0.1"
+
+    def ler_corpo(self):
+        try:
+            tamanho = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            tamanho = -1
+        if not 0 <= tamanho <= MAXIMO:
+            raise Recusado(413, "Arquivo grande demais (máximo de 5 MB).")
+        return self.rfile.read(tamanho)
+
+    @staticmethod
+    def ler_json(corpo):
+        try:
+            dados = json.loads(corpo or b"{}")
+        except ValueError:
+            dados = None
+        if not isinstance(dados, dict):
+            raise Recusado(400, "Pedido inválido: envie um objeto JSON.")
+        return dados
+
+    def cookie(self):
+        achado = re.search(r"(?:^|;\s*)rag_sessao=([\w-]+)", self.headers.get("Cookie") or "")
+        return achado[1] if achado else ""
 
     def atender(self, metodo):
-        painel = self.server.painel
+        caminho = self.path.split("?")[0]
+        externo = caminho.startswith("/v1/")
         try:
-            if not self.host_conhecido():
-                raise Recusado(403, "Endereço não reconhecido.")
-            caminho = self.path.split("?")[0]
-            if metodo == "GET" and caminho == "/":
-                nonce = secrets.token_urlsafe(16)
-                politica = (f"default-src 'none'; connect-src 'self'; img-src data:; form-action 'none'; base-uri 'none'; "
-                            f"script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'")
-                return self.enviar(200, PAGINA.read_text(encoding="utf-8").replace("{{nonce}}", nonce).encode(),
-                                   "text/html; charset=utf-8", [("Content-Security-Policy", politica)])
-            exigido, funcao = ROTAS.get((metodo, caminho), (None, None))
-            if not funcao:
+            if externo:
+                return self.atender_api(metodo, caminho)
+            if self.server.so_api:
                 raise Recusado(404, "Não encontrado.")
-            corpo = b""
-            if metodo == "POST":
-                if self.headers.get("X-Painel") != "1":  # outro site não consegue enviar este cabeçalho
-                    raise Recusado(403, "Pedido recusado.")
-                try:
-                    tamanho = int(self.headers.get("Content-Length") or 0)
-                except ValueError:
-                    tamanho = -1
-                if not 0 <= tamanho <= MAXIMO:
-                    raise Recusado(413, "Arquivo grande demais (máximo de 5 MB).")
-                corpo = self.rfile.read(tamanho)
-            papel = painel.papel(self.sessao())
-            if exigido and not papel:
-                raise Recusado(401, "Entre com a senha.")
-            if exigido == "gestor" and papel != "gestor":
-                raise Recusado(403, "Só o gestor pode fazer isso.")
-            if caminho != "/api/importar" and metodo == "POST":
-                try:
-                    corpo = json.loads(corpo or b"{}")
-                    if not isinstance(corpo, dict):
-                        raise ValueError
-                except ValueError:
-                    raise Recusado(400, "Pedido inválido.") from None
-            resultado = funcao(self, painel, corpo)
-            if resultado is not None:
-                self.enviar(200, resultado)
+            return self.atender_painel(metodo, caminho)
         except Recusado as erro:
-            self.enviar(erro.codigo, {"erro": str(erro)})
+            codigo, mensagem = erro.codigo, str(erro)
         except recorte.AcervoInvalido as erro:
-            self.enviar(422, {"erro": f"O arquivo {painel.acervo.name} tem um problema:\n{erro}"})
+            codigo, mensagem = 422, str(erro)
         except modelos.ErroDoModelo as erro:
-            self.enviar(502, {"erro": str(erro)})
+            codigo, mensagem = 502, str(erro)
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
-            pass
-        except Exception as erro:  # noqa: BLE001 - o painel não pode cair por causa de um pedido
-            print(f"Erro em {self.path}: {erro!r}", file=sys.stderr)
-            self.enviar(500, {"erro": "Algo deu errado no programa. Veja a janela preta para detalhes."})
+            return None
+        except Exception as erro:  # noqa: BLE001 - o programa não pode cair por causa de um pedido
+            print(f"Erro em {caminho}: {erro!r}", file=sys.stderr)
+            codigo, mensagem = 500, "Algo deu errado no programa. Veja a janela do painel para detalhes."
+        # A API usa o formato de erro da OpenAI, que os sistemas compatíveis já entendem
+        self.enviar(codigo, {"error": {"message": mensagem, "code": codigo}} if externo else {"erro": mensagem})
 
     def do_GET(self):
         self.atender("GET")
@@ -372,104 +132,217 @@ class Pedido(BaseHTTPRequestHandler):
     def do_POST(self):
         self.atender("POST")
 
-    # ------------------------------------------------------------- rotas
-    def r_estado(self, p, _):
-        return {"programa": "rag-with-tag", "configurado": p.configurado, "papel": p.papel(self.sessao()),
-                "empresa": p.config["empresa"], "ia": bool(p.config["ia"].get("modelo"))}
+    # ------------------------------------------------- API para outros sistemas
+    def atender_api(self, metodo, caminho):
+        corpo = self.ler_corpo() if metodo == "POST" else b""
+        tipo, _, chave = (self.headers.get("Authorization") or "").partition(" ")
+        empresa = self.server.central.por_chave(chave.strip()) if tipo.lower() == "bearer" else None
+        if not empresa:
+            raise Recusado(401, "Chave ausente ou inválida. Envie o cabeçalho: Authorization: Bearer rag_...")
+        if (metodo, caminho) == ("GET", "/v1/models"):
+            return self.enviar(200, {"object": "list", "data": [{"id": "rag-with-tag", "object": "model", "created": 0, "owned_by": "rag-with-tag"}]})
+        if (metodo, caminho) == ("POST", "/v1/perguntar"):
+            d = self.ler_json(corpo)
+            r = empresa.perguntar(d.get("pergunta"), d.get("tags"))
+            return self.enviar(200, {"situacao": r["situacao"], "resposta": texto_da_resposta(r), "temas": r["temas"], "motivos": r["motivos"],
+                                     "aviso": r["aviso"], "tokens": {"enviados": r["enviados"], "acervo_completo": r["completo"]}})
+        if (metodo, caminho) == ("POST", "/v1/recortar"):
+            d = self.ler_json(corpo)
+            r = empresa.perguntar(d.get("pergunta"), d.get("tags"), com_ia=False)
+            achou = r["situacao"] != "recusada"
+            return self.enviar(200, {"situacao": "encontrada" if achou else "recusada", "prompt": r["prompt"], "resposta": "" if achou else r["resposta"],
+                                     "temas": r["temas"], "motivos": r["motivos"], "tokens": {"enviados": r["enviados"], "acervo_completo": r["completo"]}})
+        if (metodo, caminho) == ("POST", "/v1/chat/completions"):
+            return self.conversa(empresa, self.ler_json(corpo))
+        raise Recusado(404, "Endereço não encontrado. Use /v1/perguntar, /v1/recortar ou /v1/chat/completions.")
 
-    def _abrir_sessao(self, chave):
+    def conversa(self, empresa, d):
+        """Compatível com a API da OpenAI: o sistema só troca o endereço e a chave."""
+        mensagens = []
+        for m in d.get("messages") if isinstance(d.get("messages"), list) else []:
+            conteudo = m.get("content") if isinstance(m, dict) else None
+            if isinstance(conteudo, list):
+                conteudo = "\n".join(p.get("text", "") for p in conteudo if isinstance(p, dict) and isinstance(p.get("text", ""), str))
+            papel = {"developer": "system"}.get(m.get("role"), m.get("role")) if isinstance(m, dict) else None
+            if isinstance(conteudo, str) and conteudo.strip() and papel in ("system", "user", "assistant"):
+                mensagens.append({"role": papel, "content": conteudo})
+        if not mensagens or mensagens[-1]["role"] != "user":
+            raise Recusado(400, "A última mensagem precisa ser do usuário (role: user), em texto.")
+        sistema = [m for m in mensagens if m["role"] == "system"]
+        antes = [m for m in mensagens[:-1] if m["role"] != "system"][-10:]
+        r = empresa.perguntar(mensagens[-1]["content"], anteriores=sistema + antes)
+        texto, agora = texto_da_resposta(r), int(time.time())
+        base = {"id": f"chatcmpl-{secrets.token_hex(12)}", "created": agora, "model": "rag-with-tag"}
+        if d.get("stream"):
+            partes = [{**base, "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": delta, "finish_reason": fim}]}
+                      for delta, fim in (({"role": "assistant", "content": texto}, None), ({}, "stop"))]
+            fluxo = "".join(f"data: {json.dumps(p, ensure_ascii=False)}\n\n" for p in partes) + "data: [DONE]\n\n"
+            return self.enviar(200, fluxo.encode(), "text/event-stream; charset=utf-8")
+        saida = len(texto) // 4
+        return self.enviar(200, {**base, "object": "chat.completion",
+                                 "choices": [{"index": 0, "message": {"role": "assistant", "content": texto}, "finish_reason": "stop"}],
+                                 "usage": {"prompt_tokens": r["enviados"], "completion_tokens": saida, "total_tokens": r["enviados"] + saida},
+                                 "rag": {"situacao": r["situacao"], "temas": [t["titulo"] for t in r["temas"]], "motivos": r["motivos"]}})
+
+    # ------------------------------------------------------------ painel
+    def atender_painel(self, metodo, caminho):
+        corpo = self.ler_corpo() if metodo == "POST" else b""
+        if not self.host_conhecido():
+            raise Recusado(403, "Endereço não reconhecido.")
+        if metodo == "GET" and caminho == "/":
+            nonce = secrets.token_urlsafe(16)
+            politica = (f"default-src 'none'; connect-src 'self'; img-src data:; form-action 'none'; base-uri 'none'; "
+                        f"script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'")
+            return self.enviar(200, PAGINA.read_text(encoding="utf-8").replace("{{nonce}}", nonce).encode(),
+                               "text/html; charset=utf-8", [("Content-Security-Policy", politica)])
+        exigido, funcao = ROTAS.get((metodo, caminho), (None, None))
+        if not funcao:
+            raise Recusado(404, "Não encontrado.")
+        if metodo == "POST" and self.headers.get("X-Painel") != "1":  # outro site não consegue enviar este cabeçalho
+            raise Recusado(403, "Pedido recusado.")
+        self.empresa, self.papel = self.server.central.sessao(self.cookie())
+        if exigido and not self.papel:
+            raise Recusado(401, "Entre com a senha.")
+        if exigido == "gestor" and self.papel != "gestor":
+            raise Recusado(403, "Só o gestor pode fazer isso.")
+        resultado = funcao(self, corpo if caminho == "/api/importar" else self.ler_json(corpo))
+        return None if resultado is None else self.enviar(200, resultado)
+
+    def exigir_este_computador(self, acao):
+        if not self.neste_computador:
+            raise Recusado(403, f"{acao} só no computador onde o programa está instalado.")
+
+    def r_estado(self, _):
+        central = self.server.central
+        return {"programa": "rag-with-tag", "configurado": bool(central.empresas), "varias": len(central.empresas) > 1, "papel": self.papel,
+                "empresa": self.empresa.config["empresa"] if self.empresa else "", "local": self.neste_computador}
+
+    def _sessao(self, chave):
         self.enviar(200, {"ok": True}, extras=[
             ("Set-Cookie", f"rag_sessao={chave}; HttpOnly; SameSite=Strict; Path=/; Max-Age={SESSAO}")])
 
-    def r_iniciar(self, p, d):
-        if self.client_address[0] != "127.0.0.1":
-            raise Recusado(403, "Faça a primeira configuração no computador onde o programa está instalado.")
-        with p.trava:
-            if p.configurado:
-                raise Recusado(409, "O painel já foi configurado.")
-            p.definir_senhas(gestor=str(d.get("senha", "")))
-            p.config["empresa"] = " ".join(str(d.get("empresa", "")).split())[:80] or "Minha Empresa"
-            p.salvar_config()
-        self._abrir_sessao(p.entrar(str(d["senha"]), self.client_address[0]))
+    def r_criar(self, d):
+        """A primeira empresa é criada por quem instala. As outras, por um gestor já dentro do painel."""
+        self.exigir_este_computador("Cadastre empresas")
+        central = self.server.central
+        with central.trava:
+            if central.empresas and self.papel != "gestor":
+                raise Recusado(403, "Entre como gestor para cadastrar outra empresa.")
+            nova = central.criar(d.get("empresa"), str(d.get("senha") or ""))
+        self._sessao(central.abrir_sessao(nova, "gestor"))
 
-    def r_entrar(self, p, d):
-        self._abrir_sessao(p.entrar(str(d.get("senha", "")), self.client_address[0]))
+    def r_entrar(self, d):
+        self._sessao(self.server.central.entrar(d.get("empresa"), str(d.get("senha") or ""), self.client_address[0]))
 
-    def r_sair(self, p, _):
-        p.sessoes.pop(self.sessao(), None)
+    def r_sair(self, _):
+        self.server.central.sessoes.pop(self.cookie(), None)
         self.enviar(200, {"ok": True}, extras=[("Set-Cookie", "rag_sessao=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")])
 
-    def r_nao_ajudou(self, p, d):
-        p.historico.lacuna(str(d.get("pergunta", "")), "não ajudou")
+    def r_perguntar(self, d):
+        return self.empresa.perguntar(d.get("pergunta"))
+
+    def r_nao_ajudou(self, d):
+        self.empresa.historico.lacuna(str(d.get("pergunta") or ""), "não ajudou")
         return {"ok": True}
 
-    def r_resolver(self, p, d):
-        p.historico.resolver(str(d.get("chave", "")))
+    def r_resolver(self, d):
+        self.empresa.historico.resolver(str(d.get("chave") or ""))
         return {"ok": True}
 
-    def r_baixar(self, p, _):
-        self.enviar(200, p.acervo.read_bytes(), "text/markdown; charset=utf-8",
-                    [("Content-Disposition", 'attachment; filename="acervo.md"')])
+    def r_baixar(self, _):
+        texto = recorte.exportar(recorte.carregar(self.empresa.pasta), self.empresa.config["empresa"])
+        self.enviar(200, texto.encode(), "text/markdown; charset=utf-8", [("Content-Disposition", 'attachment; filename="acervo.md"')])
 
-    def r_modelo_csv(self, p, _):
+    def r_modelo_csv(self, _):
         linhas = "Título;Etiquetas;Palavras;Texto;Status\r\nPrazo de reembolso;FINANCEIRO;reembolso, devolução;O reembolso é pago em até 30 dias.;ATIVO\r\n"
         self.enviar(200, linhas.encode("utf-8-sig"), "text/csv; charset=utf-8",
                     [("Content-Disposition", 'attachment; filename="modelo-de-temas.csv"')])
 
-    def r_config(self, p, _):
-        return p.ver_config(self.server.server_port)
+    def r_config(self, _=None):
+        porta, central = self.server.server_port, self.server.central
+        return {**self.empresa.ver_config(), "rede": central.geral["rede"], "local": self.neste_computador, "porta": porta,
+                "porta_api": self.server.porta_api, "enderecos": [f"http://{e}:{porta}" for e in enderecos_na_rede()],
+                "instrucoes": INSTRUCOES.read_text(encoding="utf-8").split("```")[1].strip()}
 
-    def r_listar_modelos(self, p, d):
-        return {"modelos": modelos.listar(p.ler_ia(d))}
+    def r_modelos(self, d):
+        return {"modelos": modelos.listar(self.empresa.ler_ia(d))}
 
-    def r_salvar_ia(self, p, d):
-        if not d.get("provedor"):
-            p.config["ia"] = {}
-        else:
-            nova = p.ler_ia(d)
-            if not nova["modelo"]:
-                raise Recusado(400, "Escolha o modelo.")
-            modelos.completar(nova, "Responda apenas: ok")  # só salva se funcionar
-            p.config["ia"] = nova
-        p.salvar_config()
-        return p.ver_config(self.server.server_port)
+    def r_ia(self, d):
+        self.empresa.salvar_ia(d)
+        return self.r_config()
 
-    def r_salvar_geral(self, p, d):
-        with p.trava:
-            p.definir_senhas(d.get("senha_gestor") or None, d.get("senha_equipe") or None)
-            p.config["empresa"] = " ".join(str(d.get("empresa", "")).split())[:80] or p.config["empresa"]
-            rede = bool(d.get("rede"))
-            mudou, p.config["rede"] = rede != p.config["rede"], rede
-            p.salvar_config()
-        resposta = {**p.ver_config(self.server.server_port), "reiniciando": mudou}
+    def r_chave(self, d):
+        return {"chave": self.empresa.criar_chave(d.get("nome")), **self.r_config()}
+
+    def r_apagar_chave(self, d):
+        self.empresa.apagar_chave(d.get("id"))
+        return self.r_config()
+
+    def r_ligar_claude(self, _):
+        self.exigir_este_computador("Ligue ao Claude")
+        with TRAVA_INSTALADOR:
+            r = subprocess.run([sys.executable, str(recorte.RAIZ / "instalar.py"), "--empresa", self.empresa.slug],
+                               capture_output=True, text=True, encoding="utf-8", timeout=600, stdin=subprocess.DEVNULL,
+                               env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        if r.returncode:
+            raise Recusado(500, "Não consegui instalar o conector:\n" + (r.stderr or r.stdout).strip()[-600:])
+        return {"mensagem": r.stdout.strip()}
+
+    def r_geral(self, d):
+        central, empresa = self.server.central, self.empresa
+        gestor, equipe = d.get("senha_gestor") or None, d.get("senha_equipe") or None
+        nome = uma_linha(d.get("empresa")) or empresa.config["empresa"]
+        rede = bool(d.get("rede", central.geral["rede"]))
+        mudou = rede != central.geral["rede"]
         if mudou:
-            self.enviar(200, resposta)
+            self.exigir_este_computador("Mude o acesso pela rede")
+        with central.trava, empresa.trava:
+            if central.achar(nome) not in (None, empresa):
+                raise Recusado(409, "Já existe uma empresa com este nome.")
+            empresa.definir_senhas(gestor, equipe)
+            empresa.config["empresa"] = nome
+            empresa.salvar_config()
+            central.geral["rede"] = rede
+            central.salvar_geral()
+        for papel, senha in (("gestor", gestor), ("equipe", equipe)):
+            if senha:
+                central.encerrar(empresa, papel)
+        self.enviar(200, {**self.r_config(), "reiniciando": mudou})
+        if mudou:
             self.server.reiniciar = True
             threading.Thread(target=self.server.shutdown, daemon=True).start()
-            return None
-        return resposta
 
+
+TRAVA_INSTALADOR = threading.Lock()
 
 ROTAS = {
     ("GET", "/api/estado"): (None, Pedido.r_estado),
-    ("POST", "/api/iniciar"): (None, Pedido.r_iniciar),
+    ("POST", "/api/criar"): (None, Pedido.r_criar),
     ("POST", "/api/entrar"): (None, Pedido.r_entrar),
     ("POST", "/api/sair"): (None, Pedido.r_sair),
-    ("POST", "/api/perguntar"): ("equipe", lambda _, p, d: p.perguntar(str(d.get("pergunta", "")))),
+    ("POST", "/api/perguntar"): ("equipe", Pedido.r_perguntar),
     ("POST", "/api/nao-ajudou"): ("equipe", Pedido.r_nao_ajudou),
-    ("GET", "/api/temas"): ("gestor", lambda _, p, d: p.temas()),
-    ("POST", "/api/temas"): ("gestor", lambda _, p, d: p.salvar_tema(d)),
-    ("POST", "/api/apagar"): ("gestor", lambda _, p, d: p.apagar_tema(d)),
-    ("POST", "/api/importar"): ("gestor", lambda _, p, d: p.importar(d)),
+    ("GET", "/api/temas"): ("gestor", lambda p, _: p.empresa.temas()),
+    ("POST", "/api/temas"): ("gestor", lambda p, d: p.empresa.salvar_tema(d)),
+    ("POST", "/api/apagar"): ("gestor", lambda p, d: p.empresa.apagar_tema(d)),
+    ("POST", "/api/importar"): ("gestor", lambda p, corpo: p.empresa.importar(corpo)),
     ("GET", "/api/acervo.md"): ("gestor", Pedido.r_baixar),
     ("GET", "/api/modelo.csv"): ("gestor", Pedido.r_modelo_csv),
-    ("GET", "/api/lacunas"): ("gestor", lambda _, p, d: p.lacunas()),
+    ("GET", "/api/lacunas"): ("gestor", lambda p, _: p.empresa.lacunas()),
     ("POST", "/api/resolver"): ("gestor", Pedido.r_resolver),
     ("GET", "/api/config"): ("gestor", Pedido.r_config),
-    ("POST", "/api/modelos"): ("gestor", Pedido.r_listar_modelos),
-    ("POST", "/api/ia"): ("gestor", Pedido.r_salvar_ia),
-    ("POST", "/api/geral"): ("gestor", Pedido.r_salvar_geral),
+    ("POST", "/api/modelos"): ("gestor", Pedido.r_modelos),
+    ("POST", "/api/ia"): ("gestor", Pedido.r_ia),
+    ("POST", "/api/chave"): ("gestor", Pedido.r_chave),
+    ("POST", "/api/apagar-chave"): ("gestor", Pedido.r_apagar_chave),
+    ("POST", "/api/ligar-claude"): ("gestor", Pedido.r_ligar_claude),
+    ("POST", "/api/geral"): ("gestor", Pedido.r_geral),
 }
+
+
+def texto_da_resposta(r):
+    """Sem IA, a resposta é o próprio procedimento."""
+    return r["resposta"] or "\n\n".join(f"{t['titulo']}\n{t['conteudo']}" for t in r["temas"])
 
 
 class Servidor(ThreadingHTTPServer):
@@ -477,15 +350,17 @@ class Servidor(ThreadingHTTPServer):
     # No Windows esta opção deixaria dois programas usarem a mesma porta
     allow_reuse_address = os.name != "nt"
     reiniciar = False
+    porta_api = 0
 
-    def __init__(self, painel, porta):
-        # Sem senha definida, o painel nunca fica visível na rede
-        aberto = painel.config["rede"] and painel.configurado
+    def __init__(self, central, porta, so_api=False):
+        self.central, self.so_api = central, so_api
+        # Sem empresa e senha definidas, o painel nunca fica visível na rede
+        aberto = central.geral["rede"] and central.empresas and not so_api
         super().__init__(("0.0.0.0" if aberto else "127.0.0.1", porta), Pedido)
-        self.painel = painel
 
     def server_bind(self):  # o original consulta o DNS e pode travar por segundos
-        self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1) if self.allow_reuse_address else None
+        if self.allow_reuse_address:
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.socket.bind(self.server_address)
         self.server_address = self.socket.getsockname()
         self.server_name, self.server_port = self.server_address[:2]
@@ -499,11 +374,26 @@ def ja_aberto(endereco):
         return False
 
 
+def trocar_senha(central):
+    if not central.empresas:
+        sys.exit("Ainda não há empresas. Abra o painel para criar a primeira.")
+    print("Empresas:", ", ".join(e.config["empresa"] for e in central.empresas.values()))
+    empresa = central.achar(input("De qual empresa? "))
+    if not empresa:
+        sys.exit("Empresa não encontrada.")
+    try:
+        empresa.definir_senhas(gestor=getpass.getpass("Nova senha do gestor (não aparece ao digitar): "))
+    except Recusado as erro:
+        sys.exit(str(erro))
+    empresa.salvar_config()
+    print("Senha trocada.")
+
+
 def main():
     opcoes = argparse.ArgumentParser(description="Abre o painel do RAG with TAG.")
     opcoes.add_argument("--porta", type=int, default=8765)
     opcoes.add_argument("--sem-navegador", action="store_true")
-    opcoes.add_argument("--nova-senha", action="store_true", help="esqueceu a senha: apaga as senhas e pede uma nova")
+    opcoes.add_argument("--nova-senha", action="store_true", help="esqueceu a senha do gestor")
     args = opcoes.parse_args()
     endereco = f"http://127.0.0.1:{args.porta}"
 
@@ -514,25 +404,34 @@ def main():
         webbrowser.open(endereco)
         return
 
-    painel = Painel()
+    central = Central()
     if args.nova_senha:
-        painel.config.update(senhas={}, rede=False)
-        painel.salvar_config()
+        trocar_senha(central)
+        return
+
+    try:
+        api = Servidor(central, args.porta + 1, so_api=True)
+        threading.Thread(target=api.serve_forever, daemon=True).start()
+        porta_api = args.porta + 1
+    except OSError:
+        porta_api = 0
+        print(f"Aviso: a porta {args.porta + 1} está ocupada. A API continua disponível na porta {args.porta}.")
 
     primeira = True
     while True:
         try:
-            servidor = Servidor(painel, args.porta)
+            servidor = Servidor(central, args.porta)
         except OSError:
             sys.exit(f"A porta {args.porta} está ocupada por outro programa. Use --porta com outro número.")
+        servidor.porta_api = porta_api
         if primeira:
             print(f"Painel aberto em {endereco}")
-            print("Deixe esta janela aberta enquanto usar. Para encerrar, feche-a.")
+            print("Deixe esta janela aberta enquanto usar. Para encerrar, feche-a.", flush=True)
             if not args.sem_navegador:
                 threading.Timer(0.5, webbrowser.open, [endereco]).start()
             primeira = False
-        if painel.config["rede"] and painel.configurado:
-            print("Nos outros computadores da rede:", " ou ".join(f"http://{e}:{args.porta}" for e in enderecos_na_rede()))
+        if central.geral["rede"] and central.empresas:
+            print("Nos outros computadores da rede:", " ou ".join(f"http://{e}:{args.porta}" for e in enderecos_na_rede()), flush=True)
         try:
             servidor.serve_forever()
         except KeyboardInterrupt:

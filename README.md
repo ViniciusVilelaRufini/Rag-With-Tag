@@ -29,7 +29,7 @@ Você precisa de um computador com [Python 3.10 ou mais novo](https://www.python
 
 1. **Baixe:** em **Code → Download ZIP**, e extraia a pasta.
 2. **Abra:** dois cliques em **`Abrir painel.bat`** (Windows) ou **`abrir-painel.command`** (Mac: na primeira vez, botão direito → Abrir).
-3. **Crie a senha do gestor**, cadastre os temas e pergunte.
+3. **Cadastre a empresa** e a senha do gestor. O painel pergunta onde você vai usar e mostra o passo a passo.
 
 ![Tela do painel respondendo a uma pergunta](docs/imagens/painel.png)
 
@@ -37,13 +37,39 @@ Funciona **sem IA e sem custo**: o painel encontra e mostra o procedimento certo
 
 O guia do dia a dia está em [docs/usar-o-painel.md](docs/usar-o-painel.md).
 
-## Outras formas de usar
+## Onde usar
 
-| Quero usar em | Vá para |
+| Você usa | Como fica |
 |---|---|
-| Projeto do ChatGPT ou do Claude | [docs/04-chatgpt-e-claude.md](docs/04-chatgpt-e-claude.md#a-projeto-sem-programar) |
-| Claude Desktop ou Claude Code | [docs/04-chatgpt-e-claude.md](docs/04-chatgpt-e-claude.md#b-conector) |
-| Meu sistema, com vários clientes | [docs/03-instalar-no-seu-sistema.md](docs/03-instalar-no-seu-sistema.md) |
+| **Claude no computador** | Um clique em **Ligar ao Claude**. Ele consulta os temas sozinho e recebe só o trecho da pergunta. |
+| **ChatGPT** | Você sobe os temas em um [Projeto](docs/04-chatgpt-e-claude.md#a-projeto-sem-programar), ou copia o trecho certo pelo painel. |
+| **API** (OpenAI, Claude, Gemini ou Ollama) | A equipe pergunta no próprio painel, pelo navegador. |
+| **CRM ou outro sistema** | Ele consulta o painel com uma chave. Se já usa a OpenAI, troca só o endereço: [guia](docs/integrar-crm.md). |
+| **Sistema próprio, com banco** | O recorte entra no Supabase ou PostgreSQL: [guia](docs/03-instalar-no-seu-sistema.md). |
+
+## Várias empresas
+
+Cada empresa tem a sua pasta de temas, senhas, chaves e perguntas sem resposta. No painel, uma não vê os dados da outra.
+
+Cada tema é um arquivo `.md` comum. Dá para abrir a pasta no [Obsidian](https://obsidian.md) ou em qualquer editor:
+
+```
+empresas/
+  clinica-aurora/
+    Documentos para convênio.md
+    Prazo de reembolso.md
+  oficina-beta/
+    Garantia.md
+```
+
+```markdown
+---
+tags: [FINANCEIRO]
+palavras: [devolução, dinheiro de volta, nota fiscal]
+status: ATIVO
+---
+O reembolso é pago em até 30 dias após a entrega da nota fiscal.
+```
 
 Para entender melhor: [conceito](docs/01-conceito.md), [funcionamento](docs/02-como-funciona.md) e [limitações](docs/05-limitacoes.md).
 
@@ -52,8 +78,9 @@ Para entender melhor: [conceito](docs/01-conceito.md), [funcionamento](docs/02-c
 | Item | Conteúdo |
 |---|---|
 | `Abrir painel.bat`, `abrir-painel.command` | Abrem o painel |
-| `acervo/`, `dados/` | Os temas e as configurações da empresa. Ficam só no seu computador; o Git os ignora. |
-| `instalar.py` | Liga o acervo ao Claude Desktop |
+| `empresas/`, `dados/` | Os temas e as configurações de cada empresa, criados no primeiro uso. Ficam só no seu computador; o Git os ignora. |
+| `exemplo/` | Os temas de exemplo que toda empresa nova recebe |
+| `instalar.py` | Liga uma empresa ao Claude Desktop pelo terminal |
 | `sql/`, `integracoes/` | Para quem tem sistema próprio |
 | `programa/` | O código |
 

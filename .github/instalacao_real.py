@@ -26,6 +26,20 @@ try:
         sys.exit("O painel não abriu.")
     with urllib.request.urlopen("http://127.0.0.1:8765/", timeout=5) as r:
         assert "Consulta de procedimentos" in r.read().decode()
+
+    # O gestor cadastra a empresa, gera uma chave e o "CRM" pergunta, pelas duas portas
+    navegador = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
+
+    def pedir(endereco, corpo, abrir=navegador.open, **cabecalhos):
+        with abrir(urllib.request.Request("http://127.0.0.1:" + endereco, json.dumps(corpo).encode(), cabecalhos), timeout=20) as r:
+            return json.load(r)
+
+    painel = {"X-Painel": "1"}
+    pedir("8765/api/criar", {"empresa": "Clínica São João", "senha": "senha-de-teste"}, **painel)
+    chave = pedir("8765/api/chave", {"nome": "CRM"}, **painel)["chave"]
+    for porta in ("8765", "8766"):
+        r = pedir(porta + "/v1/perguntar", {"pergunta": "Aceitam plano de saúde?"}, urllib.request.urlopen, Authorization="Bearer " + chave)
+        assert "carteirinha" in r["resposta"], r
 finally:
     if WINDOWS:
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(processo.pid)], capture_output=True)
@@ -39,8 +53,8 @@ ambiente = {**os.environ, "HOME": str(casa), "USERPROFILE": str(casa), "APPDATA"
             "LOCALAPPDATA": str(casa / "Local"), "XDG_CONFIG_HOME": str(casa / "config")}
 pasta = {"win32": casa / "Roaming/Claude", "darwin": casa / "Library/Application Support/Claude"}.get(sys.platform, casa / "config/Claude")
 pasta.mkdir(parents=True)
-subprocess.run([sys.executable, "instalar.py"], cwd=RAIZ, env=ambiente, check=True)
-entrada = json.loads((pasta / "claude_desktop_config.json").read_text(encoding="utf-8"))["mcpServers"]["rag-with-tag"]
+subprocess.run([sys.executable, "instalar.py", "--empresa", "clinica-sao-joao"], cwd=RAIZ, env=ambiente, check=True)
+entrada = json.loads((pasta / "claude_desktop_config.json").read_text(encoding="utf-8"))["mcpServers"]["rag-clinica-sao-joao"]
 cliente = """
 import asyncio, json, sys
 from mcp import ClientSession, StdioServerParameters, stdio_client

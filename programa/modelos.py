@@ -57,12 +57,20 @@ def listar(config):
     return sorted(m["id"].removeprefix("models/") for m in dados if m.get("id"))
 
 
-def completar(config, prompt):
-    corpo = {"model": config["modelo"], "messages": [{"role": "user", "content": prompt}]}
+def completar(config, prompt, anteriores=()):
+    """anteriores: mensagens de antes na conversa, [{"role": ..., "content": texto}]."""
+    mensagens = [*anteriores, {"role": "user", "content": prompt}]
+    corpo = {"model": config["modelo"]}
     try:
         if config["provedor"] == "anthropic":
-            r = _chamar(config, "/messages", {**corpo, "max_tokens": 2048})
+            sistema = "\n\n".join(m["content"] for m in mensagens if m["role"] == "system")
+            conversa = [m for m in mensagens if m["role"] != "system"]
+            while conversa[0]["role"] != "user":
+                conversa.pop(0)
+            corpo |= {"max_tokens": 2048, "messages": conversa} | ({"system": sistema} if sistema else {})
+            r = _chamar(config, "/messages", corpo)
             return "".join(b.get("text", "") for b in r["content"] if b.get("type") == "text")
-        return _chamar(config, "/chat/completions", corpo)["choices"][0]["message"]["content"] or ""
+        r = _chamar(config, "/chat/completions", {**corpo, "messages": mensagens})
+        return r["choices"][0]["message"]["content"] or ""
     except (KeyError, IndexError, TypeError):
         raise ErroDoModelo("O serviço de IA devolveu uma resposta inesperada.") from None

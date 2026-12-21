@@ -1,5 +1,7 @@
 """O mecanismo: lê o acervo, recorta por etiqueta e monta o prompt. Sem dependências."""
 import hashlib
+import json
+import os
 import re
 import unicodedata
 from pathlib import Path
@@ -9,8 +11,7 @@ SEM_PROCEDIMENTO = "Não há procedimento cadastrado para isso."
 LIMITE = 5  # máximo de temas por pergunta
 
 RAIZ = Path(__file__).resolve().parent.parent
-PADRAO = RAIZ / "acervo" / "minha-empresa.md"
-CAMPOS = {"etiquetas": "tags", "palavras": "palavras", "status": "status"}
+EMPRESAS = RAIZ / "empresas"  # uma pasta por empresa, um arquivo .md por tema
 
 
 class AcervoInvalido(ValueError):
@@ -37,16 +38,45 @@ def radicais(texto):
 
 
 # ----------------------------------------------------------------- acervo
-def garantir_acervo(caminho=PADRAO):
-    """Na primeira vez, cria o acervo da empresa a partir do exemplo."""
-    caminho = Path(caminho)
-    if not caminho.exists() and caminho == PADRAO:
-        caminho.write_bytes((RAIZ / "acervo" / "exemplo.md").read_bytes())
-    return caminho
-
-
+# Cada tema é uma nota .md no formato do Obsidian: o nome do arquivo é o título, e as
+# propriedades no topo guardam tags, palavras relacionadas e status.
 def lista(texto):
     return [p.strip() for p in texto.split(",") if p.strip()]
+
+
+def _valor(texto):
+    texto = texto.strip()
+    if len(texto) > 1 and texto[0] == texto[-1] == '"':
+        try:
+            return str(json.loads(texto))
+        except ValueError:
+            return texto[1:-1]
+    if len(texto) > 1 and texto[0] == texto[-1] == "'":
+        return texto[1:-1].replace("''", "'")
+    return texto
+
+
+def _itens(texto):
+    """'[a, "b, c"]' -> ['a', 'b, c']"""
+    partes = re.findall(r'"(?:[^"\\]|\\.)*"|\'(?:[^\']|\'\')*\'|[^,]+', texto.strip()[1:-1])
+    return [v for v in map(_valor, partes) if v]
+
+
+def _propriedades(linhas):
+    """Lê o que o Obsidian escreve: 'nome: valor', 'nome: [a, b]' e listas com '- '."""
+    dados, extras, nome = {}, [], None
+    for linha in linhas:
+        campo = re.match(r"([^\s:#-][^:]*):(?:\s+(.*))?$", linha)
+        if campo:
+            nome, valor = campo[1].strip().lower(), (campo[2] or "").strip()
+            if nome in ("tags", "palavras", "status", "titulo"):
+                dados[nome] = _itens(valor) if valor.startswith("[") else [_valor(valor)] if valor else []
+                continue
+        elif nome in dados and re.match(r"\s*-\s+", linha):
+            dados[nome].append(_valor(linha.split("-", 1)[1]))
+            continue
+        extras.append(linha)  # propriedades que não são nossas ficam como estão
+    return dados, extras
 
 
 def validar(tema):
@@ -54,72 +84,97 @@ def validar(tema):
     if not tema["titulo"]:
         erros.append("falta o título")
     if not tema["tags"]:
-        erros.append("falta a linha 'Etiquetas: ...'")
+        erros.append("falta a etiqueta (propriedade 'tags')")
     if tema["status"] not in ("ATIVO", "INATIVO"):
-        erros.append("'Status:' precisa ser ATIVO ou INATIVO")
+        erros.append("o status precisa ser ativo ou inativo")
     if not tema["conteudo"]:
         erros.append("o tema está sem texto")
     return erros
 
 
-def interpretar(texto):
-    """Cada tema começa com '## '. As linhas de campo vêm logo abaixo, antes do texto."""
-    temas, atual, cabecalho = [], None, False
-    for numero, linha in enumerate(texto.splitlines(), 1):
-        if linha.startswith("## "):
-            atual = {"titulo": linha[3:].strip(), "tags": [], "palavras": [], "status": "", "conteudo": [], "linha": numero}
-            temas.append(atual)
-            cabecalho, achou = True, False
-            continue
-        if atual is None:
-            continue
-        if cabecalho:
-            campo = re.match(r"\s*(etiquetas|palavras|status)\s*:\s*(.*)$", linha, re.I)
-            if campo:
-                achou, nome, valor = True, CAMPOS[campo[1].lower()], campo[2]
-                if nome == "tags":
-                    atual[nome] = list(dict.fromkeys(normalizar(t) for t in lista(valor)))
-                else:
-                    atual[nome] = lista(valor) if nome == "palavras" else valor.strip().upper()
-                continue
-            if not linha.strip() and not achou:
-                continue
-            cabecalho = False
-        atual["conteudo"].append(linha)
-
-    erros = []
-    for t in temas:
-        t["conteudo"] = "\n".join(t["conteudo"]).strip()
-        numero = t.pop("linha")
-        erros += [f"linha {numero}, \"{t['titulo']}\": {e}" for e in validar(t)]
-    if erros:
-        raise AcervoInvalido("\n".join(erros))
-    return temas
+def ler_nota(texto, titulo):
+    linhas = texto.replace("\r\n", "\n").split("\n")
+    dados, extras = {}, []
+    if linhas[0].strip() == "---":
+        fim = next((i for i, linha in enumerate(linhas[1:], 1) if linha.strip() == "---"), 0)
+        if fim:
+            dados, extras = _propriedades(linhas[1:fim])
+            linhas = linhas[fim + 1:]
+    tags = [normalizar(t.lstrip("#")) for bruto in dados.get("tags", []) for t in lista(bruto)]
+    return {
+        "titulo": " ".join((dados.get("titulo") or [titulo])[0].split()) or titulo,
+        "tags": list(dict.fromkeys(t for t in tags if t)),
+        "palavras": [p for bruto in dados.get("palavras", []) for p in lista(bruto)],
+        "status": (dados.get("status") or ["ativo"])[0].upper(),
+        "conteudo": "\n".join(linhas).strip(),
+        "extras": extras,
+    }
 
 
-def ler_texto(caminho):
-    return Path(caminho).read_text(encoding="utf-8-sig")
+def escrever_nota(tema, nome_do_arquivo=None):
+    texto = lambda v: json.dumps(v, ensure_ascii=False)  # noqa: E731 - aspas sempre, para não confundir o YAML
+    partes = ["---"]
+    if nome_do_arquivo is not None and nome_do_arquivo != tema["titulo"]:
+        partes.append(f"titulo: {texto(tema['titulo'])}")
+    partes += ["tags:"] + [f"  - {texto(t)}" for t in tema["tags"]]
+    if tema["palavras"]:
+        partes += ["palavras:"] + [f"  - {texto(p)}" for p in tema["palavras"]]
+    partes += [f"status: {tema['status'].lower()}", *tema.get("extras", []), "---", "", tema["conteudo"]]
+    return "\n".join(partes) + "\n"
 
 
-def carregar(caminho):
-    return interpretar(ler_texto(caminho))
-
-
-def escrever(temas, empresa="Minha Empresa"):
-    """O inverso de interpretar()."""
-    partes = [f"# {empresa}"]
-    for t in temas:
-        # '## ' no começo de uma linha do texto abriria um tema novo
-        conteudo = re.sub(r"(?m)^## ", "### ", t["conteudo"].strip())
-        linhas = [f"## {' '.join(t['titulo'].split())}", f"Etiquetas: {', '.join(t['tags'])}"]
-        if t["palavras"]:
-            linhas.append(f"Palavras: {', '.join(' '.join(p.split()) for p in t['palavras'])}")
-        partes.append("\n".join(linhas + [f"Status: {t['status']}", "", conteudo]))
-    return "\n\n".join(partes) + "\n"
+def nome_de_arquivo(titulo):
+    """Um nome que Windows, Mac, Linux e Obsidian aceitam."""
+    nome = re.sub(r'[\\/:*?"<>|#^\[\]\x00-\x1f]+', " ", titulo)
+    nome = " ".join(nome.split()).strip(". ")[:80].strip(". ")
+    if not nome or re.fullmatch(r"(?i)(con|prn|aux|nul|com\d|lpt\d)(\..*)?", nome):
+        nome = f"Tema {nome}".strip()
+    return nome
 
 
 def versao(texto):
     return hashlib.sha256(texto.encode()).hexdigest()[:16]
+
+
+def ler_pasta(pasta):
+    """Devolve (temas, problemas). Uma nota com defeito é apontada e não derruba as outras."""
+    pasta, temas, problemas = Path(pasta), [], []
+    if not pasta.is_dir():
+        raise AcervoInvalido(f"A pasta {pasta} não existe.")
+    arquivos = []
+    for raiz, subpastas, nomes in os.walk(pasta):
+        subpastas[:] = [p for p in subpastas if not p.startswith(".")]  # .obsidian, .trash, .git
+        arquivos += [Path(raiz, n) for n in nomes if n.lower().endswith(".md") and not n.startswith(".")]
+    for arquivo in sorted(arquivos, key=lambda a: sem_acento(str(a.relative_to(pasta))).lower()):
+        relativo = arquivo.relative_to(pasta).as_posix()
+        try:
+            texto = arquivo.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeDecodeError):
+            problemas.append({"arquivo": relativo, "erros": ["não consegui ler o arquivo"]})
+            continue
+        tema = ler_nota(texto, unicodedata.normalize("NFC", arquivo.stem))
+        erros = validar(tema)
+        if erros:
+            problemas.append({"arquivo": relativo, "erros": erros})
+        else:
+            temas.append({**tema, "arquivo": relativo, "versao": versao(texto)})
+    return temas, problemas
+
+
+def carregar(pasta):
+    return ler_pasta(pasta)[0]
+
+
+def exportar(temas, empresa):
+    """Um arquivo só, para enviar a um Projeto do ChatGPT ou do Claude."""
+    partes = [f"# {empresa}"]
+    for t in temas:
+        corpo = re.sub(r"(?m)^(#{1,2}) ", "### ", t["conteudo"])
+        linhas = [f"## {t['titulo']}", f"Etiquetas: {', '.join(t['tags'])}"]
+        if t["palavras"]:
+            linhas.append(f"Palavras: {', '.join(t['palavras'])}")
+        partes.append("\n".join(linhas + [f"Status: {t['status']}", "", corpo]))
+    return "\n\n".join(partes) + "\n"
 
 
 # ---------------------------------------------------------------- recorte
