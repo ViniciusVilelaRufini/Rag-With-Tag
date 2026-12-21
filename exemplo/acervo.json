@@ -1,0 +1,20 @@
+{
+  "clinica-alfa": [
+    {"titulo": "Documentos para convênio", "tags": ["PROCEDIMENTO", "CONVENIO"], "ativo": true,
+     "conteudo": "Para exames pelo convênio, levar carteirinha, documento com foto, CPF, pedido médico e guia autorizada."},
+    {"titulo": "Preparo para exame de sangue", "tags": ["PROCEDIMENTO", "EXAME"], "ativo": true,
+     "conteudo": "O preparo depende do exame. Confirmar no pedido médico e com o laboratório se há necessidade de jejum."},
+    {"titulo": "Menor de idade", "tags": ["PACIENTE"], "ativo": true,
+     "conteudo": "Pacientes menores de 18 anos devem estar acompanhados do responsável legal, com documento."},
+    {"titulo": "Prazo de reembolso", "tags": ["FINANCEIRO"], "ativo": true,
+     "conteudo": "O reembolso é pago em até 30 dias após a entrega da nota fiscal na recepção."},
+    {"titulo": "Remarcação", "tags": ["AGENDA"], "ativo": true,
+     "conteudo": "Remarcações sem custo até 24 horas antes do horário. Depois disso, encaminhar à coordenação."},
+    {"titulo": "Estacionamento (regra antiga)", "tags": ["ESTACIONAMENTO"], "ativo": false,
+     "conteudo": "Estacionamento gratuito para pacientes."}
+  ],
+  "clinica-beta": [
+    {"titulo": "Documentos para convênio", "tags": ["CONVENIO"], "ativo": true,
+     "conteudo": "Na Beta basta a carteirinha digital no aplicativo."}
+  ]
+}
