@@ -23,33 +23,48 @@ Um mecanismo para dar a um LLM (ChatGPT, Claude, Gemini ou outro) só o trecho d
                                        └──▶ "Este assunto não está autorizado."
 ```
 
-## Veja rodando
+## Comece em 5 minutos
 
-Precisa só de Python 3.9 ou mais novo. Sem banco, sem chave de API, sem instalar nada.
+**1. Baixe.** No GitHub, **Code → Download ZIP**, e extraia. Ou:
 
 ```bash
-git clone https://github.com/ViniciusVilelaRufini/rag-with-tag
-cd rag-with-tag/exemplo
-python3 demo.py
+git clone https://github.com/ViniciusVilelaRufini/Rag-With-Tag
 ```
 
-## Instale onde você precisa
+**2. Coloque os seus procedimentos.** Edite [`acervo/minha-empresa.md`](acervo/minha-empresa.md) em qualquer editor de texto. Cada tema é assim:
 
-| Quero usar em | Vá para |
+```markdown
+## Prazo de reembolso
+Etiquetas: FINANCEIRO
+Status: ATIVO
+
+O reembolso é pago em até 30 dias.
+```
+
+**3. Escolha onde usar.**
+
+| Quero usar em | O que fazer |
 |---|---|
-| ChatGPT ou Claude | [docs/04-chatgpt-e-claude.md](docs/04-chatgpt-e-claude.md) |
-| Meu próprio sistema | [docs/03-instalar-no-seu-sistema.md](docs/03-instalar-no-seu-sistema.md) |
+| **ChatGPT ou Claude, sem programar** | Criar um projeto e colar dois textos: [passo a passo](docs/04-chatgpt-e-claude.md#a-projeto-sem-programar) |
+| **Claude Desktop ou Claude Code** | `python instalar.py` ([detalhes](docs/04-chatgpt-e-claude.md#b-conector)) |
+| **Meu sistema, com vários clientes** | Um arquivo SQL e um arquivo JS: [passo a passo](docs/03-instalar-no-seu-sistema.md) |
 
-Para entender antes de instalar: [conceito](docs/01-conceito.md), [funcionamento](docs/02-como-funciona.md) e [limitações](docs/05-limitacoes.md).
+Quer só ver funcionando? `python demo.py` roda sem instalar nada. No Mac e no Linux, use `python3`.
+
+Para entender melhor: [conceito](docs/01-conceito.md), [funcionamento](docs/02-como-funciona.md) e [limitações](docs/05-limitacoes.md).
 
 ## O que há aqui
 
-| Pasta | Conteúdo |
+| Item | Conteúdo |
 |---|---|
-| `sql/` | Tabelas, políticas de acesso, função de recorte e testes de isolamento (PostgreSQL e Supabase) |
-| `exemplo/` | Demonstração em Python e um conector MCP para Claude e ChatGPT |
+| `acervo/` | Os procedimentos da empresa. **É o que você edita.** |
+| `instalar.py` | Instala o conector no Claude Desktop |
 | `prompts/` | Instruções prontas para colar |
-| `docs/` | Explicação e instalação |
+| `sql/` | Instalação completa no Supabase ou PostgreSQL, com testes |
+| `integracoes/` | Código pronto para chamar do seu backend |
+| `conector/` | O conector MCP e o mecanismo em Python |
+
+> Vai publicar uma cópia deste repositório? Não envie o seu acervo real junto.
 
 ## Quanto economiza
 

@@ -10,14 +10,14 @@
 
 ```sql
 select titulo, conteudo
-from base_conhecimento
+from rag_conhecimento
 where ativo
   and tags && '{CONVENIO}'   -- && = têm etiqueta em comum
 order by prioridade desc
 limit 5;
 ```
 
-Não há filtro de empresa porque a RLS já o aplica. A versão completa está em [`sql/03-recorte.sql`](../sql/03-recorte.sql).
+Não há filtro de empresa porque a RLS já o aplica. A versão completa está em [`sql/instalar.sql`](../sql/instalar.sql), na função `rag_buscar`.
 
 ## O índice certo
 

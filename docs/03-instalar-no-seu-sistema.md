@@ -1,63 +1,68 @@
 # 3. Instalar no seu sistema
 
-## Supabase
+Para quem tem um sistema próprio e atende vários clientes no mesmo banco.
 
-Use um projeto novo ou de testes na primeira vez. No **SQL Editor**, execute nesta ordem:
+## 1. Banco
 
-1. `sql/01-schema.sql`
-2. `sql/02-rls.sql`
-3. `sql/03-recorte.sql`
+**Supabase:** abra o **SQL Editor**, cole [`sql/instalar.sql`](../sql/instalar.sql) inteiro e execute. Todos os nomes começam com `rag_`, para não conflitar com as suas tabelas. Pode executar de novo sem perder dados, e se algo falhar nada é aplicado.
 
-Pule o `00`, que é só para PostgreSQL local. O `04` traz dados fictícios e o `05` testa o isolamento usando esses dados.
+Para conferir o isolamento, execute [`sql/testes.sql`](../sql/testes.sql). O resultado deve ser `TODOS OS TESTES PASSARAM`. Ele desfaz os próprios dados no fim.
 
-Já tem tabelas próprias? Não rode o `01`. Adicione `tags text[]` e `ativo boolean` à sua tabela de conhecimento e adapte os nomes no `02` e no `03`.
+## 2. Clientes
 
-Depois crie a empresa e ligue cada usuário a ela, pelo painel ou por uma rotina administrativa:
+O usuário precisa já ter conta. Ligue cada um à sua empresa, no SQL Editor:
 
 ```sql
-insert into empresas (nome) values ('Minha Empresa') returning id;
-insert into perfis (id, empresa_id, gestor)
-values ('<id do usuário em auth.users>', '<id da empresa>', true);
+select rag_privado.vincular('ana@clientex.com', 'Cliente X', true);   -- gestora: cadastra temas
+select rag_privado.vincular('joao@clientex.com', 'Cliente X');        -- só consulta
 ```
 
-## PostgreSQL local
+A empresa é criada na primeira vez. Novo cliente? Repita com outro nome.
 
-```bash
-createdb rag_tag
-for f in sql/0*.sql; do psql -v ON_ERROR_STOP=1 -d rag_tag -f "$f"; done
+## 3. Conhecimento
+
+```sql
+insert into rag_conhecimento (empresa_id, titulo, conteudo, tags)
+select id, 'Prazo de reembolso', 'O reembolso é pago em até 30 dias.', '{Financeiro}'
+from rag_empresas where nome = 'Cliente X';
 ```
 
-O último arquivo deve terminar com `TODOS OS TESTES PASSARAM`.
+O gestor também pode fazer isso pela sua tela: a RLS só aceita gravações na empresa dele.
 
-## No backend
+## 4. Backend
 
-Chame o recorte **com o token do usuário**, para a RLS valer:
+Copie [`integracoes/recorte.js`](../integracoes/recorte.js) para o seu projeto. Precisa de Node 18 ou mais novo, sem dependências:
 
 ```js
-import { createClient } from "@supabase/supabase-js";
+import { responder } from "./recorte.js";
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-  global: { headers: { Authorization: `Bearer ${tokenDoUsuario}` } },
+const resposta = await responder({
+  supabaseUrl: process.env.SUPABASE_URL,
+  chavePublica: process.env.SUPABASE_ANON_KEY,
+  tokenDoUsuario,              // o token de quem está logado
+  pergunta: cartao.titulo,
+  tags: cartao.tags,
+  chamarModelo: async (prompt) => meuModelo(prompt),   // a chamada ao LLM que você já usa
 });
-
-const { data: trechos, error } = await supabase.rpc("recuperar_conhecimento", {
-  p_tags: cartao.tags,
-});
-if (error) throw error;
-if (trechos.length === 0) return "Este assunto não está autorizado.";
-
-const material = trechos.map((t) => `${t.titulo}\n${t.conteudo}`).join("\n\n");
-return chamarModelo(montarPrompt(cartao.titulo, material));
 ```
 
-`chamarModelo` é a chamada ao LLM que você já usa e `montarPrompt` aplica o texto de [`prompts/sistema.md`](../prompts/sistema.md). A versão em Python está em [`exemplo/recorte.py`](../exemplo/recorte.py).
+Usa Python? O mesmo fluxo está em [`conector/recorte.py`](../conector/recorte.py).
 
 ## Antes de ir para produção
 
 - [ ] A chave `service_role` não é usada para buscar conhecimento. Ela ignora a RLS.
-- [ ] O usuário logado não consegue alterar o próprio vínculo com a empresa.
 - [ ] Toda tabela com dado de cliente tem RLS, inclusive logs e históricos.
+- [ ] Nenhum usuário logado consegue alterar o próprio vínculo com a empresa. Vale conferir também nas suas tabelas de perfil.
 - [ ] Você testou com dois usuários de empresas diferentes.
 - [ ] A chave do LLM fica no servidor, nunca no navegador.
+
+## PostgreSQL na sua máquina
+
+```bash
+createdb rag_tag
+psql -v ON_ERROR_STOP=1 -d rag_tag -f sql/ambiente-local.sql -f sql/instalar.sql -f sql/testes.sql
+```
+
+O SQL foi testado no PostgreSQL 16 com um ambiente que imita o Supabase, não em um projeto Supabase real.
 
 [← Como funciona](02-como-funciona.md) · [ChatGPT e Claude →](04-chatgpt-e-claude.md)

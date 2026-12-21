@@ -2,7 +2,7 @@
 
 **A qualidade depende de quem etiqueta.** Procedimento mal escrito gera resposta ruim. Etiqueta errada ou tema esquecido como inativo gera recusa indevida.
 
-**Etiqueta não entende sinônimo.** `CONVENIO` não encontra `PLANO_DE_SAUDE`. Mantenha uma lista curta e combinada de etiquetas.
+**Etiqueta não entende sinônimo.** Maiúsculas e acentos não importam (`Convênio` e `CONVENIO` são iguais), mas `CONVENIO` não encontra `PLANO_DE_SAUDE`. Mantenha uma lista curta e combinada de etiquetas.
 
 **O modelo ainda pode errar.** O recorte reduz a chance de invenção, mas o modelo pode interpretar mal o trecho que recebeu. Em áreas sensíveis, mantenha uma pessoa revisando.
 
