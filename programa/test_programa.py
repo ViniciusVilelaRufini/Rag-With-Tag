@@ -449,7 +449,7 @@ class SistemaDoCliente:
             def do_GET(self):
                 dono.pedidos.append((self.path, self.headers.get("X-Chave")))
                 pagina = int(self.path.partition("p=")[2] or 1)
-                codigo = 500 if dono.quebrada else 401 if self.headers.get("X-Chave") != "abc" else 302 if "/muda" in self.path else 200
+                codigo = 500 if dono.quebrada else 401 if self.headers.get("X-Chave") != "chave-secreta-do-cliente" else 302 if "/muda" in self.path else 200
                 corpo = {"meta": {"versao": 1}, "data": dono.artigos[(pagina - 1) * 2:pagina * 2]}
                 if pagina * 2 < len(dono.artigos):
                     corpo["links"] = {"next": "http://exemplo.com/p=2" if "/foge" in self.path else f"/artigos?p={pagina + 1}"}
@@ -465,7 +465,7 @@ class SistemaDoCliente:
         teste.addCleanup(s.server_close)
         teste.addCleanup(s.shutdown)
         self.base = f"http://127.0.0.1:{s.server_port}"
-        self.ligacao = {"nome": "Central de ajuda", "endereco": self.base + "/artigos", "auth": "cabecalho", "cabecalho": "X-Chave", "chave": "abc",
+        self.ligacao = {"nome": "Central de ajuda", "endereco": self.base + "/artigos", "auth": "cabecalho", "cabecalho": "X-Chave", "chave": "chave-secreta-do-cliente",
                         "campos": {"titulo": "title.rendered", "conteudo": "body", "tags": "labels", "id": "id"}, "intervalo": 1}
 
 
@@ -488,7 +488,7 @@ class ApiDoCliente(ComPainel):
     def test_traz_todas_as_paginas_e_responde(self):
         codigo, r = self.ligar()
         self.assertEqual((codigo, r["fontes"][0]["total"], r["fontes"][0]["ignorados"]), (200, 2, 1))
-        self.assertNotIn("abc", json.dumps(r["fontes"]))
+        self.assertNotIn("chave-secreta-do-cliente", json.dumps(r["fontes"]))
         tema = self.pedir("/api/perguntar", {"pergunta": "como faço a troca?"})[1]["temas"][0]
         self.assertEqual((tema["conteudo"], tema["tags"]), ("Troca em até 7 dias.\n\n- Com nota", ["POS-VENDA"]))
         self.assertTrue((self.empresa.pasta / "Central de ajuda" / "Frete.md").exists())
