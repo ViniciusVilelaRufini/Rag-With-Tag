@@ -22,16 +22,18 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import aprendizado
-import areas
 import fontes
 import modelos
 import planilha
 import recorte
+import sugestoes
 from historico import Historico
 from quadro import COLUNAS, Quadro, procedimentos
 
 SESSAO = 12 * 3600
 SENHA_MINIMA = 8
+PADROES = Path(__file__).with_name("padroes")
+PACOTES = {"lgpd": "LGPD", "receita-federal": "Receita Federal"}  # identificação: pasta em padroes/
 COPIAS = 1000
 
 
@@ -176,8 +178,11 @@ class Empresa:
             fonte = self._fonte_do_tema(t)
             t["fonte"] = fonte["nome"] if fonte else ""
             t["rascunho"] = self.RASCUNHO in t["extras"]
+            marca = self._marca_do_padrao(t)
+            t["pacote"], t["original"] = PACOTES.get(marca[0], "") if marca else "", self._original(t)
             t.pop("extras")
-        return {"temas": temas, "problemas": problemas, "ramo": self.config["ramo"], "exemplos": len(self._exemplos(temas)), "tem_ia": bool(self.config["ia"].get("modelo"))}
+        return {"temas": temas, "problemas": problemas, "ramo": self.config["ramo"], "tem_ia": bool(self.config["ia"].get("modelo")),
+                "pacotes": [{"id": p, "nome": n, "ligado": p in self.config["padroes"], "total": len(list((PADROES / n).glob("*.md")))} for p, n in PACOTES.items()]}
 
     @staticmethod
     def montar_tema(d):
@@ -282,28 +287,22 @@ class Empresa:
     # ----------------------------------------------------- primeiros temas
     RASCUNHO = "rascunho: sim"
 
-    def salvar_ramo(self, d):
-        ramo = uma_linha(d.get("ramo"), 120)
+    def sugerir(self, d):
+        """Ideias da IA para o ramo da empresa. Nada é gravado aqui, além do ramo."""
+        ramo = uma_linha(d.get("ramo") or self.config["ramo"], 120)
         if not ramo:
             raise Recusado(400, "Escreva o ramo da empresa.")
-        with self.trava:
-            self.config["ramo"] = ramo
-            self.salvar_config()
-        return self.sugerir()
-
-    def sugerir(self, com_ia=False):
-        """Ideias para o ramo da empresa. Nada é gravado aqui."""
-        area, especificos, gerais = areas.sugestoes(self.config["ramo"])
-        if com_ia:
-            if not self.config["ia"].get("modelo"):
-                raise Recusado(400, "Ligue uma IA em Configurações para receber sugestões dela.")
-            especificos = areas.ler_resposta(modelos.completar(self.config["ia"], areas.prompt(self.config["ramo"])))
-            if not especificos:
-                raise Recusado(502, "A IA não devolveu sugestões que eu consiga ler. Tente de novo.")
-            area, gerais = self.config["ramo"], []
+        if not self.config["ia"].get("modelo"):
+            raise Recusado(400, "Ligue uma IA em Configurações para receber sugestões dela.")
+        if ramo != self.config["ramo"]:
+            with self.trava:
+                self.config["ramo"] = ramo
+                self.salvar_config()
+        temas = sugestoes.ler_resposta(modelos.completar(self.config["ia"], sugestoes.prompt(ramo)))
+        if not temas:
+            raise Recusado(502, "A IA não devolveu sugestões que eu consiga ler. Tente de novo.")
         existentes = {recorte.sem_acento(t["titulo"]).lower() for t in recorte.carregar(self.pasta)}
-        livres = lambda temas: [t for t in temas if recorte.sem_acento(t["titulo"]).lower() not in existentes]  # noqa: E731
-        return {"ramo": self.config["ramo"], "area": area, "especificos": livres(especificos), "gerais": livres(gerais)}
+        return {"ramo": ramo, "temas": [t for t in temas if recorte.sem_acento(t["titulo"]).lower() not in existentes]}
 
     def criar_rascunhos(self, d):
         """Só os que a pessoa marcou. Entram inativos, até alguém escrever o procedimento."""
@@ -313,24 +312,101 @@ class Empresa:
         novos = []
         for t in pedidos:
             perguntas = [uma_linha(p, 300) for p in t.get("perguntas") or [] if uma_linha(p)][:10]
-            novos.append({**self.montar_tema({**t, "status": "INATIVO", "conteudo": areas.rascunho(perguntas or ["Como a empresa faz isto?"])}), "extras": [self.RASCUNHO]})
+            novos.append({**self.montar_tema({**t, "status": "INATIVO", "conteudo": sugestoes.rascunho(perguntas or ["Como a empresa faz isto?"])}), "extras": [self.RASCUNHO]})
         with self.trava:
             for tema in novos:
                 nome = self._nome_livre(self.pasta, tema["titulo"])
                 gravar(self.pasta / f"{nome}.md", recorte.escrever_nota(tema, nome))
         return self.temas()
 
-    def _exemplos(self, temas):
+    def _retirar_exemplos(self):
         """Os temas de demonstração que versões antigas colocavam em toda empresa, se ninguém mexeu neles."""
-        modelos_de_exemplo = {(t["titulo"], t["conteudo"]) for t in recorte.carregar(recorte.RAIZ / "exemplo")}
-        return [t for t in temas if (t["titulo"], t["conteudo"]) in modelos_de_exemplo and not t.get("fonte")]
-
-    def remover_exemplos(self):
-        with self.trava:
-            for t in self._exemplos(recorte.carregar(self.pasta)):
+        de_exemplo = {(t["titulo"], t["conteudo"]) for t in recorte.carregar(recorte.RAIZ / "exemplo")}
+        for t in recorte.carregar(self.pasta):
+            if (t["titulo"], t["conteudo"]) in de_exemplo:
                 self._guardar_copia(self.pasta / t["arquivo"])
                 (self.pasta / t["arquivo"]).unlink()
+
+    # ------------------------------------------------------- temas padrão
+    # Cada tema padrão guarda de qual pacote veio e um resumo do texto original. Se o texto ainda é o
+    # original, o programa pode atualizá-lo ou retirá-lo; se a empresa mudou, o tema passou a ser dela.
+    @staticmethod
+    def _marca_do_padrao(tema):
+        achada = next((re.fullmatch(r"padrao: (\S+) (\w+) (.+)", x) for x in tema["extras"] if x.startswith("padrao:")), None)
+        return achada.groups() if achada else None
+
+    def _original(self, tema):
+        marca = self._marca_do_padrao(tema)
+        return bool(marca) and marca[1] == recorte.versao(tema["titulo"] + tema["conteudo"])
+
+    def preparar_padroes(self):
+        """Ao abrir: empresas novas ganham os pacotes, e os temas intocados recebem o texto mais recente."""
+        with self.trava:
+            if "padroes" not in self.config:
+                self._retirar_exemplos()
+                self.config["padroes"] = list(PACOTES)
+                self.salvar_config()
+            for pacote in self.config["padroes"]:
+                self._por_pacote(pacote)
+
+    def _por_pacote(self, pacote, repor=False):
+        presentes = {m[2]: t for t in recorte.carregar(self.pasta) if (m := self._marca_do_padrao(t)) and m[0] == pacote}
+        vistos = set(self.config.get("padroes_vistos", []))
+        for tema in recorte.carregar(PADROES / PACOTES[pacote]):
+            codigo = nome = Path(tema["arquivo"]).stem
+            atual, chave = presentes.get(codigo), f"{pacote}/{codigo}"
+            if atual and (not self._original(atual) or atual["conteudo"] == tema["conteudo"]):
+                continue
+            if not atual and chave in vistos and not repor:  # a empresa apagou: não volta sozinho
+                continue
+            if atual:
+                destino = self.pasta / atual["arquivo"]
+                nome, tema = destino.stem, {**tema, "status": atual["status"], "palavras": list(dict.fromkeys(tema["palavras"] + atual["palavras"]))}
+            else:
+                nome = self._nome_livre(self.pasta, codigo)
+                destino = self.pasta / f"{nome}.md"
+            marca = f"padrao: {pacote} {recorte.versao(tema['titulo'] + tema['conteudo'])} {codigo}"
+            gravar(destino, recorte.escrever_nota({**tema, "extras": [marca]}, nome))
+            vistos.add(chave)
+        if vistos != set(self.config.get("padroes_vistos", [])):
+            self.config["padroes_vistos"] = sorted(vistos)
+            self.salvar_config()
+
+    def mudar_pacote(self, d):
+        pacote, ligar = d.get("pacote"), bool(d.get("ligado"))
+        if pacote not in PACOTES:
+            raise Recusado(404, "Pacote desconhecido.")
+        with self.trava:
+            ligados = [p for p in PACOTES if p in self.config["padroes"] and p != pacote or p == pacote and ligar]
+            self.config["padroes"] = ligados
+            if ligar:
+                self._por_pacote(pacote, repor=True)
+            else:
+                for t in recorte.carregar(self.pasta):
+                    marca = self._marca_do_padrao(t)
+                    if marca and marca[0] == pacote and self._original(t):  # o que a empresa editou fica
+                        self._guardar_copia(self.pasta / t["arquivo"])
+                        (self.pasta / t["arquivo"]).unlink()
+            self.salvar_config()
         return self.temas()
+
+    def testar_tema(self, d):
+        """Uma pergunta encontraria este tema, do jeito que ele está sendo escrito? Nada é gravado."""
+        pergunta = uma_linha(d.get("pergunta"), 500)
+        if not pergunta:
+            raise Recusado(400, "Escreva uma pergunta para testar.")
+        acervo = recorte.carregar(self.pasta)
+        atual = next((t for t in acervo if t["arquivo"] == d.get("arquivo")), None)
+        # Sem as exigências de quem vai salvar: dá para testar com o tema pela metade
+        tema = {"titulo": uma_linha(d.get("titulo"), 150), "conteudo": "", "status": "ATIVO", "arquivo": "", "extras": atual["extras"] if atual else [],
+                "tags": [n for t in recorte.lista(str(d.get("etiquetas") or "")) if (n := recorte.normalizar(t.lstrip("#")))],
+                "palavras": recorte.lista(str(d.get("palavras") or ""))}
+        juntos = [t for t in acervo if t is not atual] + [tema]
+        achados = recorte.encontrar(juntos, pergunta) or recorte.encontrar_pelo_titulo(juntos, pergunta)
+        motivos = next((m for t, m in achados if t is tema), [])
+        de_outros = aprendizado.ja_indicam(juntos, tema)
+        return {"achou": bool(motivos), "motivos": motivos, "outros": [t["titulo"] for t, _ in achados if t is not tema],
+                "sugestao": [] if motivos else [p for termo, p in aprendizado.palavras_da(pergunta).items() if termo not in de_outros][:4]}
 
     # --------------------------------------------------------- planilha
     COLUNAS_DA_PLANILHA = ("Título", "Etiquetas", "Palavras", "Texto", "Status", "Código")
@@ -769,7 +845,7 @@ class Empresa:
             "chaves": [{k: c[k] for k in ("id", "nome", "criada")} for c in self.config["chaves"]],
             "fontes": [{**{k: f.get(k, "") for k in ("id", "nome", "endereco", "auth", "cabecalho", "campos", "etiqueta", "intervalo", "ultima",
                                                      "total", "ignorados", "aviso", "erro")}, "tem_chave": bool(f.get("chave"))} for f in self.config["fontes"]],
-            "ia": {**{k: ia.get(k, "") for k in ("provedor", "modelo", "endereco")}, "tem_chave": bool(ia.get("chave"))},
+            "ia": {**{k: ia.get(k, "") for k in ("provedor", "modelo", "endereco")}, "tem_chave": bool(ia.get("chave")), "testada": ia.get("testada", 0)},
         }
 
     def ler_ia(self, d):
@@ -791,6 +867,7 @@ class Empresa:
             if not nova["modelo"]:
                 raise Recusado(400, "Escolha o modelo.")
             modelos.completar(nova, "Responda apenas: ok")  # só salva se funcionar
+            nova["testada"] = time.time()
         with self.trava:
             self.config["ia"] = nova
             self.salvar_config()
@@ -808,7 +885,7 @@ class Central:
             self.geral.update(json.loads(self.arquivo.read_text(encoding="utf-8")))
         self.empresas = {}
         for config in sorted((self.raiz / "dados").glob("*/config.json")):
-            self._abrir(config.parent.name)
+            self._abrir(config.parent.name).preparar_padroes()
         self.sessoes, self.falhas = {}, {}
 
     def _abrir(self, slug):
@@ -837,6 +914,7 @@ class Central:
             empresa = self._abrir(slug)
             empresa.config.update(empresa=nome, ramo=uma_linha(ramo, 120), senhas={"gestor": guardada})
             empresa.salvar_config()
+            empresa.preparar_padroes()
         return empresa
 
     def achar(self, nome):

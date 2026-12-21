@@ -226,7 +226,10 @@ def encontrar(acervo, pergunta):
         if motivos:
             achados.append((tema, list(motivos.values())))
     achados.sort(key=lambda a: -sum(len(radicais(m).split()) for m in a[1]))  # "dinheiro de volta" vale mais que "dinheiro"
-    return achados[:LIMITE]
+    # Um tema que só repete parte dos motivos de outro não acrescenta nada: em "o que a LGPD diz sobre
+    # vazamento", o tema do vazamento basta, sem os outros que só têm "LGPD"
+    chaves = [{radicais(m) for m in ms} for _, ms in achados]
+    return [a for a, k in zip(achados, chaves) if not any(k < outra for outra in chaves)][:LIMITE]
 
 
 # Palavras que aparecem em muitos títulos e não dizem o assunto. A mesma lista está em sql/instalar.sql.
@@ -241,11 +244,13 @@ GENERICAS = frozenset((
 
 def encontrar_pelo_titulo(acervo, pergunta):
     """Segunda tentativa, quando nenhuma etiqueta ou palavra relacionada bate: os temas cujo título
-    tem mais palavras em comum com a pergunta. Só devolve os empatados em primeiro."""
+    tem mais palavras em comum com a pergunta. Só devolve os empatados em primeiro. Os temas padrão ficam de
+    fora: "multa por atraso" não pode cair em "Multas e punições da LGPD"."""
     def assunto(texto):
         return {p for p in radicais(texto).split() if len(p) >= 4 and p not in GENERICAS}
     alvo = assunto(pergunta)
-    comuns = [(tema, sorted(assunto(tema["titulo"]) & alvo)) for tema in ativos(acervo)]
+    comuns = [(tema, sorted(assunto(tema["titulo"]) & alvo)) for tema in ativos(acervo)
+             if not any(x.startswith("padrao:") for x in tema.get("extras", ()))]
     maior = max((len(c) for _, c in comuns), default=0)
     return [(tema, c) for tema, c in comuns if maior and len(c) == maior][:LIMITE]
 

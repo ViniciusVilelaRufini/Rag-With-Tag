@@ -29,7 +29,7 @@ Você precisa de um computador com [Python 3.10 ou mais novo](https://www.python
 
 1. **Baixe:** em **Code → Download ZIP**, e extraia a pasta.
 2. **Abra:** dois cliques em **`Abrir painel.bat`** (Windows) ou **`abrir-painel.command`** (Mac: na primeira vez, botão direito → Abrir).
-3. **Cadastre a empresa**, dizendo o ramo dela, e a senha do gestor. O caderno começa vazio: escreva os temas, importe uma planilha ou escolha entre as sugestões da sua área.
+3. **Cadastre a empresa**, dizendo o ramo dela, e a senha do gestor. O caderno já vem com temas prontos de [LGPD e da Receita Federal](docs/usar-o-painel.md#temas-prontos), que podem ser desligados. Escreva os da empresa ou importe uma planilha.
 4. Em **Onde usar**, veja como ligar ao Claude, ao ChatGPT ou ao seu CRM.
 
 ![Tela do painel respondendo a uma pergunta](docs/imagens/painel.png)
@@ -42,7 +42,7 @@ O guia do dia a dia está em [docs/usar-o-painel.md](docs/usar-o-painel.md).
 
 | Você usa | Como fica |
 |---|---|
-| **Claude no computador** | Um clique em **Ligar ao Claude**. Ele consulta os temas sozinho e recebe só o trecho da pergunta. |
+| **Claude no computador** | Um clique em **Ligar ao Claude**. Ele consulta os temas sozinho e recebe só o trecho da pergunta. O painel mostra se está conectado. |
 | **ChatGPT** | Você sobe os temas em um [Projeto](docs/04-chatgpt-e-claude.md#a-projeto-sem-programar), ou copia o trecho certo pelo painel. |
 | **API** (OpenAI, Claude, Gemini ou Ollama) | A equipe pergunta no próprio painel, pelo navegador. |
 | **CRM ou outro sistema, pela nossa API** | Ele consulta o painel com uma chave. Se já usa a OpenAI, troca só o endereço: [guia](docs/integrar-crm.md#a-o-sistema-pergunta-ao-painel). |
@@ -100,7 +100,7 @@ Para entender melhor: [conceito](docs/01-conceito.md), [funcionamento](docs/02-c
 | `exemplo/` | Temas de demonstração, usados pelo `demo.py` e pelos testes |
 | `instalar.py` | Liga uma empresa ao Claude Desktop pelo terminal |
 | `sql/`, `integracoes/` | Para quem tem sistema próprio |
-| `programa/` | O código |
+| `programa/` | O código e os [temas prontos](programa/padroes/CREDITOS.md) |
 
 ## Quanto economiza
 

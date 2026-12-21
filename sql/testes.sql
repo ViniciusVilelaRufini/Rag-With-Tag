@@ -113,6 +113,13 @@ begin
   if n <> 0 then raise exception 'FALHOU: palavra genérica trouxe tema'; end if;
   select count(*) into n from rag_perguntar('tem garantia?');
   if n <> 0 then raise exception 'FALHOU: título de tema inativo'; end if;
+
+  -- 16. Tema que só repete parte dos motivos de outro fica de fora
+  insert into rag_conhecimento (empresa_id, titulo, conteudo, tags, palavras) values
+    ('aaaaaaaa-0000-4000-8000-000000000000', 'Dado pessoal', 'x', '{LGPD}', '{}'),
+    ('aaaaaaaa-0000-4000-8000-000000000000', 'Vazamento', 'x', '{LGPD}', '{vazamento de dados}');
+  select max(titulo), count(*) into txt, n from rag_perguntar('o que a LGPD diz sobre vazamento de dados?');
+  if n <> 1 or txt <> 'Vazamento' then raise exception 'FALHOU: tema que não acrescenta nada'; end if;
 end $$;
 
 reset role;

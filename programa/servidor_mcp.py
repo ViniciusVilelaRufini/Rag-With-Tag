@@ -8,7 +8,11 @@ A pasta é relida a cada consulta: as mudanças feitas no painel valem na hora.
 
 ATENÇÃO: o modo --http NÃO tem autenticação. Não publique dados reais com ele.
 """
+import atexit
+import os
 import sys
+import threading
+import time
 from pathlib import Path
 
 from mcp.server import MCPServer
@@ -26,6 +30,36 @@ if not EMPRESA or Path(EMPRESA).name != EMPRESA or not TEMAS.is_dir():
     sys.exit(f"Empresa não encontrada: {EMPRESA}. Disponíveis: {disponiveis}")
 
 historico = Historico(recorte.RAIZ / "dados" / EMPRESA / "historico.db")
+
+
+class Sinal:
+    """Mostra ao painel que o Claude está com este conector aberto: a data do arquivo é o último
+    sinal de vida, e o conteúdo é a hora da última consulta."""
+
+    INTERVALO = 20
+
+    def __init__(self, arquivo):
+        self.arquivo = arquivo
+
+    def _tentar(self, acao):
+        try:  # o sinal nunca pode atrapalhar uma resposta
+            acao()
+        except OSError:
+            pass
+
+    def ligar(self):
+        def pulsar():
+            while True:
+                self._tentar(self.arquivo.touch)
+                time.sleep(self.INTERVALO)
+        threading.Thread(target=pulsar, daemon=True).start()
+        atexit.register(self._tentar, lambda: os.utime(self.arquivo, (0, 0)))
+
+    def consulta(self):
+        self._tentar(lambda: self.arquivo.write_text(str(int(time.time())), encoding="utf-8"))
+
+
+sinal = Sinal(recorte.RAIZ / "dados" / EMPRESA / "conector.txt")
 servidor = MCPServer(
     "rag-with-tag",
     instructions=(
@@ -40,6 +74,7 @@ servidor = MCPServer(
 @servidor.tool()
 def listar_etiquetas() -> str:
     """Lista as etiquetas da empresa e os temas de cada uma."""
+    sinal.consulta()
     acervo = recorte.ativos(recorte.carregar(TEMAS))
     return "\n".join(
         f"{tag}: {'; '.join(t['titulo'] for t in acervo if tag in t['tags'])}" for tag in recorte.etiquetas(acervo)
@@ -49,6 +84,7 @@ def listar_etiquetas() -> str:
 @servidor.tool()
 def buscar_conhecimento(tags: list[str]) -> str:
     """Devolve os procedimentos da empresa que têm ao menos uma das etiquetas informadas."""
+    sinal.consulta()
     temas = recorte.buscar(recorte.carregar(TEMAS), tags)
     return recorte.material(temas) if temas else recorte.RECUSA
 
@@ -62,4 +98,5 @@ def registrar_sem_resposta(pergunta: str) -> str:
 
 
 if __name__ == "__main__":
+    sinal.ligar()
     servidor.run("streamable-http" if "--http" in sys.argv else "stdio")

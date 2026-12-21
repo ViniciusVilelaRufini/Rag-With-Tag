@@ -78,6 +78,13 @@ summary { cursor:pointer; font-weight:600; min-height:32px }
 .escolhas label:has(:checked) { border-color:var(--azul); background:var(--azul-claro); box-shadow:0 3px 0 var(--azul) }
 .escolhas label:has(:focus-visible) { outline:3px solid var(--azul); outline-offset:3px }
 .escolhas small { margin-top:4px }
+.estado { display:flex; align-items:flex-start; gap:12px; border:1.5px solid var(--regua); border-radius:8px; padding:14px 16px; margin:14px 0 } .estado p { margin:2px 0 0 }
+.estado::before { content:""; flex:none; width:14px; height:14px; margin-top:5px; border-radius:50%; border:2.5px solid var(--tinta2) }
+.estado.sim { border-color:var(--azul); background:var(--azul-claro) } .estado.sim::before { border-color:var(--azul); background:var(--azul) }
+.estado.falta { border-color:var(--laranja) } .estado.falta::before { border-color:var(--laranja); background:linear-gradient(90deg,var(--laranja) 50%,transparent 50%) }
+.conversa { border:1.5px solid var(--regua); border-radius:8px; padding:14px 16px; margin:16px 0 } .conversa .rot { margin:0 0 6px; font-weight:600; font-size:.88rem; color:var(--tinta2) } details { margin-top:10px } .conversa > .rot:not(:first-child) { margin-top:16px }
+.testar { border:1.5px dashed var(--azul); border-radius:8px; padding:14px 16px; margin:18px 0 } .testar h3 { margin:0 0 4px } .testar .linha input { flex:1 1 220px; margin:0 }
+.pacote { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:14px 0; border-top:1.5px dashed var(--regua) } .pacote > div { flex:1 1 260px } .pacote p { margin:2px 0 0 }
 /* texto formatado */
 .texto > :first-child { margin-top:0 } .texto > :last-child { margin-bottom:0 }
 .texto { white-space:normal } .texto p { margin:0 0 .7em; max-width:none } .texto h3 { margin:1.1em 0 .35em; font:400 1.35em/1.15 var(--serifa) } .texto h3.maior { font-size:1.6em }
@@ -213,7 +220,7 @@ async function agir(botao, lugar, tarefa) {
   lugar.replaceChildren(); botao.disabled = true;
   const antes = botao.textContent; botao.textContent = "Aguarde…";
   try { await tarefa(); } catch (e) { lugar.replaceChildren(aviso(e.message)); return e; }
-  finally { botao.disabled = false; botao.textContent = antes; }
+  finally { botao.disabled = false; if (botao.textContent === "Aguarde…") botao.textContent = antes; }
 }
 function campo(titulo, controle, ajuda) {
   controle.id = "c" + Math.random().toString(36).slice(2);
@@ -498,12 +505,12 @@ async function telaTemas(novo) {
     for (const t of dados.temas) {
       if (alvo && !simples([t.titulo, t.conteudo, ...t.tags, ...t.palavras].join(" ")).includes(alvo)) continue;
       if (++total > LIMITE) continue;
-      if (!grupos.has(t.tags[0])) grupos.set(t.tags[0], []);
-      grupos.get(t.tags[0]).push(t);
+      const g = (t.pacote ? "1" : "0") + t.tags[0]; if (!grupos.has(g)) grupos.set(g, []);
+      grupos.get(g).push(t);
     }
     const defeitos = dados.problemas.filter((d) => simples(d.arquivo).includes(alvo));
     indice.replaceChildren(...(defeitos.length ? [el("p", { className: "grupo suave pequeno" }, "Precisam de conserto"), ...defeitos.map((d) => item({ titulo: d.arquivo, arquivo: d.arquivo }, " defeito", () => consertar(d)))] : []),
-      ...[...grupos].sort((a, b) => a[0].localeCompare(b[0])).flatMap(([tag, temas]) => [el("div", { className: "grupo" }, el("span", { className: "tag" }, tag)),
+      ...[...grupos].sort((a, b) => a[0].localeCompare(b[0])).flatMap(([g, temas]) => [el("div", { className: "grupo" }, el("span", { className: "tag" }, g.slice(1)), g[0] === "1" ? el("span", { className: "suave pequeno" }, " tema pronto") : null),
         ...temas.map((t) => item(t.status === "ATIVO" ? t : { ...t, titulo: t.titulo + (t.rascunho ? " (a preencher)" : " (inativo)") }, t.status === "ATIVO" ? "" : " apagado", () => ler(t)))]),
       total > LIMITE ? el("p", { className: "suave pequeno" }, `Mais ${n(total - LIMITE)} temas. Use a busca.`) : "",
       total || defeitos.length ? "" : el("p", { className: "suave" }, dados.temas.length ? "Nada encontrado." : "Nenhum tema ainda."));
@@ -513,42 +520,45 @@ async function telaTemas(novo) {
     editar({ ...d, status: d.status === "INATIVO" ? "INATIVO" : "ATIVO" }, {}, `Este arquivo não está sendo usado: ${d.erros.join("; ")}.`);
   }
   function inicio() {
-    aberto = null; listar(); const vazio = !dados.temas.length;
-    const partes = [el("h2", { className: "titulo" }, vazio ? "O caderno está vazio. Por onde começar?" : "Escolha um tema")];
-    if (dados.exemplos) { const erro = el("div"), tirar = el("button", { type: "button", onclick: () => agir(tirar, erro, async () => { dados = await api("remover-exemplos", {}); recado.replaceChildren(aviso("Temas de exemplo retirados.", true)); inicio(); }) }, "Retirar os exemplos");
-      partes.push(el("div", { className: "aviso" }, dados.exemplos === 1 ? "1 tema deste caderno é só um exemplo e não é da sua empresa. " : `${dados.exemplos} temas deste caderno são só exemplos e não são da sua empresa. `, el("div", { className: "acoes" }, tirar)), erro); }
-    if (vazio) partes.push(el("div", { className: "escolhas" },
-      el("button", { type: "button", className: "caminho", onclick: () => editar(null) }, el("strong", {}, "Escrever um tema"), el("small", {}, "Comece pela dúvida que a equipe mais tem.")),
-      el("button", { type: "button", className: "caminho", onclick: () => { planilhaSecao.scrollIntoView({ block: "center" }); arquivo.focus({ preventScroll: true }); } }, el("strong", {}, "Importar uma planilha"), el("small", {}, "Se a empresa já tem uma lista.")),
-      el("button", { type: "button", className: "caminho", onclick: sugerir }, el("strong", {}, "Ver sugestões da minha área"), el("small", {}, dados.ramo || "Diga o ramo da empresa."))));
-    else partes.push(el("p", { className: "suave acoes" }, "Cada tema é um procedimento da empresa. Ligue um ao outro escrevendo o título entre colchetes duplos, como [[Título do tema]]."),
-      dados.temas.some((t) => t.rascunho) ? el("p", {}, "Os temas marcados com “a preencher” ainda não valem para as respostas. Abra um, troque as perguntas pelo procedimento da empresa e salve.") : "", el("div", { className: "acoes" }, el("button", { type: "button", onclick: sugerir }, "Ver sugestões da minha área")));
-    mostrarFolha(partes);
-    if (!vazio) caderno.classList.remove("lendo");
+    aberto = null; listar(); const meus = dados.temas.filter((t) => !t.pacote).length, prontos = dados.temas.length - meus;
+    mostrarFolha(el("h2", { className: "titulo" }, meus ? "Escolha um tema na lista" : "Ensine o primeiro assunto da empresa"),
+      el("p", { className: "acoes" }, "Cada tema responde a uma dúvida. Você escreve o assunto e a resposta, e o painel usa esse texto quando alguém perguntar."),
+      el("div", { className: "conversa" }, el("div", { className: "rot" }, "Quando perguntarem"), el("div", {}, "“Posso trocar um produto que comprei?”"), el("div", { className: "rot" }, "O painel responde com o seu texto"), el("div", {}, "A troca pode ser feita com a nota, no prazo da loja…")),
+      el("div", { className: "escolhas" },
+        el("button", { type: "button", className: "caminho", onclick: () => editar(null) }, el("strong", {}, "Escrever um tema"), el("small", {}, "Comece pela dúvida que a equipe mais tem.")),
+        el("button", { type: "button", className: "caminho", onclick: () => { planilhaSecao.scrollIntoView({ block: "center" }); arquivo.focus({ preventScroll: true }); } }, el("strong", {}, "Importar uma planilha"), el("small", {}, "Se a empresa já tem uma lista.")),
+        dados.tem_ia ? el("button", { type: "button", className: "caminho", onclick: sugerir }, el("strong", {}, "Pedir ideias à IA"), el("small", {}, dados.ramo ? "Ideias para: " + dados.ramo : "Diga o ramo da empresa.")) : null),
+      prontos ? el("p", { className: "suave" }, `O caderno já tem ${prontos === 1 ? "1 tema pronto" : `${prontos} temas prontos`}, que você pode ler, mudar ou desligar mais abaixo.`) : null,
+      dados.temas.some((t) => t.rascunho) ? el("p", {}, "Os temas marcados com “a preencher” ainda não valem para as respostas. Abra um, troque as perguntas pela resposta da empresa e salve.") : null);
+    caderno.classList.remove("lendo");
   }
-  async function sugerir() {
+  function sugerir() {
     aberto = null; recado.replaceChildren(); listar();
-    if (!dados.ramo) return perguntarRamo();
-    mostrarFolha(voltarIndice(), el("p", { className: "suave" }, "Procurando…"));
-    try { listarSugestoes(await api("sugestoes")); } catch (e) { mostrarFolha(voltarIndice(), aviso(e.message)); }
-  }
-  function perguntarRamo() {
-    const ramo = el("input", { value: dados.ramo, maxLength: 120, placeholder: "Ex.: clínica odontológica, oficina, condomínio" }), botao = el("button", { className: "principal" }, "Continuar"), erro = el("div");
-    mostrarFolha(voltarIndice(), el("form", { onsubmit: (e) => { e.preventDefault(); agir(botao, erro, async () => { const r = await api("ramo", { ramo: ramo.value }); dados.ramo = r.ramo; listarSugestoes(r); }); } },
-      el("h2", { className: "titulo" }, "Qual é o ramo da empresa?"), campo("Ramo", ramo, "Escreva do seu jeito."), el("div", { className: "acoes" }, botao), erro)); ramo.focus();
+    const ramo = el("input", { value: dados.ramo, maxLength: 120, required: true, placeholder: "Ex.: clínica odontológica, oficina, condomínio" }), botao = el("button", { className: "principal" }, "Pedir ideias"), erro = el("div");
+    mostrarFolha(voltarIndice(), el("form", { onsubmit: (e) => { e.preventDefault(); agir(botao, erro, async () => { const r = await api("sugestoes", { ramo: ramo.value }); dados.ramo = r.ramo; listarSugestoes(r); }); } },
+      el("h2", { className: "titulo" }, "Qual é o ramo da empresa?"), campo("Ramo", ramo, "A IA sugere os assuntos. As respostas quem escreve é você."), el("div", { className: "linha acoes" }, botao, el("button", { type: "button", onclick: inicio }, "Voltar")), erro)); ramo.focus();
   }
   function listarSugestoes(r) {
     const marcados = new Map(), erro = el("div"), criar = el("button", { type: "button", className: "principal", disabled: true }, "Escolha os temas");
     const contar = () => { const k = marcados.size; criar.disabled = !k; criar.textContent = k ? `Criar ${k === 1 ? "1 rascunho" : `${k} rascunhos`}` : "Escolha os temas"; };
     const opcao = (t) => { const c = el("input", { type: "checkbox", onchange: () => { c.checked ? marcados.set(t.titulo, t) : marcados.delete(t.titulo); contar(); } }); return el("label", { className: "sugestao" }, c, t.titulo, el("small", {}, t.perguntas.join(" "))); };
-    criar.addEventListener("click", () => agir(criar, erro, async () => { dados = await api("rascunhos", { temas: [...marcados.values()] }); inicio(); recado.replaceChildren(aviso("Rascunhos criados. Eles só valem depois que você escrever o procedimento.", true)); scrollTo(0, 0); }));
-    const ia = dados.tem_ia && el("button", { type: "button", onclick: () => agir(ia, erro, async () => listarSugestoes(await api("sugestoes-ia", {}))) }, "Pedir sugestões à IA");
-    mostrarFolha(voltarIndice(), el("h2", { className: "titulo" }, r.area ? "Sugestões para a sua área" : "Sugestões para qualquer empresa"),
-      el("p", { className: "suave" }, `Ramo: ${r.ramo}. `, el("button", { type: "button", className: "ligacao", onclick: perguntarRamo }, "Mudar")),
-      r.area ? null : aviso("Ainda não tenho temas prontos para este ramo. Você pode usar os gerais, escrever os seus ou importar uma planilha." + (dados.tem_ia ? " A IA também pode sugerir." : "")),
-      el("p", {}, "Marque só o que a empresa usa. Cada um vira um rascunho com as perguntas a responder. As regras, os prazos e os valores são seus."),
-      r.especificos.length ? [el("h3", { className: "parte" }, r.area), r.especificos.map(opcao)] : null, r.gerais.length ? [el("h3", { className: "parte" }, "Servem para qualquer empresa"), r.gerais.map(opcao)] : null,
-      r.especificos.length + r.gerais.length ? null : el("p", { className: "suave" }, "Todos já estão no caderno."), el("div", { className: "linha acoes" }, criar, ia, el("button", { type: "button", onclick: inicio }, "Voltar")), erro);
+    criar.addEventListener("click", () => agir(criar, erro, async () => { dados = await api("rascunhos", { temas: [...marcados.values()] }); inicio(); recado.replaceChildren(aviso("Rascunhos criados. Eles só valem depois que você escrever a resposta.", true)); scrollTo(0, 0); }));
+    mostrarFolha(voltarIndice(), el("h2", { className: "titulo" }, "Ideias da IA"), el("p", { className: "suave" }, `Ramo: ${r.ramo}. `, el("button", { type: "button", className: "ligacao", onclick: sugerir }, "Mudar")),
+      el("p", {}, "Marque só o que a empresa usa. Cada um vira um rascunho com as perguntas a responder."),
+      r.temas.length ? r.temas.map(opcao) : el("p", { className: "suave" }, "Todas as ideias já estão no caderno."), el("div", { className: "linha acoes" }, criar, el("button", { type: "button", onclick: inicio }, "Voltar")), erro);
+  }
+  // Uma pergunta de verdade encontra este tema? Usa o texto como está na tela, sem gravar nada
+  function testador(lerTema, acrescentar, pergunta = "") {
+    const caixa = el("input", { value: pergunta, "aria-label": "Pergunta de teste", placeholder: "Escreva como o cliente perguntaria" }), saida = el("div", { "aria-live": "polite" });
+    const testar = () => agir(botao, saida, async () => {
+      const r = await api("testar", { ...lerTema(), pergunta: caixa.value }), outros = r.outros.length ? `“${r.outros.join("”, “")}”` : "";
+      saida.replaceChildren(el("div", { className: "estado " + (r.achou ? "sim" : "falta") }, el("div", {}, el("strong", {}, r.achou ? "Encontra este tema" : "Ainda não encontra este tema"),
+        el("p", { className: "suave" }, r.achou ? `Por causa de: ${r.motivos.join(", ")}.${outros ? ` Também traz ${outros}.` : ""}` : outros ? `Essa pergunta leva a ${outros}.` : "Nada nesta pergunta indica o tema." + (dados.tem_ia ? " A IA ainda pode entender, mas é melhor não depender dela." : "")),
+        r.sugestao.length ? el("div", { className: "linha acoes" }, el("span", {}, "Fazer esta palavra levar ao tema:"), r.sugestao.map((p) => el("button", { type: "button", onclick: () => { if (acrescentar(p) !== false) testar(); } }, p))) : null)));
+    });
+    const botao = el("button", { type: "button", onclick: testar }, "Testar");
+    caixa.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); testar(); } }); caixa.addEventListener("input", (e) => e.stopPropagation());
+    return el("div", { className: "testar" }, el("h3", {}, "Teste uma pergunta"), el("p", { className: "suave" }, "Veja se ela chega neste tema. Nada é gravado."), el("div", { className: "linha" }, caixa, botao), saida);
   }
   function ler(t) {
     aberto = t.arquivo; listar();
@@ -560,8 +570,9 @@ async function telaTemas(novo) {
     }) }, "Versões anteriores");
     mostrarFolha(voltarIndice(), el("h2", { className: "titulo" }, t.titulo), tags(t.tags),
       t.status === "ATIVO" ? null : aviso(t.rascunho ? "Rascunho: clique em Editar e troque as perguntas pelo procedimento da empresa." : "Inativo: não é usado nas respostas."), rascunhos.has(t.arquivo) ? aviso("Há mudanças que você escreveu e não salvou. Clique em Editar para continuar.") : null,
-      el("div", { className: "corpo" }, md(t.conteudo, ligar)),
-      t.palavras.length ? el("p", { className: "suave acoes" }, "Também encontrado por: " + t.palavras.join(", ")) : el("p", { className: "suave acoes" }, "Sem palavras relacionadas. Acrescente os outros jeitos de falar deste assunto para ele ser encontrado mais vezes."),
+      t.pacote ? el("p", { className: "suave pequeno" }, t.original ? `Tema pronto (${t.pacote}). Se você editar, ele passa a ser da empresa.` : `Veio dos temas prontos (${t.pacote}) e já foi mudado pela empresa.`) : null,
+      el("div", { className: "conversa" }, el("div", { className: "rot" }, "Quando a pergunta falar de"), el("div", {}, [...t.tags.map((x) => x.replaceAll("_", " ").toLowerCase()), ...t.palavras].join(", ")), el("div", { className: "rot" }, "O painel responde com este texto"), el("div", { className: "corpo" }, md(t.conteudo, ligar))),
+      testador(() => ({ arquivo: t.arquivo, titulo: t.titulo, etiquetas: t.tags.join(", "), palavras: t.palavras.join(", "), conteudo: t.conteudo }), (p) => { editar(t, { palavras: [...t.palavras, p].join(", ") }, `Acrescentei “${p}”. Confira e salve.`); return false; }),
       citam.length ? el("div", { className: "bloco" }, el("h3", {}, "Citado em"), el("ul", {}, citam.map((x) => el("li", {}, ligar(x.titulo, x.titulo))))) : null,
       el("div", { className: "linha acoes" }, el("button", { type: "button", className: "principal", "aria-label": "Editar " + t.titulo, onclick: () => editar(t) }, "Editar"), antigas, t.fonte ? el("span", { className: "suave pequeno" }, `Vem de ${t.fonte}`) : null), versoes);
     if (innerWidth < 861) scrollTo(0, 0);
@@ -571,8 +582,8 @@ async function telaTemas(novo) {
     recado.replaceChildren(); aberto = t?.arquivo || null; listar();
     const guarda = t?.arquivo || "", antes = Object.keys(valores).length ? {} : rascunhos.get(guarda) || {};
     const v = { titulo: t?.titulo || "", etiquetas: t?.tags.join(", ") || "", palavras: t?.palavras.join(", ") || "", conteudo: t?.conteudo || "", ativo: !t || t.rascunho || t.status === "ATIVO", versao: t?.versao, ...valores, ...antes };
-    const titulo = el("input", { value: v.titulo, required: true, maxLength: 150 }), etiquetas = el("input", { value: v.etiquetas, required: true }), palavras = el("input", { value: v.palavras });
-    const conteudo = el("textarea", { value: v.conteudo, required: true }), ativo = el("input", { type: "checkbox", checked: v.ativo });
+    const titulo = el("input", { value: v.titulo, required: true, maxLength: 150, placeholder: "Ex.: Troca e devolução" }), etiquetas = el("input", { value: v.etiquetas, required: true, placeholder: "Ex.: troca" }), palavras = el("input", { value: v.palavras, placeholder: "Ex.: trocar produto, devolver, dinheiro de volta" });
+    const conteudo = el("textarea", { value: v.conteudo, required: true, placeholder: "Escreva como você explicaria para alguém novo na equipe. Inclua prazos, valores e exceções." }), ativo = el("input", { type: "checkbox", checked: v.ativo });
     if (t?.fonte) for (const c of [titulo, etiquetas, conteudo]) c.disabled = true;
     const existentes = [...new Set(dados.temas.flatMap((x) => x.tags))].sort(), previa = el("div", { className: "previa" }), sugestoes = el("div", { className: "sugestoes" });
     const botao = el("button", { className: "principal" }, "Salvar tema"), erro = el("div"); let opcoes = [], escolhida = 0;
@@ -607,15 +618,18 @@ async function telaTemas(novo) {
       agir(apagar, erro, async () => { dados = await api("apagar", { arquivo: t.arquivo, versao: v.versao }); rascunhos.delete(guarda); recado.replaceChildren(aviso("Tema apagado.", true)); inicio(); }); } }, "Apagar");
     const cancelar = () => { rascunhos.delete(guarda); const atual = dados.temas.find((x) => x.arquivo === t?.arquivo); atual ? ler(atual) : inicio(); };
     if (t?.rascunho && !motivo) motivo = "Rascunho: apague as perguntas e escreva como a empresa faz. Ao salvar, o tema passa a valer.";
+    if (t?.pacote && t.original && !motivo) motivo = "Este é um tema pronto. Se você mudar o texto, ele passa a ser da empresa e não recebe mais as nossas atualizações.";
     mostrarFolha(voltarIndice(), el("form", { oninput: mudou, onsubmit: (e) => { e.preventDefault(); agir(botao, erro, async () => {
         dados = await api("temas", { arquivo: t?.arquivo, versao: v.versao, titulo: titulo.value, etiquetas: etiquetas.value, palavras: palavras.value, conteudo: conteudo.value, status: ativo.checked ? "ATIVO" : "INATIVO" });
         rascunhos.delete(guarda); recado.replaceChildren(aviso("Tema salvo. Já vale para a próxima pergunta.", true)); ler(dados.temas.find((x) => x.arquivo === dados.salvo)); scrollTo(0, 0); }); } },
       el("h2", { className: "titulo" }, t ? "Editar tema" : "Novo tema"), valores.pergunta ? el("p", { className: "suave" }, `Para responder: “${valores.pergunta}”`) : null, motivo ? aviso(motivo) : null,
       Object.keys(antes).length ? aviso("Recuperei o que você tinha escrito e não salvou.", true) : null,
       t?.fonte ? aviso(`Este tema vem de ${t.fonte}. O texto se muda lá. Aqui você melhora as palavras relacionadas e escolhe se ele está ativo.`, true) : null,
-      campo("Título", titulo), campo("Etiquetas", etiquetas, "O assunto, em uma ou duas palavras. Separe por vírgula." + (existentes.length ? " Já usadas: " + existentes.slice(0, 20).join(", ") : "")),
-      campo("Palavras relacionadas", palavras, "Outros jeitos de falar disso. Ex.: plano de saúde, carteirinha. É assim que a pergunta encontra o tema."),
-      el("div", { className: "edicao" }, el("div", {}, campo("Procedimento", conteudo).slice(0, 1), t?.fonte ? null : barra, conteudo, sugestoes), el("div", {}, el("div", { className: "rot" }, "Como vai aparecer"), previa)),
+      campo("1. Qual é o assunto?", titulo, "Um tema para cada dúvida. Vira o título."),
+      el("div", { className: "edicao" }, el("div", {}, campo("2. O que responder?", conteudo).slice(0, 1), t?.fonte ? null : barra, conteudo, sugestoes), el("div", {}, el("div", { className: "rot" }, "Como vai aparecer"), previa)),
+      campo("3. Etiqueta", etiquetas, "Uma ou duas palavras que juntam temas parecidos. Separe por vírgula." + (existentes.length ? " Já usadas: " + existentes.slice(0, 20).join(", ") : "")),
+      campo("4. De que outros jeitos perguntam?", palavras, "Palavras que o cliente usa. É assim que a pergunta encontra o tema."),
+      testador(() => ({ ...lidos(), arquivo: t?.arquivo }), (p) => { palavras.value = [palavras.value.trim().replace(/,$/, ""), p].filter(Boolean).join(", "); mudou(); }, valores.pergunta || ""),
       el("label", {}, ativo, "Ativo (pode ser usado nas respostas)"),
       el("div", { className: "linha acoes" }, botao, el("button", { type: "button", onclick: cancelar }, "Cancelar"), apagar), erro));
     (t?.fonte ? palavras : v.titulo ? conteudo : titulo).focus({ preventScroll: true }); scrollTo(0, 0);
@@ -695,11 +709,18 @@ async function telaTemas(novo) {
       el("div", { className: "linha acoes" }, el("a", { className: "botao", href: "/api/temas.xlsx" }, "Exportar planilha"), el("a", { className: "botao", href: "/api/modelo.xlsx" }, "Baixar modelo vazio")),
       el("div", { className: "linha acoes" }, arquivo, conferir), resumoDaPlanilha, el("p", { className: "suave pequeno acoes" }, "Para trocar o nome de uma etiqueta em todos os temas, preencha a coluna Novo nome na aba Etiquetas."),
       el("p", { className: "suave pequeno" }, "Prefere um arquivo de texto só? ", el("a", { href: "/api/acervo.md" }, "Baixar todos os temas em .md")));
+  const SOBRE = { lgpd: "Direitos do cliente, consentimento, vazamento, prazos e cuidados do dia a dia. Resumo da lei, com os artigos citados.", "receita-federal": "Os três programas abertos da Receita: calculadora da Reforma Tributária (regime regular e Simples) e PDF da nota de serviço." };
+  const listaPacotes = el("div"), erroPacotes = el("div");
+  const mostrarPacotes = () => listaPacotes.replaceChildren(...dados.pacotes.map((p) => {
+    const b = el("button", { type: "button", "aria-label": (p.ligado ? "Desligar " : "Ligar ") + p.nome, onclick: () => agir(b, erroPacotes, async () => { dados = await api("pacote", { pacote: p.id, ligado: !p.ligado }); mostrarPacotes(); recado.replaceChildren(); inicio(); erroPacotes.replaceChildren(aviso(p.ligado ? `${p.nome}: temas retirados. Os que a empresa mudou ficaram.` : `${p.nome}: temas de volta ao caderno.`, true)); }) }, p.ligado ? "Desligar" : "Ligar");
+    return el("div", { className: "pacote" }, el("div", {}, el("strong", {}, p.nome), el("span", { className: "suave pequeno" }, ` ${p.total} temas, ${p.ligado ? "ligado" : "desligado"}`), el("p", { className: "suave" }, SOBRE[p.id] || "")), b); }));
+  mostrarPacotes();
+  const pacotesSecao = el("section", { className: "cartao" }, el("h2", {}, "Temas prontos"), el("p", { className: "suave" }, "Vêm com o programa e mostram a fonte. Não substituem o advogado nem o contador."), listaPacotes, erroPacotes);
   busca.addEventListener("input", () => folhas.querySelector("[data-mapa]") ? mapa() : listar());
   caderno.append(el("nav", { className: "indice", "aria-label": "Temas do caderno" }, busca, indice), folhas); inicio();
   if (novo) setTimeout(() => editar(null, novo)); else if (rascunhos.has("")) recado.append(el("div", { className: "aviso certo" }, "Há um tema novo que você começou e não salvou. ", el("button", { type: "button", className: "ligacao", onclick: () => { recado.replaceChildren(); editar(null); } }, "Continuar")));
   return [el("h1", {}, "Caderno de temas"), el("div", { className: "linha" }, el("button", { className: "principal", onclick: () => editar(null) }, "Novo tema"), el("button", { onclick: mapa }, "Ver o mapa")), recado, caderno,
-    planilhaSecao];
+    pacotesSecao, planilhaSecao];
 }
 
 async function telaLacunas() {
@@ -746,9 +767,25 @@ async function telaUsar() {
   const base = `http://127.0.0.1:${c.porta}/v1`;
   const caminhos = {
     claude: ["Claude no computador", "O Claude consulta os temas sozinho.", () => {
-      const saida = el("div"), botao = el("button", { className: "principal", disabled: !c.local, onclick: () => agir(botao, saida, async () => { const r = await api("ligar-claude", {}); saida.replaceChildren(el("pre", { tabIndex: 0 }, r.mensagem)); }) }, "Ligar ao Claude");
-      return [el("h2", {}, "Ligar ao Claude Desktop"), el("ol", {}, passo("Instale o aplicativo Claude neste computador e entre na sua conta."), passo("Feche o Claude por completo. No Windows, clique com o botão direito no ícone dele, perto do relógio, e escolha sair."), passo("Clique no botão. Na primeira vez leva cerca de um minuto."), passo("Abra o Claude e pergunte sobre um dos temas.")), botao, saida,
-        c.local ? null : aviso("Faça isto no computador onde o programa está instalado."),
+      const estadoClaude = el("div", { "aria-live": "polite" }), saida = el("div"), botoes = el("div", { className: "linha acoes" }), passosClaude = el("div"); let desenhado = "";
+      const ligar = el("button", { onclick: () => agir(ligar, saida, async () => { const r = await api("ligar-claude", {}); mostrar(r); saida.replaceChildren(el("details", {}, el("summary", {}, "Ver detalhes da instalação"), el("pre", { tabIndex: 0 }, r.mensagem))); }) });
+      const desligar = el("button", { onclick: () => agir(desligar, saida, async () => { mostrar(await api("desligar-claude", {})); saida.replaceChildren(aviso("Desligado. Vale quando o Claude for fechado e aberto de novo.", true)); }) }, "Desligar do Claude");
+      const FASES = {
+        conectado: ["sim", "Conectado", "O Claude está aberto e consulta os temas desta empresa.", []],
+        ligado: ["falta", "Falta abrir o Claude de novo", "A ligação está feita, mas o Claude ainda não a abriu.", ["Feche o Claude por completo. No Windows, clique com o botão direito no ícone dele, perto do relógio, e escolha sair.", "Abra o Claude de novo e espere alguns segundos. Este aviso muda sozinho."]],
+        mudou: ["falta", "Precisa ligar de novo", "A pasta do programa mudou de lugar, ou a instalação ficou incompleta.", ["Clique em Ligar de novo.", "Feche o Claude por completo e abra outra vez."]],
+        desligado: ["", "Não está ligado", "O Claude foi encontrado neste computador, mas não conhece esta empresa.", ["Clique em Ligar ao Claude. Na primeira vez leva cerca de um minuto.", "Feche o Claude por completo e abra outra vez."]],
+        "sem-claude": ["", "Claude não encontrado neste computador", "Instale o aplicativo Claude e entre na sua conta.", ["Instale o aplicativo e abra uma vez.", "Volte aqui e clique em Ligar ao Claude."]] };
+      function mostrar(r) {
+        const fase = r.conectado ? "conectado" : r.situacao, [cor, nome, texto, lista] = FASES[fase], marca = fase + r.consulta; if (marca === desenhado) return; desenhado = marca;
+        estadoClaude.replaceChildren(el("div", { className: "estado " + cor }, el("div", {}, el("strong", {}, nome), el("p", {}, texto), el("p", { className: "suave pequeno" }, r.consulta ? "Última consulta: " + quando(r.consulta) : fase === "conectado" ? "Ainda sem consultas. Pergunte sobre um dos temas no Claude." : ""))));
+        passosClaude.replaceChildren(...(lista.length ? [el("ol", {}, lista.map((x) => passo(x)))] : []));
+        ligar.className = fase === "ligado" || fase === "conectado" ? "" : "principal"; ligar.textContent = fase === "desligado" || fase === "sem-claude" ? "Ligar ao Claude" : "Ligar de novo"; ligar.disabled = desligar.disabled = !c.local;
+        botoes.replaceChildren(...(fase === "conectado" ? [desligar] : fase === "ligado" ? [ligar, desligar] : [ligar])); }
+      const olhar = async () => { try { mostrar(await api("claude")); } catch (e) { if (!desenhado) estadoClaude.replaceChildren(aviso(e.message)); } };
+      olhar(); const relogio = setInterval(() => { if (!estadoClaude.isConnected) return clearInterval(relogio); if (!document.hidden) olhar(); }, 4000);
+      return [el("h2", {}, "Claude neste computador"), estadoClaude, passosClaude, botoes, saida,
+        c.local ? null : aviso("Para ligar ou desligar, use o computador onde o programa está instalado."),
         el("p", { className: "suave pequeno acoes" }, "O Claude recebe só o tema da pergunta. Os temas ficam nesta pasta:"), codigo(c.pasta)]; }],
     chatgpt: ["ChatGPT", "Você sobe os temas em um Projeto.", () => [el("h2", {}, "Usar em um Projeto do ChatGPT"),
       el("ol", {}, passo("Baixe os temas. ", el("a", { className: "botao", href: "/api/acervo.md" }, "Baixar todos os temas")), passo("No ChatGPT, crie um Projeto e envie o arquivo para ele."), passo("Cole estas instruções nas configurações do Projeto. ", botaoCopiar("Copiar instruções", c.instrucoes)), passo("Mudou um tema? Baixe e envie o arquivo de novo.")),
@@ -827,18 +864,49 @@ function blocoFontes(c) {
 async function telaConfig() {
   const c = await api("config");
   // --- IA
-  const nomes = { "": "Sem IA (mostra o procedimento)", openai: "OpenAI (ChatGPT)", anthropic: "Anthropic (Claude)", gemini: "Google (Gemini)", ollama: "Ollama (roda neste computador)", outro: "Outro compatível com a OpenAI" };
-  const provedor = el("select", {}, Object.entries(nomes).map(([v, t]) => el("option", { value: v }, t))); provedor.value = c.ia.provedor;
-  const endereco = el("input", { type: "url", value: c.ia.endereco, placeholder: "https://…/v1" }), chave = el("input", { type: "password", autocomplete: "off", placeholder: c.ia.tem_chave ? "Chave já guardada" : "" });
-  const opcoes = el("datalist", { id: "modelos" }), modelo = el("input", { value: c.ia.modelo, autocomplete: "off" }); modelo.setAttribute("list", "modelos");
-  const dadosIA = () => ({ provedor: provedor.value, endereco: endereco.value, chave: chave.value, modelo: modelo.value });
-  const erroIA = el("div"), salvarIA = el("button", { className: "principal" }, "Testar e salvar");
-  const ver = el("button", { type: "button", onclick: () => agir(ver, erroIA, async () => { const r = await api("modelos", dadosIA()); opcoes.replaceChildren(...r.modelos.map((m) => el("option", { value: m })));
-    erroIA.replaceChildren(aviso(r.modelos.length ? `${r.modelos.length} modelos encontrados. Clique no campo Modelo para escolher.` : "Nenhum modelo encontrado.", r.modelos.length > 0)); modelo.focus(); }) }, "Ver modelos disponíveis");
-  const blocoEndereco = el("div", {}, campo("Endereço", endereco, "Deixe vazio para o padrão do Ollama.")), blocoChave = el("div", {}, campo("Chave de API", chave, "Fica guardada só neste computador e não é mostrada de novo."));
-  const blocoIA = el("div", {}, blocoEndereco, blocoChave, campo("Modelo", modelo), opcoes, el("div", { className: "acoes" }, ver));
-  const ajustar = () => { blocoIA.hidden = !provedor.value; blocoEndereco.hidden = !["ollama", "outro"].includes(provedor.value); blocoChave.hidden = provedor.value === "ollama"; };
-  provedor.addEventListener("change", () => { modelo.value = ""; endereco.value = ""; chave.value = ""; opcoes.replaceChildren(); ajustar(); }); ajustar();
+  const SERVICOS = {
+    openai: ["OpenAI (ChatGPT)", "Pago por uso.", "https://platform.openai.com/api-keys", "a assinatura do ChatGPT"],
+    anthropic: ["Anthropic (Claude)", "Pago por uso.", "https://platform.claude.com/settings/keys", "a assinatura do Claude"],
+    gemini: ["Google (Gemini)", "Pago por uso. Confira se há cota grátis.", "https://aistudio.google.com/apikey", "a assinatura do Gemini"],
+    ollama: ["Ollama", "Sem custo por uso. Roda neste computador e exige uma máquina boa."],
+    outro: ["Outro serviço", "Compatível com a API da OpenAI."] };
+  const blocoIA = el("div", { "aria-live": "polite" });
+  function mostrarIA(recadoIA) {
+    const ia = c.ia, erro = el("div", {}, recadoIA || null); estado.ia = !!ia.modelo;
+    const trocar = el("button", { type: "button", onclick: escolherServico }, "Trocar serviço ou chave");
+    if (!ia.modelo) return blocoIA.replaceChildren(el("div", { className: "estado" }, el("div", {}, el("strong", {}, "Sem IA"), el("p", {}, "O painel funciona e mostra o texto do tema como resposta, sem custo."))),
+      el("p", {}, "Com IA, a resposta vem redigida e a pergunta é entendida mesmo com palavras diferentes."), el("div", { className: "acoes" }, el("button", { type: "button", className: "principal", onclick: escolherServico }, "Ligar uma IA")), erro);
+    const testar = el("button", { type: "button", onclick: () => agir(testar, erro, async () => { Object.assign(c, await api("ia", { provedor: ia.provedor, endereco: ia.endereco, modelo: ia.modelo })); mostrarIA(aviso("Funcionou agora.", true)); }) }, "Testar de novo");
+    const tirar = el("button", { type: "button", className: "contra", onclick: () => { if (!tirar.dataset.certeza) { tirar.dataset.certeza = 1; tirar.textContent = "Clique de novo para desligar"; return; } agir(tirar, erro, async () => { Object.assign(c, await api("ia", { provedor: "" })); mostrarIA(aviso("IA desligada e chave apagada deste computador.", true)); }); } }, "Desligar IA");
+    blocoIA.replaceChildren(el("div", { className: "estado sim" }, el("div", {}, el("strong", {}, "Ligada: " + SERVICOS[ia.provedor][0]), el("p", {}, "Modelo: " + ia.modelo), el("p", { className: "suave pequeno" }, ia.testada ? "Último teste com sucesso: " + quando(ia.testada) : "Clique em Testar de novo para confirmar que continua funcionando."))),
+      el("div", { className: "linha acoes" }, el("button", { type: "button", className: "principal", onclick: () => ir("Perguntar") }, "Fazer uma pergunta"), testar, trocar, tirar), erro);
+  }
+  function escolherServico() {
+    const passos = el("div"), cancelar = () => el("button", { type: "button", onclick: () => mostrarIA() }, "Cancelar");
+    const cartoes = Object.entries(SERVICOS).map(([id, [nome, custo]]) => el("label", {}, el("input", { type: "radio", name: "servico", value: id, onchange: () => pedirChave(id) }), nome, el("small", {}, custo)));
+    blocoIA.replaceChildren(el("h3", {}, "1. Escolha o serviço"), el("fieldset", { className: "escolhas", "aria-label": "Serviço de IA" }, cartoes), passos, el("div", { className: "acoes" }, cancelar()));
+    function pedirChave(id) {
+      const [nome, , pagina, assinatura] = SERVICOS[id], mesmo = c.ia.provedor === id, erro = el("div"), blocoModelo = el("div");
+      const endereco = el("input", { type: "url", value: mesmo ? c.ia.endereco : "", placeholder: id === "ollama" ? "http://127.0.0.1:11434" : "https://…/v1" }), chave = el("input", { type: "password", autocomplete: "off", placeholder: mesmo && c.ia.tem_chave ? "Chave já guardada. Preencha só para trocar" : "" });
+      const ler = (modelo) => ({ provedor: id, endereco: endereco.value, chave: chave.value, modelo });
+      const buscar = el("button", { type: "button", className: "principal", onclick: () => agir(buscar, erro, async () => { blocoModelo.replaceChildren(); escolherModelo((await api("modelos", ler(""))).modelos); }) }, "Continuar");
+      const naMao = el("button", { type: "button", className: "ligacao", onclick: () => escolherModelo([]) }, "Já sei o nome do modelo");
+      passos.replaceChildren(el("h3", {}, id === "ollama" ? "2. Abra o Ollama" : "2. Cole a chave de API"),
+        ...[pagina ? el("ol", {}, el("li", {}, "Abra a ", el("a", { href: pagina, target: "_blank", rel: "noopener noreferrer" }, "página de chaves da " + nome), " e entre na sua conta."), el("li", {}, "Crie uma chave e copie. Ela costuma aparecer uma vez só."), el("li", {}, "Cole aqui e clique em Continuar.")) : null,
+        assinatura ? el("p", { className: "suave pequeno" }, `A API é cobrada à parte: ${assinatura} não inclui este uso. Se puder, defina um limite de gasto na página do serviço.`) : null,
+        id === "ollama" ? el("p", {}, "Instale pelo site ", el("a", { href: "https://ollama.com/download", target: "_blank", rel: "noopener noreferrer" }, "ollama.com"), ", baixe um modelo e deixe o Ollama aberto.") : null].filter(Boolean),
+        ...(id === "ollama" || id === "outro" ? campo("Endereço", endereco, id === "ollama" ? "Deixe vazio para o padrão." : "") : []), ...(id === "ollama" ? [] : campo("Chave de API", chave, "Fica guardada só neste computador e não é mostrada de novo.")),
+        el("div", { className: "linha acoes" }, buscar, naMao), erro, blocoModelo);
+      (id === "ollama" || id === "outro" ? endereco : chave).focus({ preventScroll: true });
+      function escolherModelo(lista) {
+        const atual = mesmo ? c.ia.modelo : "", modelo = lista.length ? el("select", {}, el("option", { value: "" }, "Escolha…"), lista.map((m) => el("option", { value: m }, m))) : el("input", { autocomplete: "off" }); modelo.value = lista.length && !lista.includes(atual) ? "" : atual;
+        const erroM = el("div"), salvar = el("button", { type: "button", className: "principal", onclick: () => agir(salvar, erroM, async () => { Object.assign(c, await api("ia", ler(modelo.value))); mostrarIA(aviso("Funcionou. As respostas agora usam a IA.", true)); }) }, "Testar e ligar");
+        blocoModelo.replaceChildren(el("h3", {}, "3. Escolha o modelo"), ...campo("Modelo", modelo, id === "ollama" ? "" : "Comece por um modelo pequeno, que custa menos. Os nomes costumam ter mini, haiku ou flash."), el("p", { className: "suave pequeno" }, "O teste faz uma pergunta bem curta ao serviço. Só fica ligado se funcionar."), el("div", { className: "acoes" }, salvar), erroM);
+        modelo.focus({ preventScroll: true }); blocoModelo.scrollIntoView({ block: "nearest" });
+      }
+    }
+  }
+  mostrarIA();
   // --- geral
   const ramo = el("input", { value: c.ramo, maxLength: 120 }), empresa = el("input", { value: c.empresa, maxLength: 80 }), rede = el("input", { type: "checkbox", checked: c.rede, disabled: !c.local });
   const equipe = el("input", { type: "password", autocomplete: "new-password", placeholder: c.tem_equipe ? "Já definida. Preencha só para trocar" : "" });
@@ -855,10 +923,7 @@ async function telaConfig() {
       el("h2", {}, "Empresa e acesso"), campo("Nome da empresa", empresa), campo("Ramo da empresa", ramo), campo("Senha da equipe", equipe, "Quem entra com ela só pode perguntar. Pelo menos 8 caracteres."), campo("Nova senha do gestor", gestor),
       el("label", {}, rede, "Permitir acesso de outros computadores da rede", el("small", {}, "Use só na rede da empresa, nunca em Wi-Fi público. O computador do programa precisa ficar ligado. O Windows pode pedir permissão: escolha redes privadas. " + (c.local ? "Vale para todas as empresas." : "Só pode ser mudado no computador do programa."))),
       c.rede ? comoAcessar() : null, el("div", { className: "acoes" }, salvarG), erroG),
-    el("form", { className: "cartao", onsubmit: (e) => { e.preventDefault(); agir(salvarIA, erroIA, async () => { const r = await api("ia", dadosIA()); estado.ia = !!r.ia.modelo; chave.value = "";
-        erroIA.replaceChildren(aviso(r.ia.modelo ? "Funcionou. As respostas agora usam a IA." : "Salvo. O painel vai mostrar o procedimento cadastrado.", true)); }); } },
-      el("h2", {}, "Inteligência artificial"), el("p", { className: "suave" }, "Opcional. Com IA, a resposta vem redigida e a pergunta é entendida mesmo com palavras diferentes. A pergunta e o trecho usado são enviados ao serviço escolhido, que cobra pelo uso."),
-      campo("Serviço", provedor), blocoIA, el("div", { className: "acoes" }, salvarIA), erroIA),
+    el("section", { className: "cartao" }, el("h2", {}, "Inteligência artificial"), el("p", { className: "suave" }, "Opcional. A pergunta e o trecho usado são enviados ao serviço escolhido, que cobra pelo uso. No Ollama, tudo fica neste computador."), blocoIA),
     c.local ? el("section", { className: "cartao" }, el("h2", {}, "Outra empresa"), el("p", { className: "suave" }, "Cada empresa tem os seus temas, senhas, chaves e histórico. Uma não vê os dados da outra no painel."),
       el("button", { onclick: () => formularioEmpresa("Cadastrar outra empresa", "Você vai entrar nela em seguida. Para voltar, saia e entre com a outra senha.", "Cadastrar", () => ir("Configurações")) }, "Cadastrar outra empresa")) : null];
 }

@@ -19,6 +19,7 @@ from unittest import mock
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(RAIZ), str(RAIZ / "programa")]
 import instalar  # noqa: E402
+import empresas  # noqa: E402
 import fontes  # noqa: E402
 import modelos  # noqa: E402
 import painel  # noqa: E402
@@ -134,7 +135,12 @@ class Recorte(unittest.TestCase):
 
 
 class ComPainel(unittest.TestCase):
+    PACOTES = {}  # a maior parte dos testes conta os temas da empresa, sem os que vêm prontos
+
     def setUp(self):
+        ajuste = mock.patch.object(empresas, "PACOTES", self.PACOTES)
+        ajuste.start()
+        self.addCleanup(ajuste.stop)
         pasta = tempfile.TemporaryDirectory()
         self.addCleanup(pasta.cleanup)
         self.dir = Path(pasta.name)
@@ -161,7 +167,7 @@ class ComPainel(unittest.TestCase):
         return r.status, json.loads(texto) if "json" in r.getheader("Content-Type") else texto
 
     def criar(self, nome="Clínica Alfa", senha="gestor-alfa"):
-        """Uma empresa com os temas de demonstração. No uso real ela começa vazia."""
+        """Uma empresa com os temas de demonstração."""
         self.assertEqual(self.pedir("/api/criar", {"empresa": nome, "senha": senha, "ramo": "clínica"})[0], 200)
         empresa = self.central.achar(nome)
         for exemplo in (RAIZ / "exemplo").glob("*.md"):
@@ -841,48 +847,145 @@ class PrimeirosTemas(ComPainel):
     def temas(self):
         return self.pedir("/api/temas")[1]
 
-    def test_empresa_comeca_vazia_e_sugestao_nao_grava(self):
-        self.assertEqual((self.temas()["temas"], self.temas()["exemplos"]), ([], 0))
-        r = self.pedir("/api/sugestoes")[1]
-        self.assertEqual(r["area"], "Clínica e consultório")
-        self.assertGreater(len(r["especificos"]), 4)
-        self.assertEqual(self.temas()["temas"], [])
-        self.assertEqual(self.pedir("/api/perguntar", {"pergunta": "aceitam convênio?"})[1]["situacao"], "recusada")
+    IDEIAS = '[{"titulo": "Convênios aceitos", "etiquetas": "convênio", "palavras": ["plano"], "perguntas": ["Quais aceita?"]}, {"titulo": "sem perguntas"}, 7]'
+
+    def ideias(self, resposta=IDEIAS, **d):
+        self.central.achar("Sorriso").config["ia"] = {"provedor": "openai", "modelo": "m"}
+        with mock.patch.object(modelos, "completar", return_value=resposta):
+            r = self.pedir("/api/sugestoes", d)
+        self.central.achar("Sorriso").config["ia"] = {}
+        return r
+
+    def test_ideias_so_com_ia_e_nada_e_gravado(self):
+        self.assertEqual(self.pedir("/api/sugestoes", {})[0], 400)
+        r = self.ideias(f"Claro!\n```json\n{self.IDEIAS}\n```", ramo="ortodontia")[1]
+        self.assertEqual((r["ramo"], [(t["titulo"], t["palavras"]) for t in r["temas"]]), ("ortodontia", [("Convênios aceitos", "plano")]))
+        self.assertEqual((self.temas()["temas"], self.temas()["ramo"]), ([], "ortodontia"))
+        self.assertEqual(self.ideias("não sei")[0], 502)
 
     def test_so_o_escolhido_vira_rascunho_e_so_vale_depois_de_escrito(self):
-        escolhido = next(t for t in self.pedir("/api/sugestoes")[1]["especificos"] if t["titulo"] == "Convênios aceitos")
-        r = self.pedir("/api/rascunhos", {"temas": [escolhido]})[1]["temas"]
+        r = self.pedir("/api/rascunhos", {"temas": self.ideias()[1]["temas"]})[1]["temas"]
         self.assertEqual([(t["titulo"], t["status"], t["rascunho"]) for t in r], [("Convênios aceitos", "INATIVO", True)])
         self.assertEqual(self.pedir("/api/perguntar", {"pergunta": "aceitam convênio?"})[1]["situacao"], "recusada")
-        self.assertNotIn("Convênios aceitos", [t["titulo"] for t in self.pedir("/api/sugestoes")[1]["especificos"]])
+        self.assertEqual(self.ideias()[1]["temas"], [])
         salvar = {**r[0], "etiquetas": "convenio", "palavras": "plano", "status": "ATIVO"}
         self.assertEqual(self.pedir("/api/temas", salvar)[0], 400)  # ainda com as perguntas
         r = self.pedir("/api/temas", {**salvar, "conteudo": "Aceitamos Sorria Mais."})[1]["temas"][0]
         self.assertEqual((r["status"], r["rascunho"]), ("ATIVO", False))
         self.assertEqual(self.pedir("/api/perguntar", {"pergunta": "aceitam plano?"})[1]["temas"][0]["conteudo"], "Aceitamos Sorria Mais.")
 
-    def test_ramo_desconhecido_recebe_os_gerais_e_pode_mudar(self):
-        r = self.pedir("/api/ramo", {"ramo": "fábrica de velas"})[1]
-        self.assertEqual((r["area"], r["especificos"], len(r["gerais"]) > 3), ("", [], True))
-        self.assertEqual(self.pedir("/api/ramo", {"ramo": "  "})[0], 400)
+    def test_testar_uma_pergunta_antes_de_salvar(self):
+        self.salvar()
+        novo = {"titulo": "Troca de produto", "etiquetas": "troca", "palavras": "", "conteudo": ""}
+        testar = lambda pergunta, **k: self.pedir("/api/testar", {**novo, "pergunta": pergunta, **k})[1]  # noqa: E731
+        self.assertEqual((testar("posso fazer a troca?")["achou"], testar("posso fazer a troca?")["motivos"]), (True, ["troca"]))
+        r = testar("consigo devolver?")
+        self.assertEqual((r["achou"], "devolver" in r["sugestao"]), (False, True))
+        self.assertTrue(testar("consigo devolver?", palavras="devolver")["achou"])
+        r = testar("qual o wifi?")
+        self.assertEqual((r["achou"], r["outros"], "wifi" in r["sugestao"]), (False, ["Wi-Fi"], False))
+        self.assertEqual([t["titulo"] for t in self.temas()["temas"]], ["Wi-Fi"])
+        self.assertEqual(testar(" "), {"erro": "Escreva uma pergunta para testar."})
 
-    def test_sugestoes_da_ia(self):
-        self.assertEqual(self.pedir("/api/sugestoes-ia", {})[0], 400)
-        self.central.achar("Sorriso").config["ia"] = {"provedor": "openai", "modelo": "m"}
-        boa = 'Claro!\n```json\n[{"titulo": "Clareamento", "etiquetas": "Tratamento", "palavras": ["dente branco"], "perguntas": ["Quanto dura?"]}, {"titulo": "sem perguntas"}, 7]\n```'
-        with mock.patch.object(modelos, "completar", side_effect=[boa, "não sei"]):
-            r = self.pedir("/api/sugestoes-ia", {})[1]
-            self.assertEqual([(t["titulo"], t["palavras"]) for t in r["especificos"]], [("Clareamento", "dente branco")])
-            self.assertEqual(self.pedir("/api/sugestoes-ia", {})[0], 502)
 
-    def test_retirar_exemplos_poupa_o_que_a_empresa_escreveu(self):
-        empresa = self.central.achar("Sorriso")
+class TemasPadrao(ComPainel):
+    PACOTES = dict(empresas.PACOTES)
+
+    def setUp(self):
+        super().setUp()
+        self.pedir("/api/criar", {"empresa": "Sorriso", "senha": "gestor-123", "ramo": "clínica odontológica"})
+        self.empresa = self.central.achar("Sorriso")
+
+    def titulos(self, r=None):
+        return [t["titulo"] for t in (r or self.pedir("/api/temas"))[1]["temas"]]
+
+    def perguntar(self, pergunta):
+        return [t["titulo"] for t in self.pedir("/api/perguntar", {"pergunta": pergunta})[1]["temas"]]
+
+    def test_arquivos_dos_pacotes_sao_validos_e_citam_a_fonte(self):
+        for nome in self.PACOTES.values():
+            temas, problemas = recorte.ler_pasta(empresas.PADROES / nome)
+            self.assertEqual(problemas, [])
+            self.assertTrue(temas)
+            for t in temas:
+                self.assertIn("*Fonte: ", t["conteudo"], t["titulo"])
+                self.assertTrue(t["palavras"], t["titulo"])
+
+    def test_empresa_nova_ja_responde_e_mostra_de_onde_veio(self):
+        temas = self.pedir("/api/temas")[1]
+        self.assertEqual([(p["nome"], p["ligado"], p["total"]) for p in temas["pacotes"]], [("LGPD", True, 11), ("Receita Federal", True, 3)])
+        self.assertEqual({(t["pacote"], t["original"]) for t in temas["temas"]}, {("LGPD", True), ("Receita Federal", True)})
+        self.assertEqual(self.perguntar("O cliente quer apagar meus dados, o que faço?"), ["Cliente pediu para ver, corrigir ou apagar os dados"])
+        self.assertEqual(self.perguntar("Houve vazamento de dados, o que a LGPD manda?"), ["Vazamento ou perda de dados"])
+        self.assertEqual(self.perguntar("o que é CBS e IBS?"), ["Calculadora da Reforma Tributária - regime regular"])
+
+    def test_perguntas_comuns_da_empresa_nao_caem_nos_temas_prontos(self):
+        for pergunta in ("Tem vazamento no teto do banheiro", "Qual a multa por atraso?", "Quero nota fiscal", "O cliente pediu para remarcar",
+                         "Quem é o encarregado da limpeza?", "Preciso assinar o termo de consentimento da cirurgia?", "Vocês são do simples nacional?",
+                         "Quanto tempo dura a consulta?", "Atendem crianças?", "Como corrigir o endereço?"):
+            self.assertEqual(self.perguntar(pergunta), [], pergunta)
+
+    def test_desligar_poupa_o_que_a_empresa_mudou_e_ligar_repoe(self):
+        dpo = next(t for t in self.pedir("/api/temas")[1]["temas"] if "Encarregado" in t["titulo"])
+        self.pedir("/api/temas", {**dpo, "etiquetas": "LGPD", "palavras": "dpo", "conteudo": "É a Ana."})
+        r = self.pedir("/api/pacote", {"pacote": "lgpd", "ligado": False})
+        self.assertEqual(sorted(t["titulo"] for t in r[1]["temas"] if t["pacote"] == "LGPD"), [dpo["titulo"]])
+        self.assertEqual([p["ligado"] for p in r[1]["pacotes"]], [False, True])
+        self.empresa.preparar_padroes()  # abrir de novo não religa
+        self.assertEqual(len(self.titulos()), 4)
+        r = self.pedir("/api/pacote", {"pacote": "lgpd", "ligado": True})
+        self.assertEqual(len(self.titulos(r)), 14)
+        self.assertEqual(next(t["conteudo"] for t in r[1]["temas"] if t["titulo"] == dpo["titulo"]), "É a Ana.")
+        self.assertEqual(self.pedir("/api/pacote", {"pacote": "../x", "ligado": True})[0], 404)
+
+    def test_apagado_nao_volta_e_intocado_recebe_atualizacao(self):
+        multas, lei = (next(t for t in self.pedir("/api/temas")[1]["temas"] if t["titulo"].startswith(i)) for i in ("Multas", "O que é a LGPD"))
+        self.pedir("/api/apagar", multas)
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copytree(empresas.PADROES, d, dirs_exist_ok=True)
+            arquivo = Path(d, "LGPD", "O que é a LGPD.md")
+            arquivo.write_text(arquivo.read_text(encoding="utf-8") + "\nTrecho novo.\n", encoding="utf-8")
+            with mock.patch.object(empresas, "PADROES", Path(d)):
+                self.empresa.preparar_padroes()
+        self.assertNotIn(multas["titulo"], self.titulos())
+        atual = next(t for t in self.pedir("/api/temas")[1]["temas"] if t["titulo"] == lei["titulo"])
+        self.assertTrue(atual["conteudo"].endswith("Trecho novo.") and atual["original"])
+
+    def test_empresa_antiga_perde_so_os_exemplos_intocados(self):
         for exemplo in (RAIZ / "exemplo").glob("*.md"):
-            shutil.copyfile(exemplo, empresa.pasta / exemplo.name)
-        editado = next(t for t in self.temas()["temas"] if t["titulo"] == "Remarcação")
+            shutil.copyfile(exemplo, self.empresa.pasta / exemplo.name)
+        editado = next(t for t in self.pedir("/api/temas")[1]["temas"] if t["titulo"] == "Remarcação")
         self.pedir("/api/temas", {**editado, "etiquetas": "agenda", "palavras": "x", "conteudo": "A regra da Sorriso."})
-        self.assertEqual(self.temas()["exemplos"], 4)
-        self.assertEqual([t["titulo"] for t in self.pedir("/api/remover-exemplos", {})[1]["temas"]], ["Remarcação"])
+        for chave in ("padroes", "padroes_vistos"):
+            del self.empresa.config[chave]
+        self.empresa.salvar_config()
+        reaberta = Central(self.dir).achar("Sorriso")
+        self.assertEqual([t["titulo"] for t in reaberta.temas()["temas"] if not t["pacote"]], ["Remarcação"])
+        self.assertEqual(len(reaberta.temas()["temas"]), 15)
+
+
+class LigacaoComClaude(ComPainel):
+    def test_situacao_e_sinal(self):
+        self.criar()
+        slug, claude, falso = self.central.achar("Clínica Alfa").slug, self.dir / "Claude", self.dir / "python"
+        ver = lambda: self.pedir("/api/claude")[1]  # noqa: E731
+        with mock.patch.object(instalar, "pastas_do_claude", lambda: [claude] if claude.is_dir() else []), mock.patch.object(instalar, "PYTHON", falso):
+            self.assertEqual(ver(), {"situacao": "sem-claude", "conectado": False, "consulta": 0})
+            claude.mkdir()
+            self.assertEqual(ver()["situacao"], "desligado")
+            falso.touch()
+            instalar.alterar_configuracao(claude, f"rag-{slug}", {"command": "x", "args": ["/outro/lugar/servidor_mcp.py", slug]})
+            self.assertEqual(ver()["situacao"], "mudou")
+            instalar.alterar_configuracao(claude, f"rag-{slug}", {"command": "x", "args": [str(RAIZ / "programa" / "servidor_mcp.py"), slug]})
+            self.assertEqual((ver()["situacao"], ver()["conectado"]), ("ligado", False))
+            sinal = self.central.achar("Clínica Alfa").dados / "conector.txt"
+            sinal.touch()
+            self.assertEqual((ver()["conectado"], ver()["consulta"]), (True, 0))
+            sinal.write_text("1700000000", encoding="utf-8")
+            self.assertEqual(ver()["consulta"], 1700000000)
+            os.utime(sinal, (0, 0))  # o Claude foi fechado
+            self.assertFalse(ver()["conectado"])
+            self.assertEqual(self.pedir("/api/desligar-claude", {})[1]["situacao"], "desligado")
 
 
 class Instalador(unittest.TestCase):

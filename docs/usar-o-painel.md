@@ -8,26 +8,38 @@
 
 ## Os primeiros temas
 
-O caderno começa **vazio**. Em **Temas**, há três caminhos:
+Em **Temas**, há três caminhos:
 
 - **Escrever um tema:** comece pela dúvida que a equipe mais tem.
 - **Importar uma planilha:** se a empresa já tem uma lista.
-- **Ver sugestões da minha área:** o painel usa o ramo que você escreveu no cadastro e mostra temas comuns nele. Marque só os que servem.
+- **Pedir ideias à IA:** aparece quando há uma IA ligada. Ela sugere assuntos para o ramo da empresa, só com as perguntas a responder. Cada um entra como **a preencher** e só vale depois que você escreve a resposta.
 
-As sugestões trazem perguntas, não respostas: "Até quando remarca sem custo?". Cada uma entra como **a preencher** e só vale depois que você escreve como a sua empresa faz.
+## Temas prontos
 
-Há sugestões prontas para clínica, oficina, condomínio, loja, restaurante, escola, salão, academia, contabilidade, imobiliária, hotel, pet shop, tecnologia e obras. Para outros ramos, há temas gerais, e com uma IA ligada o painel também pede sugestões a ela. O ramo pode ser mudado em **Configurações**.
+O caderno já vem com dois conjuntos, e cada tema mostra a fonte:
 
-Sua empresa foi criada em uma versão antiga e veio com exemplos? Em **Temas**, clique em **Retirar os exemplos**. O que você editou fica.
+| Conjunto | O que tem |
+|---|---|
+| **LGPD** (11 temas) | O que é dado pessoal, quando pode usar, consentimento, pedidos do cliente, crianças, vazamento, prazo de guarda, multas e cuidados do dia a dia. Resumo da lei, com os artigos citados. |
+| **Receita Federal** (3 temas) | Um para cada [repositório aberto da Receita](https://github.com/ReceitaFederal): calculadora da Reforma Tributária no regime regular, no Simples Nacional e PDF da nota de serviço (DANFSe). Explicam para que serve cada programa e como instalar; não fazem o cálculo. |
+
+- **Não quer usar?** Clique em **Desligar**, em **Temas → Temas prontos**. Os que a sua empresa mudou ficam.
+- **Mudou o texto de um tema?** Ele passa a ser da empresa. Os que você não mudou recebem o texto novo quando o programa é atualizado.
+- **Comece pelo tema Encarregado de dados (DPO):** escreva nele o nome e o e-mail do responsável na sua empresa.
+- São resumos, conferidos em 21/12/2026. Não substituem o advogado nem o contador.
+
+Empresas criadas em versões antigas recebem os temas prontos ao abrir o painel, e os exemplos que vinham junto saem sozinhos. O que você editou fica.
 
 ## Como escrever um bom tema
 
 | Campo | Dica |
 |---|---|
-| **Título** | Como você chamaria o assunto: "Prazo de reembolso" |
-| **Etiquetas** | Uma ou duas, curtas. Reaproveite as que já existem. |
-| **Palavras relacionadas** | Como o cliente fala: "devolução, dinheiro de volta, nota fiscal". **É o campo que mais melhora o resultado.** |
-| **Procedimento** | Curto e completo, com prazos e exceções |
+| **1. Qual é o assunto?** | O título, como você chamaria: "Prazo de reembolso" |
+| **2. O que responder?** | Curto e completo, com prazos e exceções. É este texto que vira a resposta. |
+| **3. Etiqueta** | Uma ou duas, curtas. Reaproveite as que já existem. |
+| **4. De que outros jeitos perguntam?** | As palavras relacionadas, como o cliente fala: "devolução, dinheiro de volta". **É o campo que mais melhora o resultado.** |
+
+Antes de salvar, use **Teste uma pergunta**: escreva como o cliente perguntaria e veja se ela chega no tema. Se não chegar, o painel oferece as palavras que faltam; um clique acrescenta.
 
 Um assunto que não vale mais? Desmarque **Ativo** em vez de apagar.
 
@@ -134,7 +146,9 @@ Como a equipe usa uma senha só, o quadro não registra quem moveu cada cartão.
 
 ## Ligar uma IA (opcional)
 
-Em **Configurações → Inteligência artificial**, escolha o serviço, cole a chave de API, clique em **Ver modelos disponíveis**, escolha um e salve. O painel testa antes de guardar.
+Em **Configurações → Inteligência artificial**, clique em **Ligar uma IA** e siga os três passos: escolha o serviço, cole a chave de API e escolha o modelo. Há um link para a página em que cada serviço cria a chave. O painel testa antes de ligar e mostra o serviço, o modelo e o último teste. Para sair, **Desligar IA** apaga a chave deste computador.
+
+A API é cobrada à parte: a assinatura do ChatGPT ou do Claude não inclui esse uso.
 
 A chave é criada no site do serviço, que cobra pelo uso. Ela é diferente da assinatura do ChatGPT ou do Claude. O **Ollama** roda no próprio computador, sem custo por uso e sem enviar dados para fora, mas exige uma máquina boa.
 

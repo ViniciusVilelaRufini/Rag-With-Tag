@@ -69,6 +69,22 @@ def alterar_configuracao(pasta, nome, entrada):
     return True
 
 
+def situacao(empresa):
+    """O que está escrito na configuração do Claude deste computador sobre esta empresa:
+    sem-claude, desligado, mudou (o programa trocou de pasta) ou ligado."""
+    pastas, achadas = pastas_do_claude(), []
+    for pasta in pastas:
+        try:
+            config = json.loads((pasta / "claude_desktop_config.json").read_text(encoding="utf-8-sig"))
+            achadas.append(config["mcpServers"][f"rag-{empresa}"]["args"][0])
+        except (OSError, ValueError, LookupError, TypeError):
+            continue
+    if not achadas:
+        return "desligado" if pastas else "sem-claude"
+    certo = str(RAIZ / "programa" / "servidor_mcp.py")
+    return "ligado" if PYTHON.exists() and certo in achadas else "mudou"
+
+
 def escolher_empresa(pedida):
     import recorte
 

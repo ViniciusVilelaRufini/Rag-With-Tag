@@ -173,7 +173,9 @@ returns table (titulo text, conteudo text, tags text[], motivos text[])
 language plpgsql volatile security invoker set search_path = '' as $$
 begin
   return query
-    select c.titulo, c.conteudo, c.tags, m.motivos
+    with achados as (
+    select c.titulo, c.conteudo, c.tags, m.motivos, c.prioridade,
+           array(select public.rag_radicais(x) from unnest(m.motivos) x) as chaves
     from public.rag_conhecimento c
     cross join lateral (
       select array_agg(distinct f order by f) as motivos
@@ -181,9 +183,12 @@ begin
       where public.rag_radicais(f) <> ''
         and position(' ' || public.rag_radicais(f) || ' ' in ' ' || public.rag_radicais(p_pergunta) || ' ') > 0
     ) m
-    where c.ativo and m.motivos is not null
+    where c.ativo and m.motivos is not null)
+    select c.titulo, c.conteudo, c.tags, c.motivos from achados c
+    -- Um tema que só repete parte dos motivos de outro não acrescenta nada
+    where not exists (select 1 from achados o where o.chaves @> c.chaves and not c.chaves @> o.chaves)
     -- "dinheiro de volta" vale mais que "dinheiro"
-    order by (select sum(cardinality(string_to_array(public.rag_radicais(x), ' '))) from unnest(m.motivos) x) desc, c.prioridade desc, c.titulo
+    order by (select sum(cardinality(string_to_array(public.rag_radicais(x), ' '))) from unnest(c.motivos) x) desc, c.prioridade desc, c.titulo
     limit least(greatest(p_limite, 0), 20);
   if not found then  -- segunda tentativa: os títulos com mais palavras em comum com a pergunta
     return query

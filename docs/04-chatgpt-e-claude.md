@@ -38,6 +38,7 @@ Com ele, o modelo recebe só o trecho do assunto, e não o acervo. Precisa de [P
 1. Cadastre os temas no [painel](usar-o-painel.md).
 2. Abra **Onde usar → Claude no computador** e clique em **Ligar ao Claude**.
 3. Feche o Claude Desktop por completo e abra de novo. No Windows, fechar a janela não basta: use o ícone perto do relógio.
+4. Volte ao painel. O aviso muda sozinho para **Conectado** e passa a mostrar a última consulta.
 
 Isso cria um conector chamado `rag-<empresa>`. Ele guarda uma cópia da configuração anterior e não mexe nos outros conectores. Para o **Claude Code**, o painel mostra o comando pronto para copiar.
 
@@ -48,7 +49,7 @@ Ligou duas empresas no mesmo Claude? Ele enxerga as duas. Para manter separado, 
 | Mudar um procedimento | Altere no painel. Vale na próxima pergunta. |
 | Ver o que o Claude não soube responder | Em **Aprendizado**, no painel |
 | Ligar pelo terminal | `python instalar.py --empresa nome-da-pasta` |
-| Desligar | `python instalar.py --empresa nome-da-pasta --remover` |
+| Desligar | **Desligar do Claude**, no painel, ou `python instalar.py --empresa nome-da-pasta --remover` |
 
 **ChatGPT e Claude na web**: eles não alcançam o seu computador. O conector (`programa/servidor_mcp.py`, com `--http`) precisa estar em um endereço HTTPS público.
 

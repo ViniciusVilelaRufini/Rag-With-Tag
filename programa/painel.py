@@ -24,14 +24,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.append(str(Path(__file__).resolve().parent.parent))  # onde está o instalar.py
 import fontes  # noqa: E402
+import instalar  # noqa: E402
 import modelos  # noqa: E402
 import recorte  # noqa: E402
 from empresas import SESSAO, Central, Recusado, uma_linha  # noqa: E402
 
 # Lida uma vez só: se os arquivos forem atualizados com o painel aberto, tela e programa continuam combinando
 PAGINA = Path(__file__).with_name("painel.html").read_text(encoding="utf-8")
-VERSAO = hashlib.sha256(b"".join(p.read_bytes() for p in sorted(Path(__file__).parent.glob("*.*")) if p.suffix in (".py", ".html"))).hexdigest()[:12]
+VERSAO = hashlib.sha256(b"".join(p.read_bytes() for p in sorted(Path(__file__).parent.rglob("*.*")) if p.suffix in (".py", ".html", ".md"))).hexdigest()[:12]
 LETRAS = {p.name: p for p in Path(__file__).with_name("fontes-tipograficas").glob("*.woff2")}
 INSTRUCOES = recorte.RAIZ / "prompts" / "projeto.md"
 MAXIMO = 5 * 1024 * 1024
@@ -355,7 +357,26 @@ class Pedido(BaseHTTPRequestHandler):
                                env={**os.environ, "PYTHONIOENCODING": "utf-8"})
         if r.returncode:
             raise Recusado(500, "Não consegui instalar o conector:\n" + (r.stderr or r.stdout).strip()[-600:])
-        return {"mensagem": r.stdout.strip()}
+        return {**self.r_claude(None), "mensagem": r.stdout.strip()}
+
+    def r_claude(self, _):
+        """O Claude está ligado a esta empresa? O sinal vem do próprio conector, enquanto ele está aberto."""
+        sinal = self.empresa.dados / "conector.txt"
+        try:
+            visto, consulta = sinal.stat().st_mtime, float(sinal.read_text(encoding="utf-8") or 0)
+        except (OSError, ValueError):
+            visto = consulta = 0
+        return {"situacao": instalar.situacao(self.empresa.slug), "conectado": abs(time.time() - visto) < 50, "consulta": consulta}
+
+    def r_desligar_claude(self, _):
+        self.exigir_este_computador("Desligue o Claude")
+        with TRAVA_INSTALADOR:
+            for pasta in instalar.pastas_do_claude():
+                try:
+                    instalar.alterar_configuracao(pasta, f"rag-{self.empresa.slug}", None)
+                except SystemExit as erro:
+                    raise Recusado(500, str(erro)) from None
+        return self.r_claude(None)
 
     def r_geral(self, d):
         central, empresa = self.server.central, self.empresa
@@ -401,11 +422,10 @@ ROTAS = {
     ("POST", "/api/nao-ajudou"): ("equipe", Pedido.r_nao_ajudou),
     ("GET", "/api/temas"): ("gestor", lambda p, _: p.empresa.temas()),
     ("POST", "/api/temas"): ("gestor", lambda p, d: p.empresa.salvar_tema(d)),
-    ("GET", "/api/sugestoes"): ("gestor", lambda p, _: p.empresa.sugerir()),
-    ("POST", "/api/sugestoes-ia"): ("gestor", lambda p, _: p.empresa.sugerir(com_ia=True)),
-    ("POST", "/api/ramo"): ("gestor", lambda p, d: p.empresa.salvar_ramo(d)),
+    ("POST", "/api/sugestoes"): ("gestor", lambda p, d: p.empresa.sugerir(d)),
+    ("POST", "/api/pacote"): ("gestor", lambda p, d: p.empresa.mudar_pacote(d)),
+    ("POST", "/api/testar"): ("gestor", lambda p, d: p.empresa.testar_tema(d)),
     ("POST", "/api/rascunhos"): ("gestor", lambda p, d: p.empresa.criar_rascunhos(d)),
-    ("POST", "/api/remover-exemplos"): ("gestor", lambda p, _: p.empresa.remover_exemplos()),
     ("POST", "/api/versoes"): ("gestor", lambda p, d: p.empresa.versoes(d)),
     ("POST", "/api/apagar"): ("gestor", lambda p, d: p.empresa.apagar_tema(d)),
     ("POST", "/api/ajudou"): ("equipe", Pedido.r_ajudou),
@@ -429,7 +449,9 @@ ROTAS = {
     ("POST", "/api/fonte"): ("gestor", Pedido.r_fonte),
     ("POST", "/api/fonte-atualizar"): ("gestor", Pedido.r_fonte_atualizar),
     ("POST", "/api/fonte-desligar"): ("gestor", Pedido.r_fonte_desligar),
+    ("GET", "/api/claude"): ("gestor", Pedido.r_claude),
     ("POST", "/api/ligar-claude"): ("gestor", Pedido.r_ligar_claude),
+    ("POST", "/api/desligar-claude"): ("gestor", Pedido.r_desligar_claude),
     ("POST", "/api/geral"): ("gestor", Pedido.r_geral),
 }
 
