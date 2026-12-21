@@ -93,7 +93,26 @@ Com **3 confirmações** para o mesmo tema, as palavras da pergunta viram palavr
 
 ## Quadro de tarefas
 
-Na aba **Quadro**, a equipe cria tarefas e acompanha o andamento de todos.
+Na aba **Quadro**, a equipe cria tarefas e acompanha o andamento de todos, em quatro colunas: **A fazer**, **IA responde**, **Fazendo** e **Feito**.
+
+### A coluna IA responde
+
+Arraste um chamado para ela, ou clique em **IA responde** no cartão. A resposta aparece no próprio cartão, em segundo plano.
+
+1. O painel encontra o procedimento que vale para o chamado e manda à IA **só ele** e o texto do chamado.
+2. Uma pessoa confere. **Aprovar** manda para Feito; **Passar para a equipe** manda para Fazendo.
+3. Dá para ajustar o texto e usar **Copiar resposta** ao abrir o cartão.
+
+| Situação | O que acontece |
+|---|---|
+| Nenhum tema cobre o chamado | A IA não inventa: o cartão avisa, e o assunto vai para **Aprendizado** |
+| Não há IA ligada | A resposta é o próprio procedimento, sem custo |
+| A IA está fora do ar | O cartão avisa, com o botão **Tentar de novo** |
+| O chamado foi editado | A IA responde de novo |
+
+**O painel não envia nada ao cliente.** Cada resposta usa a sua chave de API, um chamado por vez. Aprovar também [ensina o sistema](#o-sistema-aprende-com-o-uso).
+
+### O dia a dia
 
 - **Mover:** arraste o cartão ou use o botão **Começar**, **Concluir** ou **Reabrir**. No celular, use os botões.
 - **Procedimento:** abra o cartão para ver como a empresa faz aquilo. O painel descobre pelo texto da tarefa. Se vier o errado, escreva a etiqueta certa no cartão.
@@ -101,14 +120,14 @@ Na aba **Quadro**, a equipe cria tarefas e acompanha o andamento de todos.
 - **Atualização:** o que os outros mudam aparece em até 10 segundos.
 - **Concluídas:** saem da tela depois de 30 dias, mas continuam guardadas em `dados/<empresa>/quadro.db`.
 
-Como a equipe usa uma senha só, o quadro não registra quem moveu cada cartão. **Quem faz** é um texto livre. Evite escrever dados pessoais de clientes nas tarefas.
+Como a equipe usa uma senha só, o quadro não registra quem moveu cada cartão. **Quem faz** é um texto livre. Evite escrever dados pessoais de clientes nas tarefas: na coluna **IA responde**, o texto do chamado vai para o serviço de IA.
 
 ## Quem pode o quê
 
 | | Gestor | Equipe |
 |---|---|---|
 | Perguntar e avisar que não ajudou | Sim | Sim |
-| Criar, editar e mover tarefas | Sim | Sim |
+| Criar, editar e mover tarefas, aprovar respostas da IA | Sim | Sim |
 | Apagar tarefas | Sim | Não |
 | Temas, planilha, aprendizado, chaves e configurações | Sim | Não |
 | Cadastrar empresa e liberar a rede | Só no computador do programa | Não |

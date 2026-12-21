@@ -11,9 +11,9 @@ from pathlib import Path
 
 import recorte
 
-COLUNAS = ("fazer", "fazendo", "feito")
+COLUNAS = ("fazer", "ia", "fazendo", "feito")
 DIAS_FEITO = 30  # os concluídos há mais tempo saem da tela, mas continuam guardados
-CAMPOS = ("id", "titulo", "descricao", "tags", "responsavel", "prazo", "coluna", "versao", "mudou")
+CAMPOS = ("id", "titulo", "descricao", "tags", "responsavel", "prazo", "coluna", "versao", "mudou", "situacao", "resposta", "aviso")
 
 
 class Quadro:
@@ -23,6 +23,10 @@ class Quadro:
         with closing(self._abrir()) as db, db:
             db.execute("""create table if not exists tarefas (id integer primary key autoincrement, titulo text, descricao text,
                 tags text, responsavel text, prazo text, coluna text, versao integer default 1, mudou real, ordem real)""")
+            existentes = {c[1] for c in db.execute("pragma table_info(tarefas)")}
+            for coluna in ("situacao", "resposta", "aviso"):  # quadros criados antes da coluna da IA
+                if coluna not in existentes:
+                    db.execute(f"alter table tarefas add column {coluna} text not null default ''")
 
     def _abrir(self):
         return sqlite3.connect(self.caminho, timeout=10)
@@ -39,8 +43,8 @@ class Quadro:
 
     def criar(self, dados):
         with closing(self._abrir()) as db, db:
-            cursor = db.execute("""insert into tarefas (titulo, descricao, tags, responsavel, prazo, coluna, mudou, ordem)
-                values (:titulo, :descricao, :tags, :responsavel, :prazo, :coluna, :agora,
+            cursor = db.execute("""insert into tarefas (titulo, descricao, tags, responsavel, prazo, coluna, mudou, situacao, ordem)
+                values (:titulo, :descricao, :tags, :responsavel, :prazo, :coluna, :agora, case :coluna when 'ia' then 'pendente' else '' end,
                         (select coalesce(max(ordem), 0) + 1 from tarefas where coluna = :coluna))""",
                 {**dados, "tags": json.dumps(dados["tags"], ensure_ascii=False), "agora": time.time()})
             return cursor.lastrowid
@@ -48,9 +52,34 @@ class Quadro:
     def editar(self, identificador, versao, dados):
         """False se outra pessoa mudou ou apagou o cartão desde que ele foi aberto."""
         with closing(self._abrir()) as db, db:
-            return db.execute("""update tarefas set titulo = :titulo, descricao = :descricao, tags = :tags, responsavel = :responsavel,
+            # Mudou o chamado? A resposta antiga não serve mais, e a IA responde de novo
+            return db.execute("""update tarefas set
+                situacao = case when coluna = 'ia' and (titulo <> :titulo or descricao <> :descricao or tags <> :tags) then 'pendente' else situacao end,
+                resposta = coalesce(:resposta, resposta), titulo = :titulo, descricao = :descricao, tags = :tags, responsavel = :responsavel,
                 prazo = :prazo, versao = versao + 1 where id = :id and versao = :versao""",
-                {**dados, "tags": json.dumps(dados["tags"], ensure_ascii=False), "id": identificador, "versao": versao}).rowcount > 0
+                {"resposta": None, **dados, "tags": json.dumps(dados["tags"], ensure_ascii=False), "id": identificador, "versao": versao}).rowcount > 0
+
+    # --------------------------------------------------- a coluna da IA
+    def pendente(self):
+        """O próximo chamado que a IA precisa responder."""
+        with closing(self._abrir()) as db:
+            linha = db.execute("select id, titulo, descricao, tags, versao from tarefas where coluna = 'ia' and situacao = 'pendente' order by mudou, id limit 1").fetchone()
+        return {**dict(zip(("id", "titulo", "descricao", "tags", "versao"), linha)), "tags": json.loads(linha[3])} if linha else None
+
+    def responder(self, tarefa, situacao, resposta, aviso):
+        """Só grava se ninguém mexeu no chamado enquanto a IA escrevia."""
+        with closing(self._abrir()) as db, db:
+            db.execute("""update tarefas set situacao = ?, resposta = ?, aviso = ?, versao = versao + 1
+                where id = ? and versao = ? and coluna = 'ia' and situacao = 'pendente'""", (situacao, resposta, aviso, tarefa["id"], tarefa["versao"]))
+
+    def refazer(self, identificador):
+        with closing(self._abrir()) as db, db:
+            return db.execute("update tarefas set situacao = 'pendente', versao = versao + 1 where id = ? and coluna = 'ia'", (identificador,)).rowcount > 0
+
+    def ler(self, identificador):
+        with closing(self._abrir()) as db:
+            linha = db.execute(f"select {', '.join(CAMPOS)} from tarefas where id = ?", (identificador,)).fetchone()
+        return {**dict(zip(CAMPOS, linha)), "tags": json.loads(linha[3])} if linha else None
 
     def mover(self, identificador, coluna, antes=None):
         """Põe o cartão antes de outro ou, sem dizer qual, no fim da coluna. False se ele não existe mais."""
@@ -63,7 +92,9 @@ class Quadro:
             ordem.insert(ordem.index(antes) if antes in ordem else len(ordem), identificador)
             db.executemany("update tarefas set ordem = ? where id = ?", [(n, i) for n, i in enumerate(ordem, 1)])
             if atual[0] != coluna:
-                db.execute("update tarefas set coluna = ?, mudou = ? where id = ?", (coluna, time.time(), identificador))
+                db.execute("""update tarefas set versao = versao + (:coluna = 'ia' or situacao = 'pendente'), mudou = :agora, coluna = :coluna,
+                    situacao = case when :coluna = 'ia' then 'pendente' when situacao = 'pendente' then '' else situacao end where id = :id""",
+                    {"coluna": coluna, "agora": time.time(), "id": identificador})
             return True
 
     def apagar(self, identificador):

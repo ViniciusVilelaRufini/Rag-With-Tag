@@ -13,6 +13,7 @@ import os
 import re
 import secrets
 import shutil
+import sys
 import threading
 import time
 from collections import Counter
@@ -83,6 +84,7 @@ class Empresa:
         self.quadro = Quadro(self.dados / "quadro.db")
         self.arquivo_config = self.dados / "config.json"
         self.trava = threading.RLock()
+        self.respondendo = threading.Lock()
         self.achados = (None, {})  # procedimento de cada cartão, enquanto nem o tema nem o cartão mudam
         self.config = {"empresa": slug, "ramo": "", "senhas": {}, "ia": {}, "chaves": [], "fontes": [], "aprender": True}
         if self.arquivo_config.exists():
@@ -524,7 +526,7 @@ class Empresa:
             t["temas"] = [{"titulo": x["titulo"], "tags": x["tags"], "conteudo": recorte.sem_ligacoes(x["conteudo"])} for x in temas]
             t["etiquetas"] = t["tags"] or list(dict.fromkeys(tag for x in temas for tag in x["tags"]))
         self.achados = (marca, lembrados)
-        return {"tarefas": tarefas, "antigas": antigas, "etiquetas": recorte.etiquetas(acervo)}
+        return {"tarefas": tarefas, "antigas": antigas, "etiquetas": recorte.etiquetas(acervo), "tem_ia": bool(self.config["ia"].get("modelo"))}
 
     def salvar_tarefa(self, d):
         dados = {
@@ -540,10 +542,13 @@ class Empresa:
                 date.fromisoformat(dados["prazo"])
             except ValueError:
                 raise Recusado(400, "Confira a data do prazo.") from None
+        if isinstance(d.get("resposta"), str):
+            dados["resposta"] = d["resposta"].strip()[:8000]
         if not d.get("id"):
             self.quadro.criar(dados)
         elif not self.quadro.editar(d["id"], d.get("versao"), dados):
             raise Recusado(409, "Este cartão foi alterado ou apagado por outra pessoa agora há pouco. Copie o seu texto, feche e abra o cartão de novo.")
+        self.chamar_ia()
         return self.ver_quadro()
 
     def mover_tarefa(self, d):
@@ -551,6 +556,66 @@ class Empresa:
             raise Recusado(400, "Coluna desconhecida.")
         if not self.quadro.mover(d.get("id"), d["coluna"], d.get("antes")):
             raise Recusado(404, "Este cartão já foi apagado.")
+        self.chamar_ia()
+        return self.ver_quadro()
+
+    # ------------------------------------------- a IA responde os chamados
+    def chamar_ia(self):
+        """Responde em segundo plano, um chamado por vez: ninguém fica esperando e o gasto não dispara."""
+        if self.quadro.pendente() and not self.respondendo.locked():
+            threading.Thread(target=self._responder_pendentes, daemon=True).start()
+
+    def _responder_pendentes(self):
+        if not self.respondendo.acquire(blocking=False):
+            return
+        try:
+            while tarefa := self.quadro.pendente():
+                try:
+                    saida = self._responder_chamado(tarefa)
+                except modelos.ErroDoModelo as erro:
+                    saida = ("erro", "", f"A IA não respondeu: {erro}")
+                except Exception as erro:  # noqa: BLE001 - um chamado com problema não pode travar a fila
+                    print(f"Erro ao responder o chamado {tarefa['id']}: {erro!r}", file=sys.stderr)
+                    saida = ("erro", "", "Algo deu errado ao responder. Tente de novo.")
+                self.quadro.responder(tarefa, *saida)
+        finally:
+            self.respondendo.release()
+        self.chamar_ia()  # um chamado pode ter chegado bem na hora em que a fila acabou
+
+    def _responder_chamado(self, tarefa):
+        """(situação, resposta, aviso). A IA recebe só os procedimentos que valem para o chamado."""
+        acervo, ia = recorte.carregar(self.pasta), self.config["ia"]
+        texto = f"{tarefa['titulo']}\n{tarefa['descricao']}".strip()[:4000]
+        modelo = (lambda prompt: modelos.completar(ia, prompt)) if ia.get("modelo") else None
+        temas = procedimentos(acervo, tarefa)
+        if temas:
+            r = recorte.responder(temas, texto, modelo, sorted({tag for t in temas for tag in t["tags"]}))
+        else:
+            r = recorte.responder(acervo, texto, modelo, tarefa["tags"] or None)
+        boa = r["situacao"] in ("respondida", "procedimento")
+        self.historico.registrar(boa, tokens(r["prompt"]), tokens(recorte.montar_prompt(texto, recorte.ativos(acervo))))
+        if not boa:
+            self.historico.lacuna(tarefa["titulo"], "sem tema" if r["situacao"] == "recusada" else "tema incompleto")
+            return r["situacao"], "", "Nenhum tema do caderno cobre este chamado." if r["situacao"] == "recusada" else "O tema encontrado não responde a este chamado."
+        if r["situacao"] == "procedimento":
+            return "procedimento", "\n\n".join(f"{t['titulo']}\n{recorte.sem_ligacoes(t['conteudo'])}" for t in r["temas"]), ""
+        return "respondida", r["resposta"], ""
+
+    def refazer_resposta(self, d):
+        if not self.quadro.refazer(d.get("id")):
+            raise Recusado(404, "Este cartão não está mais na coluna da IA.")
+        self.chamar_ia()
+        return self.ver_quadro()
+
+    def aprovar_resposta(self, d, quem):
+        """Uma pessoa conferiu: o chamado termina, e a confirmação também ensina o sistema."""
+        tarefa = self.quadro.ler(d.get("id"))
+        if not tarefa or tarefa["coluna"] != "ia" or tarefa["situacao"] not in ("respondida", "procedimento") or tarefa["versao"] != d.get("versao"):
+            raise Recusado(409, "Este chamado mudou agora há pouco. Confira a resposta de novo.")
+        self.quadro.mover(tarefa["id"], "feito")
+        temas = procedimentos(recorte.carregar(self.pasta), tarefa)
+        if len(temas) == 1:
+            self.confirmar(tarefa["titulo"], temas[0]["arquivo"], quem)
         return self.ver_quadro()
 
     def apagar_tarefa(self, d):

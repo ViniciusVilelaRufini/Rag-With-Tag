@@ -385,6 +385,8 @@ ROTAS = {
     ("GET", "/api/quadro"): ("equipe", lambda p, _: p.empresa.ver_quadro()),
     ("POST", "/api/tarefa"): ("equipe", lambda p, d: p.empresa.salvar_tarefa(d)),
     ("POST", "/api/mover"): ("equipe", lambda p, d: p.empresa.mover_tarefa(d)),
+    ("POST", "/api/refazer-resposta"): ("equipe", lambda p, d: p.empresa.refazer_resposta(d)),
+    ("POST", "/api/aprovar-resposta"): ("equipe", lambda p, d: p.empresa.aprovar_resposta(d, p.quem)),
     ("POST", "/api/apagar-tarefa"): ("gestor", lambda p, d: p.empresa.apagar_tarefa(d)),
     ("POST", "/api/nao-ajudou"): ("equipe", Pedido.r_nao_ajudou),
     ("GET", "/api/temas"): ("gestor", lambda p, _: p.empresa.temas()),
@@ -477,6 +479,7 @@ def manter_atualizado(central):
     while True:
         for empresa in list(central.empresas.values()):
             try:
+                empresa.chamar_ia()  # o que ficou pela metade se o programa foi fechado
                 empresa.atualizar_vencidas()
             except Exception as erro:  # noqa: BLE001 - uma empresa com problema não para as outras
                 print(f"Erro ao atualizar {empresa.slug}: {erro!r}", file=sys.stderr)

@@ -5,9 +5,11 @@ import io
 import json
 import os
 import shutil
+import sqlite3
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -21,6 +23,7 @@ import fontes  # noqa: E402
 import modelos  # noqa: E402
 import painel  # noqa: E402
 import planilha  # noqa: E402
+import quadro  # noqa: E402
 import recorte  # noqa: E402
 from empresas import Central  # noqa: E402
 
@@ -633,6 +636,85 @@ class QuadroDeTarefas(ComPainel):
         with mock.patch("quadro.time.time", return_value=t["mudou"] + 40 * 86400):
             r = self.empresa.ver_quadro()
         self.assertEqual((r["tarefas"], r["antigas"]), ([], 1))
+
+
+class IaRespondeChamado(ComPainel):
+    def setUp(self):
+        super().setUp()
+        self.empresa = self.criar()
+        self.empresa.config["ia"] = {"provedor": "openai", "modelo": "m"}
+
+    def chamado(self, titulo, **k):
+        """Cria direto na coluna da IA e espera a resposta."""
+        self.assertEqual(self.pedir("/api/tarefa", {"titulo": titulo, "coluna": "ia", **k})[0], 200)
+        return self.esperar(titulo)
+
+    def esperar(self, titulo):
+        for _ in range(200):
+            t = next(t for t in self.pedir("/api/quadro")[1]["tarefas"] if t["titulo"] == titulo)
+            if t["situacao"] != "pendente":
+                return t
+            time.sleep(0.02)
+        self.fail("a IA não respondeu")
+
+    def test_responde_so_com_o_procedimento_do_chamado(self):
+        enviados = []
+        with mock.patch.object(modelos, "completar", side_effect=lambda c, p, a=(): enviados.append(p) or "Leve a carteirinha."):
+            t = self.chamado("Aceitam plano de saúde?", descricao="Cliente Ana")
+        self.assertEqual((t["coluna"], t["situacao"], t["resposta"]), ("ia", "respondida", "Leve a carteirinha."))
+        self.assertEqual((len(enviados), "carteirinha" in enviados[0], "Cliente Ana" in enviados[0], "reembolso" in enviados[0]), (1, True, True, False))
+        self.assertEqual(self.pedir("/api/aprovar-resposta", {"id": t["id"], "versao": 0})[0], 409)
+        self.assertEqual(self.pedir("/api/aprovar-resposta", {"id": t["id"], "versao": t["versao"]})[1]["tarefas"][0]["coluna"], "feito")
+
+    def test_sem_tema_nao_inventa_e_avisa_o_gestor(self):
+        with mock.patch.object(modelos, "completar", return_value="NENHUMA") as ia:
+            t = self.chamado("Trocar a lâmpada")
+        self.assertEqual((t["situacao"], t["resposta"], ia.call_count), ("recusada", "", 1))
+        self.assertEqual(self.pedir("/api/aprovar-resposta", {"id": t["id"], "versao": t["versao"]})[0], 409)
+        self.assertEqual([x["pergunta"] for x in self.pedir("/api/lacunas")[1]["lacunas"]], ["Trocar a lâmpada"])
+
+    def test_sem_ia_mostra_o_procedimento(self):
+        self.empresa.config["ia"] = {}
+        t = self.chamado("Pagar reembolso")
+        self.assertEqual((t["situacao"], "30 dias" in t["resposta"]), ("procedimento", True))
+
+    def test_erro_da_ia_pode_tentar_de_novo(self):
+        with mock.patch.object(modelos, "completar", side_effect=modelos.ErroDoModelo("fora do ar")):
+            t = self.chamado("Pagar reembolso")
+        self.assertEqual((t["situacao"], "fora do ar" in t["aviso"]), ("erro", True))
+        with mock.patch.object(modelos, "completar", return_value="Em 30 dias."):
+            self.pedir("/api/refazer-resposta", {"id": t["id"]})
+            self.assertEqual(self.esperar("Pagar reembolso")["resposta"], "Em 30 dias.")
+
+    def test_resposta_atrasada_nao_vale_para_chamado_que_mudou(self):
+        comecou, liberar, respostas = threading.Event(), threading.Event(), iter(["velha", "nova"])
+
+        def lenta(c, p, a=()):
+            comecou.set()
+            liberar.wait(5)
+            return next(respostas)
+        with mock.patch.object(modelos, "completar", side_effect=lenta):
+            t = next(x for x in self.pedir("/api/tarefa", {"titulo": "Pagar reembolso", "coluna": "ia"})[1]["tarefas"])
+            comecou.wait(5)
+            self.assertEqual(self.pedir("/api/tarefa", {**t, "etiquetas": "", "titulo": "Pagar reembolso da nota 7"})[0], 200)
+            liberar.set()
+            self.assertEqual(self.esperar("Pagar reembolso da nota 7")["resposta"], "nova")
+
+    def test_pessoa_ajusta_a_resposta_e_a_equipe_assume(self):
+        with mock.patch.object(modelos, "completar", return_value="rascunho") as ia:
+            t = self.chamado("Pagar reembolso")
+            r = self.pedir("/api/tarefa", {**t, "etiquetas": "", "resposta": "ajustada"})[1]["tarefas"][0]
+            self.assertEqual((r["resposta"], r["situacao"]), ("ajustada", "respondida"))
+            r = self.pedir("/api/mover", {"id": t["id"], "coluna": "fazendo"})[1]["tarefas"][0]
+            self.assertEqual((r["coluna"], r["resposta"], ia.call_count), ("fazendo", "ajustada", 1))
+
+    def test_quadro_antigo_ganha_a_coluna(self):
+        caminho = self.dir / "antigo.db"
+        with contextlib.closing(sqlite3.connect(caminho)) as db, db:
+            db.execute("""create table tarefas (id integer primary key autoincrement, titulo text, descricao text, tags text, responsavel text,
+                prazo text, coluna text, versao integer default 1, mudou real, ordem real)""")
+            db.execute("insert into tarefas (titulo, descricao, tags, responsavel, prazo, coluna, mudou, ordem) values ('a', '', '[]', '', '', 'fazer', 1, 1)")
+        self.assertEqual(quadro.Quadro(caminho).listar()[0][0]["situacao"], "")
 
 
 class Aprende(ComPainel):

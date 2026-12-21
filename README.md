@@ -61,7 +61,7 @@ Quando a pergunta não encontra resposta, a pessoa aponta o tema certo. Depois d
 
 ## Quadro de tarefas
 
-A aba **Quadro** é um Kanban da equipe: A fazer, Fazendo e Feito. Cada cartão mostra o procedimento da empresa que vale para aquela tarefa, encontrado pela etiqueta, sem IA e sem custo. [Como usar](docs/usar-o-painel.md#quadro-de-tarefas).
+A aba **Quadro** é um Kanban da equipe: A fazer, **IA responde**, Fazendo e Feito. Na coluna da IA, o chamado recebe uma resposta tirada só do procedimento da empresa, e uma pessoa aprova. Cada cartão mostra o procedimento da empresa que vale para aquela tarefa, encontrado pela etiqueta, sem IA e sem custo. [Como usar](docs/usar-o-painel.md#quadro-de-tarefas).
 
 ![Quadro com tarefas em três colunas](docs/imagens/quadro.png)
 

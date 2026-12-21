@@ -116,7 +116,7 @@ main.larga { max-width:1240px }
 .secao { margin:30px 0 8px } .sem-margem { margin-top:0 } .aprendida { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:12px 0; border-top:1.5px dashed var(--regua) } .cartao > .aprendida:first-child { border-top:0; padding-top:0 } label + .aprendida { margin-top:16px } .aprendida .tag { margin:0 4px 0 0 }
 .mudancas { max-height:300px; overflow:auto; margin:10px 0; padding-left:20px }
 /* o quadro */
-.quadro { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; align-items:start; margin-top:18px }
+.quadro { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; align-items:start; margin-top:18px }
 .coluna { min-height:220px; padding:12px; border:2px solid var(--tinta); border-radius:10px; background:var(--movel) }
 .coluna.alvo { outline:3px dashed var(--azul); outline-offset:-7px }
 .coluna > h2 { display:flex; justify-content:space-between; align-items:baseline; margin:0 4px 10px } .coluna > h2 span { font:500 15px var(--mono); color:var(--tinta2) }
@@ -132,6 +132,10 @@ dialog { width:min(620px,calc(100vw - 24px)); max-height:calc(100vh - 24px); ove
 dialog::backdrop { background:rgba(11,13,16,.6) }
 .par { display:grid; grid-template-columns:1fr 1fr; gap:0 14px }
 .guia { margin-top:20px; padding:16px; border:1.5px solid var(--azul); border-radius:8px; background:var(--azul-claro) } .guia .texto { margin-top:6px } .guia section + section { margin-top:14px }
+.coluna.ia { border-color:var(--azul) } .coluna.ia > h2 { color:var(--azul) }
+.resposta { margin-top:10px; padding:10px 12px; border:1.5px solid var(--azul); border-radius:6px; background:var(--azul-claro); font-size:15px; line-height:1.45 } .resposta .texto { display:-webkit-box; -webkit-line-clamp:6; -webkit-box-orient:vertical; overflow:hidden }
+.tarefa .recusa { color:var(--laranja-texto) } .pensando { animation:pensar 1.4s ease-in-out infinite } @keyframes pensar { 50% { opacity:.45 } } @media (prefers-reduced-motion:reduce) { .pensando { animation:none } }
+@media (max-width:1080px) { .quadro { grid-template-columns:repeat(2,minmax(0,1fr)) } }
 @media (max-width:760px) { .quadro { grid-template-columns:1fr } .coluna { min-height:0 } .par { grid-template-columns:1fr } }
 /* a pergunta e as gavetas */
 .duvida { margin:0 0 clamp(14px,1.8vw,22px); font-size:clamp(44px,5.4vw,68px); line-height:1 }
@@ -189,7 +193,7 @@ function el(nome, props = {}, ...filhos) {
     else if (k in e && k !== "list") e[k] = v;
     else e.setAttribute(k, v);
   }
-  e.append(...filhos.flat().filter((f) => f !== null && f !== undefined && f !== false));
+  e.append(...filhos.flat(Infinity).filter((f) => f !== null && f !== undefined && f !== false));
   return e;
 }
 async function api(caminho, corpo) {
@@ -283,7 +287,7 @@ async function ir(nome, ...dados) {
   try {
     const partes = await TELAS[nome](...dados);
     if (atual !== nome) return;
-    $("tela").classList.toggle("larga", nome === "Temas");
+    $("tela").classList.toggle("larga", nome === "Temas" || nome === "Quadro");
     $("tela").replaceChildren(...partes.filter(Boolean)); scrollTo(0, 0);
     ($("tela").querySelector("[data-foco]") || $("tela")).focus({ preventScroll: true });
   } catch (e) { if (atual === nome && estado.papel) $("tela").replaceChildren(aviso(e.message)); }
@@ -399,7 +403,7 @@ function resposta(pergunta, r, mostrar) {
   return [el("article", { className: "ficha" }, r.aviso && aviso(r.aviso), corpo, el("div", { className: "botoes" }, copiarBotao, serviu, ajudou), recado, porque)];
 }
 
-const COLUNAS = { fazer: "A fazer", fazendo: "Fazendo", feito: "Feito" };
+const COLUNAS = { fazer: "A fazer", ia: "IA responde", fazendo: "Fazendo", feito: "Feito" };
 async function telaQuadro() {
   let dados = await api("quadro"), levando = null;
   const quadro = el("div", { className: "quadro" }), recado = el("div"), janela = el("dialog", {}), busca = el("input", { type: "search", "aria-label": "Procurar no quadro", placeholder: "Procurar por tarefa, etiqueta ou pessoa" });
@@ -410,15 +414,19 @@ async function telaQuadro() {
     try { receber(await api("mover", { id, coluna, antes })); } catch (e) { recado.replaceChildren(aviso(e.message)); atualizar(); }
   }
   function cartao(t) {
-    const proxima = { fazer: ["fazendo", "Começar"], fazendo: ["feito", "Concluir"], feito: ["fazendo", "Reabrir"] }[t.coluna];
+    const pronta = t.coluna === "ia" && ["respondida", "procedimento"].includes(t.situacao), falhou = t.coluna === "ia" && !pronta && t.situacao !== "pendente";
+    const passo = (rotulo, acao, classe = "") => { const b = el("button", { type: "button", className: classe, "aria-label": `${rotulo}: ${t.titulo}`, onclick: () => agir(b, recado, acao) }, rotulo); return b; };
+    const passos = { fazer: () => [passo("IA responde", () => mover(t.id, "ia")), passo("Começar", () => mover(t.id, "fazendo"))], fazendo: () => [passo("Concluir", () => mover(t.id, "feito"))], feito: () => [passo("Reabrir", () => mover(t.id, "fazendo"))],
+      ia: () => [pronta && passo("Aprovar", async () => receber(await api("aprovar-resposta", { id: t.id, versao: t.versao })), "principal"), falhou && passo("Tentar de novo", async () => receber(await api("refazer-resposta", { id: t.id }))), passo("Passar para a equipe", () => mover(t.id, "fazendo"))] }[t.coluna]().filter(Boolean);
     const c = el("article", { className: "tarefa", draggable: true, "data-id": t.id,
       ondragstart: (e) => { levando = t.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.titulo); c.classList.add("arrastando"); },
       ondragend: () => { levando = null; limpar(); c.classList.remove("arrastando"); } },
       el("h3", {}, el("button", { type: "button", onclick: () => abrir(t) }, t.titulo)), t.etiquetas.map((x) => el("span", { className: "tag" }, x)),
       t.responsavel || t.prazo ? el("p", { className: "suave" }, t.responsavel, t.responsavel && t.prazo ? " · " : "",
         t.prazo && el("span", { className: t.coluna !== "feito" && t.prazo < hoje() ? "atrasada" : "" }, (t.coluna !== "feito" && t.prazo < hoje() ? "atrasada, era " : "até ") + dia(t.prazo))) : null,
-      el("div", { className: "rodape" }, el("span", { className: "suave pequeno" }, t.temas.length ? "Tem procedimento" : "Sem procedimento"),
-        el("button", { type: "button", "aria-label": `${proxima[1]}: ${t.titulo}`, onclick: () => mover(t.id, proxima[0]) }, proxima[1])));
+      t.coluna === "ia" && t.situacao === "pendente" ? el("p", { className: "suave pensando" }, "Escrevendo a resposta…") : null,
+      pronta ? el("div", { className: "resposta" }, el("div", { className: "suave pequeno" }, t.situacao === "respondida" ? "Resposta da IA" : "Procedimento, sem IA"), md(t.resposta)) : null, falhou ? el("p", { className: "recusa" }, t.aviso) : null,
+      el("div", { className: "rodape" }, t.coluna === "ia" ? null : el("span", { className: "suave pequeno" }, t.temas.length ? "Tem procedimento" : "Sem procedimento"), passos));
     return c;
   }
   const limpar = () => quadro.querySelectorAll(".alvo,.aqui").forEach((x) => x.classList.remove("alvo", "aqui"));
@@ -429,11 +437,12 @@ async function telaQuadro() {
     const visiveis = dados.tarefas.filter((t) => simples([t.titulo, t.descricao, t.responsavel, ...t.etiquetas].join(" ")).includes(alvo));
     quadro.replaceChildren(...Object.entries(COLUNAS).map(([id, nome]) => {
       const cartoes = visiveis.filter((t) => t.coluna === id);
-      const coluna = el("section", { className: "coluna", "aria-label": nome,
+      const coluna = el("section", { className: "coluna" + (id === "ia" ? " ia" : ""), "aria-label": nome,
         ondragover: (e) => { if (!levando) return; e.preventDefault(); limpar(); coluna.classList.add("alvo"); abaixo(coluna, e.clientY)?.classList.add("aqui"); },
         ondrop: (e) => { if (!levando) return; e.preventDefault(); mover(levando, id, +abaixo(coluna, e.clientY)?.dataset.id || null); } },
         el("h2", {}, nome, el("span", {}, cartoes.length)), cartoes.map(cartao),
-        cartoes.length ? null : el("p", { className: "suave" }, alvo ? "Nada encontrado aqui." : { fazer: "Nenhuma tarefa esperando.", fazendo: "Ninguém começou nada ainda.", feito: "Nada concluído nos últimos 30 dias." }[id]),
+        cartoes.length ? null : el("p", { className: "suave" }, alvo ? "Nada encontrado aqui." : { fazer: "Nenhuma tarefa esperando.", ia: "Arraste um chamado para cá. A resposta sai do procedimento da empresa, e uma pessoa aprova.", fazendo: "Ninguém começou nada ainda.", feito: "Nada concluído nos últimos 30 dias." }[id]),
+        id === "ia" && !dados.tem_ia ? el("p", { className: "suave pequeno" }, "Sem uma IA ligada, a resposta é o próprio procedimento." + (gestor ? " Ligue uma em Configurações." : "")) : null,
         id === "feito" && dados.antigas ? el("p", { className: "suave pequeno" }, `Mais ${n(dados.antigas)} concluídas há mais de 30 dias.`) : null);
       return coluna;
     }));
@@ -446,14 +455,15 @@ async function telaQuadro() {
     const botao = el("button", { className: "principal" }, t ? "Salvar" : "Criar tarefa"), erro = el("div");
     const apagar = t && gestor && el("button", { type: "button", className: "contra", onclick: () => { if (!apagar.dataset.certeza) { apagar.dataset.certeza = 1; apagar.textContent = "Clique de novo para apagar"; return; }
       agir(apagar, erro, async () => { receber(await api("apagar-tarefa", { id: t.id })); janela.close(); }); } }, "Apagar");
+    const resposta = t?.resposta && t.situacao !== "pendente" ? el("textarea", { value: t.resposta, maxLength: 8000 }) : null, copiarResposta = resposta && el("button", { type: "button", onclick: async () => { try { await copiar(resposta.value); copiarResposta.textContent = "Copiada"; } catch (e) { erro.replaceChildren(aviso(e.message)); } } }, "Copiar resposta");
     const texto = t && [t.titulo, t.descricao].filter(Boolean).join(". ").slice(0, 2000);
     const guia = t && el("section", { className: "guia", "aria-label": "Procedimento da empresa" }, el("div", { className: "suave" }, t.temas.length ? "Como a empresa faz" : "Nenhum procedimento cadastrado para esta tarefa."),
       t.temas.map((x) => el("section", {}, el("h2", {}, x.titulo), md(x.conteudo))),
       t.temas.length ? el("div", { className: "acoes" }, el("button", { type: "button", onclick: () => { janela.close(); ir("Perguntar", texto); } }, "Perguntar sobre isto"))
         : gestor ? el("div", { className: "acoes" }, el("button", { type: "button", onclick: () => { janela.close(); ir("Temas", { pergunta: t.titulo }); } }, "Cadastrar um tema para isto")) : null);
     janela.replaceChildren(el("form", { onsubmit: (e) => { e.preventDefault(); agir(botao, erro, async () => {
-        receber(await api("tarefa", { id: t?.id, versao: t?.versao, titulo: titulo.value, descricao: descricao.value, etiquetas: etiquetas.value, responsavel: responsavel.value, prazo: prazo.value })); janela.close(); }); } },
-      el("h2", {}, t ? "Tarefa" : "Nova tarefa"), guia, campo("O que precisa ser feito?", titulo), campo("Detalhes", descricao),
+        receber(await api("tarefa", { id: t?.id, versao: t?.versao, titulo: titulo.value, descricao: descricao.value, etiquetas: etiquetas.value, responsavel: responsavel.value, prazo: prazo.value, resposta: resposta?.value })); janela.close(); }); } },
+      el("h2", {}, t ? "Tarefa" : "Nova tarefa"), resposta ? [campo("Resposta", resposta, "Confira e ajuste antes de enviar ao cliente. O painel não envia nada sozinho."), el("div", { className: "acoes" }, copiarResposta)] : null, guia, campo("O que precisa ser feito?", titulo), campo("Detalhes", descricao),
       el("div", { className: "par" }, el("div", {}, campo("Quem faz", responsavel)), el("div", {}, campo("Prazo", prazo))), pessoas,
       campo("Etiquetas", etiquetas, "Deixe vazio para o painel descobrir pelo texto." + (dados.etiquetas.length ? " Já usadas: " + dados.etiquetas.slice(0, 12).join(", ") : "")),
       el("div", { className: "linha acoes" }, botao, el("button", { type: "button", onclick: () => janela.close() }, "Fechar"), apagar), erro));
@@ -461,9 +471,10 @@ async function telaQuadro() {
   }
   // Mostra o que os outros mudaram, sem atrapalhar quem está arrastando ou escrevendo
   async function atualizar() { try { const novo = await api("quadro"); if (!levando && !janela.open && quadro.isConnected && JSON.stringify(novo) !== JSON.stringify(dados)) receber(novo); } catch { /* tenta de novo na próxima vez */ } }
-  const relogio = setInterval(() => { if (!quadro.isConnected) return clearInterval(relogio); if (!document.hidden && !levando && !janela.open) atualizar(); }, 10000);
+  let batidas = 0; // de 10 em 10 segundos; de 2 em 2 só enquanto a IA escreve
+  const relogio = setInterval(() => { if (!quadro.isConnected) return clearInterval(relogio); const escrevendo = dados.tarefas.some((t) => t.situacao === "pendente"); if ((++batidas % 5 === 0 || escrevendo) && !document.hidden && !levando && !janela.open) atualizar(); }, 2000);
   busca.addEventListener("input", desenhar); desenhar();
-  return [el("h1", {}, "Quadro"), el("p", { className: "suave" }, "Arraste os cartões ou use os botões. Cada um mostra como a empresa faz aquilo."),
+  return [el("h1", {}, "Quadro"), el("p", { className: "suave" }, "Arraste os cartões ou use os botões. Em “IA responde”, o chamado recebe uma resposta tirada do caderno da empresa."),
     el("div", { className: "linha" }, el("button", { className: "principal", onclick: () => abrir() }, "Nova tarefa"), busca), recado, quadro, janela];
 }
 
