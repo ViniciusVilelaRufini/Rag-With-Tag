@@ -2,9 +2,23 @@
 
 ## Primeira semana
 
-1. Apague os temas de exemplo e cadastre os 10 assuntos que a equipe mais pergunta. Já tem uma lista? Em **Temas → Planilha**, baixe o modelo, preencha no Excel e importe.
+1. Cadastre os 10 assuntos que a equipe mais pergunta. Já tem uma lista? Em **Temas → Planilha**, baixe o modelo, preencha no Excel e importe.
 2. Em **Configurações**, crie a senha da equipe e marque **Permitir acesso de outros computadores da rede**. O painel mostra o endereço para abrir nos outros computadores.
 3. Uma vez por semana, abra **Aprendizado** e crie os temas que faltam. A pergunta sai da lista quando o tema passa a respondê-la.
+
+## Os primeiros temas
+
+O caderno começa **vazio**. Em **Temas**, há três caminhos:
+
+- **Escrever um tema:** comece pela dúvida que a equipe mais tem.
+- **Importar uma planilha:** se a empresa já tem uma lista.
+- **Ver sugestões da minha área:** o painel usa o ramo que você escreveu no cadastro e mostra temas comuns nele. Marque só os que servem.
+
+As sugestões trazem perguntas, não respostas: "Até quando remarca sem custo?". Cada uma entra como **a preencher** e só vale depois que você escreve como a sua empresa faz.
+
+Há sugestões prontas para clínica, oficina, condomínio, loja, restaurante, escola, salão, academia, contabilidade, imobiliária, hotel, pet shop, tecnologia e obras. Para outros ramos, há temas gerais, e com uma IA ligada o painel também pede sugestões a ela. O ramo pode ser mudado em **Configurações**.
+
+Sua empresa foi criada em uma versão antiga e veio com exemplos? Em **Temas**, clique em **Retirar os exemplos**. O que você editou fica.
 
 ## Como escrever um bom tema
 
@@ -84,7 +98,7 @@ Na aba **Quadro**, a equipe cria tarefas e acompanha o andamento de todos.
 - **Mover:** arraste o cartão ou use o botão **Começar**, **Concluir** ou **Reabrir**. No celular, use os botões.
 - **Procedimento:** abra o cartão para ver como a empresa faz aquilo. O painel descobre pelo texto da tarefa. Se vier o errado, escreva a etiqueta certa no cartão.
 - **Sem procedimento?** O gestor cadastra o tema a partir do próprio cartão, e ele passa a aparecer nos outros parecidos.
-- **Atualização:** o que os outros mudam aparece em até 5 segundos.
+- **Atualização:** o que os outros mudam aparece em até 10 segundos.
 - **Concluídas:** saem da tela depois de 30 dias, mas continuam guardadas em `dados/<empresa>/quadro.db`.
 
 Como a equipe usa uma senha só, o quadro não registra quem moveu cada cartão. **Quem faz** é um texto livre. Evite escrever dados pessoais de clientes nas tarefas.

@@ -29,7 +29,8 @@ Você precisa de um computador com [Python 3.10 ou mais novo](https://www.python
 
 1. **Baixe:** em **Code → Download ZIP**, e extraia a pasta.
 2. **Abra:** dois cliques em **`Abrir painel.bat`** (Windows) ou **`abrir-painel.command`** (Mac: na primeira vez, botão direito → Abrir).
-3. **Cadastre a empresa** e a senha do gestor. O painel pergunta onde você vai usar e mostra o passo a passo.
+3. **Cadastre a empresa**, dizendo o ramo dela, e a senha do gestor. O caderno começa vazio: escreva os temas, importe uma planilha ou escolha entre as sugestões da sua área.
+4. Em **Onde usar**, veja como ligar ao Claude, ao ChatGPT ou ao seu CRM.
 
 ![Tela do painel respondendo a uma pergunta](docs/imagens/painel.png)
 
@@ -96,7 +97,7 @@ Para entender melhor: [conceito](docs/01-conceito.md), [funcionamento](docs/02-c
 |---|---|
 | `Abrir painel.bat`, `abrir-painel.command` | Abrem o painel |
 | `empresas/`, `dados/` | Os temas e as configurações de cada empresa, criados no primeiro uso. Ficam só no seu computador; o Git os ignora. |
-| `exemplo/` | Os temas de exemplo que toda empresa nova recebe |
+| `exemplo/` | Temas de demonstração, usados pelo `demo.py` e pelos testes |
 | `instalar.py` | Liga uma empresa ao Claude Desktop pelo terminal |
 | `sql/`, `integracoes/` | Para quem tem sistema próprio |
 | `programa/` | O código |

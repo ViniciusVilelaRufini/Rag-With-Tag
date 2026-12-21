@@ -4,6 +4,7 @@ import http.client
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -157,8 +158,12 @@ class ComPainel(unittest.TestCase):
         return r.status, json.loads(texto) if "json" in r.getheader("Content-Type") else texto
 
     def criar(self, nome="Clínica Alfa", senha="gestor-alfa"):
-        self.assertEqual(self.pedir("/api/criar", {"empresa": nome, "senha": senha})[0], 200)
-        return self.central.achar(nome)
+        """Uma empresa com os temas de demonstração. No uso real ela começa vazia."""
+        self.assertEqual(self.pedir("/api/criar", {"empresa": nome, "senha": senha, "ramo": "clínica"})[0], 200)
+        empresa = self.central.achar(nome)
+        for exemplo in (RAIZ / "exemplo").glob("*.md"):
+            shutil.copyfile(exemplo, empresa.pasta / exemplo.name)
+        return empresa
 
     def salvar(self, **k):
         return self.pedir("/api/temas", {"titulo": "Wi-Fi", "etiquetas": "internet", "palavras": "wifi", "conteudo": "No balcão.", **k})
@@ -733,6 +738,58 @@ class Aprende(ComPainel):
         self.criar("Clínica Beta", "gestor-beta")
         self.assertEqual(self.pedir("/api/lacunas")[1]["aprendizado"]["aprendidas"], [])
         self.assertEqual(self.pedir("/api/apontar", {"pergunta": self.PERGUNTA, "arquivo": self.arquivo})[0], 404)
+
+
+class PrimeirosTemas(ComPainel):
+    def setUp(self):
+        super().setUp()
+        self.pedir("/api/criar", {"empresa": "Sorriso", "senha": "gestor-123", "ramo": "clínica odontológica"})
+
+    def temas(self):
+        return self.pedir("/api/temas")[1]
+
+    def test_empresa_comeca_vazia_e_sugestao_nao_grava(self):
+        self.assertEqual((self.temas()["temas"], self.temas()["exemplos"]), ([], 0))
+        r = self.pedir("/api/sugestoes")[1]
+        self.assertEqual(r["area"], "Clínica e consultório")
+        self.assertGreater(len(r["especificos"]), 4)
+        self.assertEqual(self.temas()["temas"], [])
+        self.assertEqual(self.pedir("/api/perguntar", {"pergunta": "aceitam convênio?"})[1]["situacao"], "recusada")
+
+    def test_so_o_escolhido_vira_rascunho_e_so_vale_depois_de_escrito(self):
+        escolhido = next(t for t in self.pedir("/api/sugestoes")[1]["especificos"] if t["titulo"] == "Convênios aceitos")
+        r = self.pedir("/api/rascunhos", {"temas": [escolhido]})[1]["temas"]
+        self.assertEqual([(t["titulo"], t["status"], t["rascunho"]) for t in r], [("Convênios aceitos", "INATIVO", True)])
+        self.assertEqual(self.pedir("/api/perguntar", {"pergunta": "aceitam convênio?"})[1]["situacao"], "recusada")
+        self.assertNotIn("Convênios aceitos", [t["titulo"] for t in self.pedir("/api/sugestoes")[1]["especificos"]])
+        salvar = {**r[0], "etiquetas": "convenio", "palavras": "plano", "status": "ATIVO"}
+        self.assertEqual(self.pedir("/api/temas", salvar)[0], 400)  # ainda com as perguntas
+        r = self.pedir("/api/temas", {**salvar, "conteudo": "Aceitamos Sorria Mais."})[1]["temas"][0]
+        self.assertEqual((r["status"], r["rascunho"]), ("ATIVO", False))
+        self.assertEqual(self.pedir("/api/perguntar", {"pergunta": "aceitam plano?"})[1]["temas"][0]["conteudo"], "Aceitamos Sorria Mais.")
+
+    def test_ramo_desconhecido_recebe_os_gerais_e_pode_mudar(self):
+        r = self.pedir("/api/ramo", {"ramo": "fábrica de velas"})[1]
+        self.assertEqual((r["area"], r["especificos"], len(r["gerais"]) > 3), ("", [], True))
+        self.assertEqual(self.pedir("/api/ramo", {"ramo": "  "})[0], 400)
+
+    def test_sugestoes_da_ia(self):
+        self.assertEqual(self.pedir("/api/sugestoes-ia", {})[0], 400)
+        self.central.achar("Sorriso").config["ia"] = {"provedor": "openai", "modelo": "m"}
+        boa = 'Claro!\n```json\n[{"titulo": "Clareamento", "etiquetas": "Tratamento", "palavras": ["dente branco"], "perguntas": ["Quanto dura?"]}, {"titulo": "sem perguntas"}, 7]\n```'
+        with mock.patch.object(modelos, "completar", side_effect=[boa, "não sei"]):
+            r = self.pedir("/api/sugestoes-ia", {})[1]
+            self.assertEqual([(t["titulo"], t["palavras"]) for t in r["especificos"]], [("Clareamento", "dente branco")])
+            self.assertEqual(self.pedir("/api/sugestoes-ia", {})[0], 502)
+
+    def test_retirar_exemplos_poupa_o_que_a_empresa_escreveu(self):
+        empresa = self.central.achar("Sorriso")
+        for exemplo in (RAIZ / "exemplo").glob("*.md"):
+            shutil.copyfile(exemplo, empresa.pasta / exemplo.name)
+        editado = next(t for t in self.temas()["temas"] if t["titulo"] == "Remarcação")
+        self.pedir("/api/temas", {**editado, "etiquetas": "agenda", "palavras": "x", "conteudo": "A regra da Sorriso."})
+        self.assertEqual(self.temas()["exemplos"], 4)
+        self.assertEqual([t["titulo"] for t in self.pedir("/api/remover-exemplos", {})[1]["temas"]], ["Remarcação"])
 
 
 class Instalador(unittest.TestCase):

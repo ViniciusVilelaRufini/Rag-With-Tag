@@ -251,7 +251,7 @@ class Pedido(BaseHTTPRequestHandler):
         with central.trava:
             if central.empresas and self.papel != "gestor":
                 raise Recusado(403, "Entre como gestor para cadastrar outra empresa.")
-            nova = central.criar(d.get("empresa"), str(d.get("senha") or ""))
+            nova = central.criar(d.get("empresa"), str(d.get("senha") or ""), d.get("ramo"))
         self._sessao(central.abrir_sessao(nova, "gestor"))
 
     def r_entrar(self, d):
@@ -360,7 +360,7 @@ class Pedido(BaseHTTPRequestHandler):
             if central.achar(nome) not in (None, empresa):
                 raise Recusado(409, "Já existe uma empresa com este nome.")
             empresa.definir_senhas(gestor, equipe)
-            empresa.config["empresa"] = nome
+            empresa.config["empresa"], empresa.config["ramo"] = nome, uma_linha(d.get("ramo", empresa.config["ramo"]), 120)
             empresa.salvar_config()
             central.geral["rede"] = rede
             central.salvar_geral()
@@ -389,6 +389,11 @@ ROTAS = {
     ("POST", "/api/nao-ajudou"): ("equipe", Pedido.r_nao_ajudou),
     ("GET", "/api/temas"): ("gestor", lambda p, _: p.empresa.temas()),
     ("POST", "/api/temas"): ("gestor", lambda p, d: p.empresa.salvar_tema(d)),
+    ("GET", "/api/sugestoes"): ("gestor", lambda p, _: p.empresa.sugerir()),
+    ("POST", "/api/sugestoes-ia"): ("gestor", lambda p, _: p.empresa.sugerir(com_ia=True)),
+    ("POST", "/api/ramo"): ("gestor", lambda p, d: p.empresa.salvar_ramo(d)),
+    ("POST", "/api/rascunhos"): ("gestor", lambda p, d: p.empresa.criar_rascunhos(d)),
+    ("POST", "/api/remover-exemplos"): ("gestor", lambda p, _: p.empresa.remover_exemplos()),
     ("POST", "/api/versoes"): ("gestor", lambda p, d: p.empresa.versoes(d)),
     ("POST", "/api/apagar"): ("gestor", lambda p, d: p.empresa.apagar_tema(d)),
     ("POST", "/api/ajudou"): ("equipe", Pedido.r_ajudou),

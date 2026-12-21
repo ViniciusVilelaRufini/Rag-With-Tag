@@ -35,7 +35,8 @@ try:
             return json.load(r)
 
     painel = {"X-Painel": "1"}
-    pedir("8765/api/criar", {"empresa": "Clínica São João", "senha": "senha-de-teste"}, **painel)
+    pedir("8765/api/criar", {"empresa": "Clínica São João", "senha": "senha-de-teste", "ramo": "clínica"}, **painel)
+    pedir("8765/api/temas", {"titulo": "Documentos para convênio", "etiquetas": "convênio", "palavras": "plano de saúde", "conteudo": "Levar carteirinha."}, **painel)
     chave = pedir("8765/api/chave", {"nome": "CRM"}, **painel)["chave"]
     for porta in ("8765", "8766"):
         r = pedir(porta + "/v1/perguntar", {"pergunta": "Aceitam plano de saúde?"}, urllib.request.urlopen, Authorization="Bearer " + chave)
