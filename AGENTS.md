@@ -7,6 +7,6 @@
 **A pessoa quer mudar o código:**
 - O programa usa só a biblioteca padrão do Python. A exceção é o conector (`programa/requirements.txt`).
 - Testes: `python -m unittest discover programa`, `python demo.py` e `node integracoes/teste.mjs`.
-- Mudou algo em `programa/padroes` ou nos textos de `ia/`? Rode `python programa/gerar_ia.py`.
+- Mudou algo em `programa/padroes`, `programa/recorte.py`, `ia/skill` ou nos textos de `ia/`? Rode `python programa/gerar_ia.py`.
 - `empresas/` e `dados/` têm os temas, as senhas e as chaves de quem usa. Nunca envie ao Git.
 - Tema pronto cita a fonte. Não invente prazo, valor nem artigo de lei.

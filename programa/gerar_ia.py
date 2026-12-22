@@ -2,9 +2,11 @@
 
   python programa/gerar_ia.py
 
-Rode depois de mudar algo em programa/padroes, ia/roteiro.md ou ia/criar-temas.md. Os testes avisam se esquecer.
+Rode depois de mudar algo em programa/padroes, programa/recorte.py ou nos textos de ia/. Os testes avisam se esquecer.
 """
+import re
 import sys
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -66,7 +68,26 @@ def gerar():
     return saida
 
 
+def conteudo_da_skill():
+    """A skill do Claude: o buscador e os temas prontos. Nunca entra nada de empresas/."""
+    ler = lambda p: (recorte.RAIZ / p).read_text(encoding="utf-8")  # noqa: E731
+    saida = {"SKILL.md": ler("ia/skill/SKILL.md"), "scripts/buscar.py": ler("ia/skill/buscar.py"), "scripts/recorte.py": ler("programa/recorte.py"),
+             "LICENSE": ler("LICENSE"), "CREDITOS.md": ler("programa/padroes/CREDITOS.md"), "temas/empresa/LEIA-ME.txt": "Os temas da sua empresa ficam aqui.\n"}
+    slug = lambda t: re.sub(r"[^a-z0-9]+", "-", recorte.sem_acento(t).lower()).strip("-")  # noqa: E731
+    for pacote in sorted((recorte.RAIZ / "programa" / "padroes").iterdir()):
+        for t in recorte.carregar(pacote) if pacote.is_dir() else ():
+            saida[f"temas/{slug(pacote.name)}/{slug(t['titulo'])}.md"] = recorte.escrever_nota(t, slug(t["titulo"]))
+    return saida
+
+
+def gravar_skill(destino):
+    with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as z:
+        for nome_do_arquivo, texto in sorted(conteudo_da_skill().items()):
+            z.writestr(zipfile.ZipInfo("rag-with-tag/" + nome_do_arquivo, (2026, 1, 1, 0, 0, 0)), texto.encode(), zipfile.ZIP_DEFLATED)
+
+
 if __name__ == "__main__":
+    gravar_skill(PASTA / "rag-with-tag.skill")
     for caminho, texto in gerar().items():
         (recorte.RAIZ / caminho).write_text(texto, encoding="utf-8", newline="\n")
         print(caminho)

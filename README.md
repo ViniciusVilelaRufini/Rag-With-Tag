@@ -21,6 +21,8 @@ Depois, é só pedir. Por exemplo:
 - "Para que serve a calculadora da reforma tributária da Receita?"
 - "Crie os temas da minha empresa. É uma oficina."
 
+**Usa o Claude? Dá para deixar fixo.** [Baixe a skill](https://github.com/ViniciusVilelaRufini/Rag-With-Tag/raw/main/ia/rag-with-tag.skill) e adicione na sua conta, se o seu plano permitir. Ela vem vazia para os temas da sua empresa, e os de LGPD e da Receita são opcionais.
+
 **A IA não abriu nenhum dos dois?** [Baixe o arquivo único](https://github.com/ViniciusVilelaRufini/Rag-With-Tag/raw/main/ia/tudo.md) e anexe na conversa. **Vai usar sempre?** Coloque esse arquivo em um [Projeto](docs/04-chatgpt-e-claude.md#a-projeto-sem-programar).
 
 ### Para o assistente de IA
@@ -29,6 +31,7 @@ Os temas ficam em gavetas, uma por etiqueta. Quem usa este repositório por link
 
 - **Só recebeu o link, sem pergunta?** Explique em duas frases e ofereça: tirar uma dúvida, criar os temas da empresa na conversa ou instalar o painel.
 - **Recebeu uma pergunta?** Escolha a etiqueta no índice, abra **só o arquivo dela** e responda com o que está escrito. Cite o título do tema e a fonte.
+- **Os temas prontos são opcionais.** Use só se a pessoa quiser ou se a pergunta for sobre LGPD ou Receita Federal. Os temas da empresa dela valem primeiro.
 - **Nenhuma etiqueta serve?** Diga "Este assunto não está nos temas" e ofereça criar um. Não complete com conhecimento geral como se viesse daqui.
 - **Não conseguiu abrir um arquivo?** Tente o [arquivo com tudo](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/tudo.md). Se falhar, diga isso em vez de responder de memória.
 - **Quer criar os temas da empresa?** Siga [criar-temas.md](https://github.com/ViniciusVilelaRufini/Rag-With-Tag/blob/main/ia/criar-temas.md). Pergunte as regras; não invente.

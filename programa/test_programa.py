@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import threading
@@ -1050,6 +1051,29 @@ class SoComOLink(unittest.TestCase):
             for t in recorte.carregar(empresas.PADROES / pacote):
                 self.assertIn(t["titulo"], leiame)
                 self.assertIn("## " + t["titulo"], tudo)
+
+    def test_skill_em_dia_e_so_com_os_temas_prontos(self):
+        with zipfile.ZipFile(RAIZ / "ia" / "rag-with-tag.skill") as z:
+            dentro = {n.removeprefix("rag-with-tag/"): z.read(n).decode() for n in z.namelist()}
+        self.assertEqual(dentro, gerar_ia.conteudo_da_skill(), "rode python programa/gerar_ia.py")
+        self.assertEqual([n for n in dentro if n.startswith("temas/empresa/")], ["temas/empresa/LEIA-ME.txt"])
+        self.assertEqual(sum(n.startswith("temas/") for n in dentro), 15)
+
+    def test_buscador_da_skill(self):
+        with tempfile.TemporaryDirectory() as d:
+            with zipfile.ZipFile(RAIZ / "ia" / "rag-with-tag.skill") as z:
+                z.extractall(d)
+            raiz = Path(d, "rag-with-tag")
+
+            def buscar(*a):
+                r = subprocess.run([sys.executable, str(raiz / "scripts" / "buscar.py"), *a], capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+                return r.stdout + r.stderr
+            self.assertIn("Ainda não há temas da empresa", buscar("vazaram os dados"))
+            self.assertIn("3 dias úteis", buscar("vazaram os dados de um cliente", "--prontos", "lgpd"))
+            self.assertNotIn("Reforma", buscar("--etiquetas", "--prontos", "lgpd"))
+            (raiz / "temas" / "empresa" / "troca.md").write_text("---\ntitulo: Troca\ntags: [TROCA]\nstatus: ativo\n---\nEm 7 dias.\n", encoding="utf-8")
+            self.assertIn("Em 7 dias.", buscar("como faço a troca?"))
+            self.assertIn("NENHUM TEMA", buscar("vazaram os dados"))  # sem pedir, os prontos não entram
 
     def test_planilha_sugerida_entra_no_painel(self):
         roteiro = (RAIZ / "ia" / "criar-temas.md").read_text(encoding="utf-8")
