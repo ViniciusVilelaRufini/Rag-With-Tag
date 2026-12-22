@@ -4,6 +4,10 @@ on:
   pull_request:
 permissions:
   contents: read
+# publicou de novo: a rodada anterior não precisa terminar
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   programa:
     strategy:

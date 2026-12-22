@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Consulta de procedimentos</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%221.5%22%20y%3D%223.5%22%20width%3D%2229%22%20height%3D%2225%22%20rx%3D%225%22%20fill%3D%22%23EAE5DB%22%20stroke%3D%22%231E2227%22%20stroke-width%3D%222.5%22/%3E%3Crect%20x%3D%226%22%20y%3D%229%22%20width%3D%2220%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%232F5FD0%22%20stroke%3D%22%231E2227%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%2211.5%22%20y%3D%2215.5%22%20width%3D%229%22%20height%3D%223%22%20rx%3D%221.5%22%20fill%3D%22%23FCFBF8%22/%3E%3C/svg%3E">
 <style nonce="{{nonce}}">
 @font-face { font-family:"Instrument Serif"; src:url(/letras/instrument-serif-latin-400-normal.woff2) format("woff2"); font-display:swap }
 @font-face { font-family:"Instrument Serif"; font-style:italic; src:url(/letras/instrument-serif-latin-400-italic.woff2) format("woff2"); font-display:swap }
@@ -77,7 +78,9 @@ button.ocupado:disabled { opacity:1; background-image:repeating-linear-gradient(
 .contra { border-color:var(--laranja-texto); color:var(--laranja-texto) }
 button:disabled { opacity:.6; cursor:default }
 :focus-visible { outline:3px solid var(--azul); outline-offset:3px }
-summary { cursor:pointer; font-weight:600; min-height:32px }
+summary { cursor:pointer; font-weight:600; min-height:32px; list-style:none; transition:color .14s } summary::-webkit-details-marker { display:none } summary:hover { color:var(--azul) }
+summary::before { content:""; display:inline-block; width:6px; height:6px; margin:0 11px 3px 3px; border:solid currentColor; border-width:0 2.2px 2.2px 0; transform:rotate(-45deg); transition:transform .22s var(--mola) } details[open] > summary::before { transform:rotate(45deg) translate(-1px,-1px) } .gaveta > summary::before { display:none }
+::selection { background:var(--azul); color:var(--papel) } * { scrollbar-width:thin; scrollbar-color:var(--tinta2) transparent }
 /* abrir um detalhe desliza, em vez de aparecer de repente */
 details::details-content { block-size:0; overflow:clip; overflow-clip-margin:5px; transition:block-size .26s var(--sai),content-visibility .26s allow-discrete } details[open]::details-content { block-size:auto }
 input,select,textarea { transition:border-color .16s,background-color .16s } :is(input,select,textarea):hover:enabled:not(:focus) { border-color:var(--azul) }
@@ -222,6 +225,18 @@ body:has(.chat) { height:100vh; height:100dvh; display:flex; flex-direction:colu
 .descer { position:absolute; right:clamp(14px,2vw,36px); bottom:12px; width:44px; min-height:44px; padding:0; box-shadow:0 3px 0 var(--sombra); opacity:0; transform:translateY(14px); pointer-events:none } .descer.visivel { opacity:1; transform:none; pointer-events:auto } .descer i { width:10px; height:10px; margin-top:-5px; border:solid currentColor; border-width:0 2.5px 2.5px 0; rotate:45deg }
 .lados { display:none; gap:8px; padding:8px 14px; border-bottom:1.5px dashed var(--regua) } .lados button { min-height:42px; font-size:14px }
 @media (max-width:1079px) { .chat { grid-template-columns:minmax(0,1fr) } .lados { display:flex } .lateral { display:none } .lateral.mostrar { animation:lado .26s var(--sai) } .conversas.mostrar { --de:-40px } @keyframes lado { from { opacity:0; transform:translateX(var(--de,40px)) } } .lateral.mostrar { display:block; position:absolute; inset:59px 0 0; z-index:2; border:0 } }
+/* imagens e links na conversa */
+.centro > .campo .com-imagem { min-width:0; padding:0 14px; border-color:transparent; background:none; box-shadow:none } .centro > .campo .com-imagem:hover:enabled { border-color:var(--azul); color:var(--azul) }
+.fotos { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px } .fotos:last-child { margin-bottom:0 } .coladas { order:2; margin:10px clamp(14px,2vw,36px) } .coladas:empty { display:none } .coladas .aviso { margin:0 } .fala:has(.fontes) { width:96%; max-width:1100px }
+.foto { position:relative } .foto > button:first-child { min-height:0; padding:0; border:1.5px solid var(--tinta); border-radius:8px; overflow:hidden; background:var(--movel); box-shadow:0 3px 0 var(--sombra) } .foto > button:first-child:hover:enabled { transform:translateY(-2px); box-shadow:0 5px 0 var(--sombra) } .foto img { display:block; width:auto; height:72px; max-width:160px; object-fit:cover } .minha .foto img { height:150px; max-width:min(260px,60vw) }
+.foto .tirar { position:absolute; top:-8px; right:-8px; width:28px; min-height:28px; padding:0; border-radius:50%; background:var(--painel); font-size:16px; line-height:1 }
+dialog.ampliada { width:fit-content; max-width:calc(100vw - 24px); padding:12px } .ampliada img { display:block; max-width:100%; max-height:calc(100vh - 120px); border-radius:6px } .ampliada button { margin-top:10px }
+.fontes { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr)); gap:10px; margin-top:8px } .veja + .fontes { margin-top:0 }
+.fonte { display:flex; flex-direction:column; min-width:0; border:1.5px solid var(--tinta); border-radius:8px; overflow:hidden; background:var(--painel); color:inherit; text-decoration:none; box-shadow:0 3px 0 var(--sombra); transition:transform .24s var(--mola),box-shadow .2s,border-color .16s } .fonte:hover { transform:translateY(-2px); box-shadow:0 5px 0 var(--azul); border-color:var(--azul) } .fonte:active { transform:translateY(3px); box-shadow:none }
+.fonte img { display:block; width:100%; height:130px; object-fit:contain; background:#fff; border-bottom:1.5px solid var(--tinta) } .fonte span { padding:9px 11px 10px; font-size:14px; line-height:1.35; overflow-wrap:anywhere } .fonte strong { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden } .fonte small { display:block; margin-top:3px; font:500 12px var(--mono); color:var(--azul) }
+.nota { display:inline-block; min-width:17px; padding:0 4px; border:1px solid var(--azul); border-radius:4px; font:600 11px/16px var(--mono); text-align:center; text-decoration:none; vertical-align:2px } .nota:hover { background:var(--azul-claro) }
+.origem { display:inline-block; margin:0 0 10px; padding:3px 9px; border:1.5px dashed var(--laranja); border-radius:4px; font:600 13px var(--mono); color:var(--laranja-texto) } .origem.temas { border:1.5px solid var(--azul); color:var(--azul) }
+.permissao { display:flex; gap:10px; align-items:flex-start; margin:10px 0 0; font-weight:500 } .permissao input { flex:none; width:22px; min-height:22px; height:22px; margin:2px 0 0 }
 /* a pergunta */
 .campo { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px; border:1.5px solid var(--tinta); border-radius:10px; background:var(--painel) }
 .campo:focus-within { outline:3px solid var(--azul); outline-offset:3px }
@@ -327,13 +342,14 @@ const simples = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowe
 const n = (x) => x.toLocaleString("pt-BR"), quando = (s) => new Date(s * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
 // Texto simples com formatação. Monta os elementos um a um: nada do que a pessoa escreve vira código da página.
-const EM_LINHA = /\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]*))?\]\]|\[([^\[\]\n]+)\]\((https?:\/\/[^\s()]+)\)|\*\*([^*\n]+)\*\*|`([^`\n]+)`|\*([^*\s][^*\n]*)\*/g;
+const EM_LINHA = /\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]*))?\]\]|\[([^\[\]\n]+)\]\((https?:\/\/[^\s()]+)\)|\*\*([^*\n]+)\*\*|`([^`\n]+)`|\*([^*\s][^*\n]*)\*|(https?:\/\/[^\s<>"'`*]*[^\s<>"'`*.,;:!?)\]])/g;
 function emLinha(texto, ligar) {
   const partes = []; let fim = 0;
   for (const m of texto.matchAll(EM_LINHA)) {
     partes.push(texto.slice(fim, m.index)); fim = m.index + m[0].length;
     if (m[1]) partes.push(ligar ? ligar(m[1].trim(), (m[2] || m[1]).trim()) : (m[2] || m[1]).trim());
-    else if (m[3]) partes.push(el("a", { href: m[4], target: "_blank", rel: "noopener noreferrer" }, m[3]));
+    else if (m[3]) partes.push(el("a", { href: m[4], target: "_blank", rel: "noopener noreferrer", title: m[4], className: /^\d{1,2}$/.test(m[3]) ? "nota" : "" }, m[3]));
+    else if (m[8]) partes.push(el("a", { href: m[8], target: "_blank", rel: "noopener noreferrer" }, m[8].replace(/^https?:\/\/(www\.)?/, "").slice(0, 60)));
     else partes.push(m[5] ? el("strong", {}, emLinha(m[5], ligar)) : m[6] ? el("code", {}, m[6]) : el("em", {}, m[7]));
   }
   return [...partes, texto.slice(fim)].filter((x) => x !== "");
@@ -439,9 +455,10 @@ function minhaSenha() {
 
 // O chat: conversas de um lado, mensagens no meio e as gavetas de etiquetas do outro
 async function telaPerguntar(inicial) {
-  let [{ conversas, tem_ia }, { temas }] = await Promise.all([api("conversas"), api("titulos")]);
+  let [{ conversas, tem_ia, alem }, { temas }] = await Promise.all([api("conversas"), api("titulos")]);
+  let fotos = [];
   let conversa = null, vez = 0, abertas = [], cartao = null, doCartao = null, cartoes = [];
-  const pergunta = el("textarea", { id: "pergunta", rows: 1, maxLength: 2000, placeholder: "Escreva a sua dúvida", "aria-label": "Mensagem", "data-foco": "" });
+  const pergunta = el("textarea", { id: "pergunta", rows: 1, maxLength: 8000, placeholder: "Escreva a sua dúvida", "aria-label": "Mensagem", "data-foco": "" });
   const botao = el("button", { className: "principal" }, "Enviar"), rolo = el("div", { className: "rolo", tabIndex: 0, role: "log", "aria-label": "Mensagens" });
   const listaConversas = el("div"), busca = el("input", { type: "search", "aria-label": "Procurar assunto", placeholder: "Procurar assunto" }), armario = el("div"), recadoLado = el("div");
   const fim = (suave = true) => { const ultima = rolo.lastElementChild; if (!ultima) return; rolo.scrollTo({ top: ultima.offsetHeight > rolo.clientHeight - 90 ? ultima.offsetTop - 60 : rolo.scrollHeight, behavior: suave && !parado.matches ? "smooth" : "auto" }); };
@@ -482,16 +499,29 @@ async function telaPerguntar(inicial) {
     folha.querySelectorAll(":scope > div:first-child > .tag").forEach((t, i) => animar(t, [{ opacity: 0, transform: "scale(1.45) rotate(-4deg)" }, { opacity: 1, transform: "none" }], 260, { delay: 130 + i * 70, easing: MOLA }));
     chegar([...folha.children].slice(folha.querySelector(":scope > div:first-child > .tag") ? 1 : 0), { y: 8, passo: 45, espera: 170 });
   }
-  const minha = (texto, c) => el("div", { className: "fala minha" }, c ? el("div", { className: "do-cartao" }, "Cartão: " + c.titulo) : null, texto);
+  const minha = (texto, c, imagens = []) => el("div", { className: "fala minha" }, c ? el("div", { className: "do-cartao" }, "Cartão: " + c.titulo) : null, imagens.length ? el("div", { className: "fotos" }, imagens.map((x) => foto(x))) : null, texto);
+  // --- imagens: coladas, arrastadas ou escolhidas
+  const bandeja = el("div", { className: "fotos coladas", hidden: true }), recadoFoto = el("div", { className: "coladas" }), arquivo = el("input", { type: "file", accept: "image/*", multiple: true, hidden: true, onchange: () => { receberFotos(arquivo.files); arquivo.value = ""; } });
+  const verFotos = (novas = 0) => { bandeja.hidden = !fotos.length; bandeja.replaceChildren(...fotos.map((x) => foto(x, () => { fotos = fotos.filter((y) => y !== x); verFotos(); pergunta.focus(); }))); if (novas) chegar([...bandeja.children].slice(-novas), { y: 22, passo: 50 }); };
+  async function receberFotos(lista) {
+    const imagens = [...lista].filter((f) => f.type.startsWith("image/")); recadoFoto.replaceChildren(); if (!lista.length) return;
+    const recusar = (texto) => recadoFoto.replaceChildren(aviso(texto));
+    if (!imagens.length) return recusar("Por enquanto, só imagens. Para outros arquivos, copie o texto e cole aqui.");
+    if (!tem_ia) return recusar(estado.papel === "gestor" ? "Para eu ler imagens, ligue uma IA em Configurações." : "Para eu ler imagens, o gestor precisa ligar uma IA.");
+    if (fotos.length + imagens.length > 4) recusar("São até 4 imagens por mensagem. Fiquei com as primeiras.");
+    let entraram = 0; for (const f of imagens.slice(0, 4 - fotos.length)) try { const pronta = await reduzir(f); if (fotos.length < 4) { fotos.push(pronta); entraram++; } } catch { recusar("Não consegui abrir esta imagem. Tente PNG ou JPG."); }
+    verFotos(entraram); pergunta.focus({ preventScroll: true });
+  }
   function dela(m) {
     const caixa = el("div", { className: "fala deles" + (m.situacao === "recusada" ? " recusou" : "") });
     const mostrar = (r) => { caixa.classList.toggle("recusou", r.situacao === "recusada"); usar([...new Set(r.temas.flatMap((t) => t.tags))]); caixa.replaceChildren(...resposta(m.pergunta, r, mostrar, m.id)); revelar(caixa); if (r.situacao === "recusada") caixa.children[1].after(caminhos()); };
     caixa.append(...resposta(m.pergunta, m, mostrar, m.id)); if (m.situacao === "recusada") caixa.children[1].after(caminhos()); else if (m.intencao) caixa.append(caminhos(m.opcoes));
     if (m.cartao) doCartao = m.cartao;
-    if (doCartao && doCartao.existe !== false && m.id && m.temas?.length && !m.oculta) {
+    if (doCartao && doCartao.existe !== false && m.id && (m.temas?.length || m.situacao === "livre") && !m.oculta) {
       const alvo = doCartao, recado = el("div"), guardar = el("button", { type: "button", title: alvo.titulo, onclick: () => agir(guardar, recado, async () => { await api("guardar-no-cartao", { id: alvo.id, conversa, mensagem: m.id }); recado.replaceChildren(aviso(`Guardada no cartão “${alvo.titulo}”. Abra o cartão no Quadro para ajustar e copiar.`, true)); }).then((erro) => { if (!erro) { guardar.textContent = "Guardada no cartão"; guardar.disabled = true; fez(guardar); } }) }, "Guardar no cartão");
       (caixa.querySelector(".botoes") || caixa).append(guardar); caixa.append(recado);
     }
+    if (alem.internet && m.id && m.pergunta && !m.buscou && !m.oculta && !["conversa", "recusada"].includes(m.situacao)) (caixa.querySelector(".botoes") || caixa).append(el("button", { type: "button", onclick: () => enviar(m.pergunta) }, "Buscar na internet"));
     if (m.intencao === "resumo" && !tem_ia && estado.papel === "gestor") caixa.append(el("div", { className: "acoes" }, el("button", { type: "button", className: "principal", onclick: () => ir("Configurações") }, "Ligar uma IA"))); return caixa;
   }
   function vazio() {
@@ -502,7 +532,7 @@ async function telaPerguntar(inicial) {
     const frentes = [...contagem].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([tag]) => tag).map((tag) => { const f = el("button", { type: "button", className: "frente", "aria-pressed": "false", title: tag, onclick: () => { const abrir = f.getAttribute("aria-pressed") !== "true"; for (const x of frentes) x.setAttribute("aria-pressed", String(x === f && abrir)); usar(abrir ? [tag] : []); mostrar(abrir ? temas.filter((t) => t.tags.includes(tag)).slice(0, 6) : exemplos); chegar(lista.children, { y: -14, passo: 30 }); } }, el("span", {}, tag), el("i", { "aria-hidden": "true" })); return f; });
     mostrar(exemplos);
     rolo.replaceChildren(el("div", { className: "vazio" }, el("h1", {}, "Qual é ", el("em", {}, "a dúvida?")),
-      el("p", {}, temas.length ? "Pergunte e continue a conversa. As respostas saem só do que a empresa cadastrou." : estado.papel === "gestor" ? "Cadastre o primeiro tema para começar." : "Ainda não há temas cadastrados. Avise o gestor."),
+      el("p", {}, temas.length ? alem.temas ? "Pergunte, cole um print ou peça links. Primeiro eu procuro no que a empresa cadastrou, e aviso quando a resposta vier de fora." : "Pergunte e continue a conversa. As respostas saem só do que a empresa cadastrou." : estado.papel === "gestor" ? "Cadastre o primeiro tema para começar." : "Ainda não há temas cadastrados. Avise o gestor."),
       temas.length ? [el("div", { className: "armario-grande", style: `--gavetas:${frentes.length}` }, frentes), lista] : estado.papel === "gestor" ? el("button", { type: "button", className: "principal", onclick: () => ir("Temas") }, "Cadastrar tema") : null));
   }
   // --- cartões do quadro: arraste para a conversa, ou clique
@@ -520,6 +550,7 @@ async function telaPerguntar(inicial) {
       : [el("p", { className: "suave" }, "O quadro está vazio."), el("button", { type: "button", onclick: () => ir("Quadro") }, "Ir para o Quadro")]));
     chegar(listaCartoes.children, { x: 18, y: 0, passo: 25 });
   }
+  const temArquivo = (e) => e.dataTransfer.types.includes("Files");
   const temCartao = (e) => e.dataTransfer.types.includes("text/x-cartao");
   // --- conversas
   function listar() {
@@ -529,21 +560,23 @@ async function telaPerguntar(inicial) {
       return el("div", { className: "conversa-item", "aria-current": String(c.id === conversa), "data-id": c.id }, el("button", { type: "button", className: "item", onclick: () => abrirConversa(c.id) }, el("span", {}, c.titulo), el("small", {}, quando(c.mudou))), apagar);
     }) : [el("p", { className: "suave pequeno" }, "As suas conversas ficam aqui. Só você as vê.")]));
   }
-  function nova() { vez++; conversa = null; doCartao = null; anexar(null); botao.disabled = false; usar([]); vazio(); listar(); fecharLados(); pergunta.focus({ preventScroll: true }); }
+  function nova() { vez++; fotos = []; verFotos(); recadoFoto.replaceChildren(); conversa = null; doCartao = null; anexar(null); botao.disabled = false; usar([]); vazio(); listar(); fecharLados(); pergunta.focus({ preventScroll: true }); }
   async function abrirConversa(id) {
     const v = ++vez; recadoLado.replaceChildren();
-    try { const r = await api("abrir-conversa", { id }); if (v !== vez) return; conversa = id; doCartao = null; anexar(null); botao.disabled = false; rolo.replaceChildren(...r.mensagens.flatMap((m) => [minha(m.pergunta, m.cartao), dela(m)])); usar([...new Set((r.mensagens.at(-1)?.temas || []).flatMap((t) => t.tags))]); listar(); fecharLados(); fim(false); animar(rolo, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 220); }
+    try { const r = await api("abrir-conversa", { id }); if (v !== vez) return; conversa = id; doCartao = null; anexar(null); botao.disabled = false; rolo.replaceChildren(...r.mensagens.flatMap((m) => [minha(m.pergunta, m.cartao, (m.imagens || []).map((x) => "/api/imagem/" + x)), dela(m)])); usar([...new Set((r.mensagens.at(-1)?.temas || []).flatMap((t) => t.tags))]); listar(); fecharLados(); fim(false); animar(rolo, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 220); }
     catch (e) { recadoLado.replaceChildren(aviso(e.message)); }
   }
-  async function enviar() {
-    const texto = pergunta.value.trim(), levado = cartao; if (!texto && !levado || botao.disabled) return pergunta.focus();
-    const v = ++vez, espera = procurando("Procurando a etiqueta…", "fala deles espera"); botao.disabled = true; pergunta.value = ""; anexar(null); crescer(); limparVazio();
-    const dita = minha(texto || "Como resolver este chamado?", levado); const partida = pergunta.getBoundingClientRect(); rolo.append(dita, espera); fim(); animar(dita, [{ opacity: .3, transform: `translate(-60px,${Math.max(30, Math.min(160, partida.top - dita.getBoundingClientRect().top))}px)` }, { opacity: 1, transform: "none" }], 320); animar(espera, [{ opacity: 0 }, { opacity: 1 }], 200, { delay: 220 });
+  async function enviar(naInternet) {
+    const texto = naInternet || pergunta.value.trim(), levado = naInternet ? null : cartao, levadas = naInternet ? [] : fotos; if (!texto && !levado && !levadas.length || botao.disabled) return pergunta.focus();
+    const v = ++vez, espera = procurando(naInternet ? "Buscando na internet…" : levadas.length ? "Olhando a imagem…" : "Procurando a etiqueta…", "fala deles espera"); botao.disabled = true; recadoFoto.replaceChildren(); if (!naInternet) { pergunta.value = ""; anexar(null); fotos = []; verFotos(); crescer(); } limparVazio();
+    const avisos = alem.temas ? [[6000, alem.internet ? "Consultando os temas e a internet…" : "Consultando a IA…"], [25000, "Ainda trabalhando. Buscas na internet podem levar um minuto…"]].map(([t, x]) => setTimeout(() => espera.lastChild.replaceWith(x), t)) : [];
+    const dita = minha(naInternet ? "Busque na internet: " + texto : texto || (levado ? "Como resolver este chamado?" : "O que esta imagem mostra?"), levado, levadas); const partida = pergunta.getBoundingClientRect(); rolo.append(dita, espera); fim(); animar(dita, [{ opacity: .3, transform: `translate(-60px,${Math.max(30, Math.min(160, partida.top - dita.getBoundingClientRect().top))}px)` }, { opacity: 1, transform: "none" }], 320); animar(espera, [{ opacity: 0 }, { opacity: 1 }], 200, { delay: 220 });
     try {
-      const r = await api("conversar", { conversa, pergunta: texto, cartao: levado?.id }); conversas = r.conversas;
+      const r = await api("conversar", { conversa, pergunta: texto, cartao: levado?.id, imagens: levadas, internet: !!naInternet }); conversas = r.conversas;
       if (v !== vez) return listar();
       const inedita = conversa !== r.conversa; conversa = r.conversa; listar(); if (inedita) chegar([listaConversas.firstElementChild], { x: -20, y: 0 }); if (r.mensagem.situacao !== "conversa") usar([...new Set(r.mensagem.temas.flatMap((t) => t.tags))]); const folha = dela(r.mensagem); espera.replaceWith(folha); revelar(folha);
-    } catch (e) { if (v !== vez) return; dita.remove(); espera.replaceWith(aviso(e.message)); pergunta.value = pergunta.value || texto; if (levado) anexar(levado); crescer(); }
+    } catch (e) { if (v !== vez) return; dita.remove(); espera.replaceWith(aviso(e.message)); if (!naInternet) { pergunta.value = pergunta.value || texto; if (levado) anexar(levado); fotos = levadas; verFotos(); crescer(); } }
+    finally { avisos.forEach(clearTimeout); }
     if (v === vez) { botao.disabled = false; fim(); pergunta.focus({ preventScroll: true }); }
   }
   const crescer = () => { pergunta.style.height = "auto"; pergunta.style.height = Math.min(pergunta.scrollHeight + 3, 200) + "px"; };
@@ -560,13 +593,36 @@ async function telaPerguntar(inicial) {
   rolo.addEventListener("scroll", () => { const longe = rolo.scrollHeight - rolo.scrollTop - rolo.clientHeight > 160; descer.classList.toggle("visivel", longe); descer.tabIndex = longe ? 0 : -1; }, { passive: true });
   const alternar = (lado, outro) => () => { outro.classList.remove("mostrar"); lado.classList.toggle("mostrar"); };
   vazio(); listar(); guardar();
-  if (inicial?.cartao) { anexar(inicial.cartao); setTimeout(() => pergunta.focus()); } else if (inicial) { pergunta.value = inicial; setTimeout(enviar); }
+  if (inicial?.cartao) { anexar(inicial.cartao); setTimeout(() => pergunta.focus()); } else if (inicial) { pergunta.value = inicial; setTimeout(() => enviar()); }
   const centro = el("section", { className: "centro", "aria-label": "Conversa",
-    ondragover: (e) => { if (temCartao(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; centro.classList.add("soltar"); } }, ondragleave: (e) => { if (!centro.contains(e.relatedTarget)) centro.classList.remove("soltar"); },
-    ondrop: (e) => { centro.classList.remove("soltar"); if (!temCartao(e)) return; e.preventDefault(); const t = cartoes.find((x) => String(x.id) === e.dataTransfer.getData("text/x-cartao")); if (t) anexar(t, { left: e.clientX - 40, top: e.clientY - 20 }); } },
+    ondragover: (e) => { if (temCartao(e) || temArquivo(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; centro.classList.add("soltar"); } }, ondragleave: (e) => { if (!centro.contains(e.relatedTarget)) centro.classList.remove("soltar"); },
+    ondrop: (e) => { centro.classList.remove("soltar"); if (temArquivo(e)) { e.preventDefault(); return receberFotos(e.dataTransfer.files); } if (!temCartao(e)) return; e.preventDefault(); const t = cartoes.find((x) => String(x.id) === e.dataTransfer.getData("text/x-cartao")); if (t) anexar(t, { left: e.clientX - 40, top: e.clientY - 20 }); } },
     el("div", { className: "lados" }, el("button", { type: "button", onclick: alternar(esquerda, direita) }, "Conversas"), el("button", { type: "button", onclick: alternar(direita, esquerda) }, "Gavetas e quadro")),
-    el("div", { className: "beira" }, descer), rolo, anexo, el("form", { className: "campo", onsubmit: (e) => { e.preventDefault(); enviar(); } }, pergunta, botao), tem_ia ? null : el("p", { className: "suave pequeno aviso-ia" }, "Sem IA: eu acho e mostro o texto dos temas, mas não converso livremente. ", estado.papel === "gestor" ? el("button", { type: "button", className: "ligacao", onclick: () => ir("Configurações") }, "Ligar uma IA") : null));
+    el("div", { className: "beira" }, descer), rolo, anexo, recadoFoto, bandeja, el("form", { className: "campo", onsubmit: (e) => { e.preventDefault(); enviar(); } }, arquivo, el("button", { type: "button", className: "com-imagem", title: "Escolher uma imagem. Também dá para colar com Ctrl+V ou arrastar.", onclick: () => arquivo.click() }, "Imagem"), pergunta, botao), tem_ia ? null : el("p", { className: "suave pequeno aviso-ia" }, "Sem IA: eu acho e mostro o texto dos temas, mas não converso livremente. ", estado.papel === "gestor" ? el("button", { type: "button", className: "ligacao", onclick: () => ir("Configurações") }, "Ligar uma IA") : null));
+  // Ctrl+V em qualquer lugar da tela. Do Excel e do Word vêm texto e figura juntos: vale o texto
+  colar = (e) => { const lista = [...(e.clipboardData?.files || [])]; if (!centro.isConnected || !lista.length || e.clipboardData.getData("text/plain").trim() || document.querySelector("dialog[open]")) return; e.preventDefault(); receberFotos(lista); };
   return [el("div", { className: "chat" }, esquerda, centro, direita)];
+}
+let colar = null; addEventListener("paste", (e) => colar?.(e));
+// Diminui antes de enviar: um print de tela cheia não precisa de 5 MB para ser lido
+async function reduzir(arquivo) {
+  const figura = await createImageBitmap(arquivo), escala = Math.min(1, 1600 / Math.max(figura.width, figura.height)), tela = el("canvas", { width: Math.max(1, Math.round(figura.width * escala)), height: Math.max(1, Math.round(figura.height * escala)) });
+  const c = tela.getContext("2d"); c.drawImage(figura, 0, 0, tela.width, tela.height); let pronta = tela.toDataURL("image/png");
+  if (pronta.length > 1.1e6) { c.globalCompositeOperation = "destination-over"; c.fillStyle = "#fff"; c.fillRect(0, 0, tela.width, tela.height); for (const q of [.88, .75, .6, .4]) { pronta = tela.toDataURL("image/jpeg", q); if (pronta.length < 1.1e6) break; } }
+  return pronta;
+}
+function foto(endereco, tirar) {
+  const ver = el("button", { type: "button", "aria-label": "Ampliar a imagem", onclick: () => {
+    const janela = el("dialog", { className: "ampliada", "aria-label": "Imagem ampliada", onclick: (e) => { if (e.target === janela) fechar(); }, oncancel: (e) => { e.preventDefault(); fechar(); }, onclose: () => janela.remove() }, el("img", { src: endereco, alt: "Imagem enviada" }), el("button", { type: "button", onclick: () => fechar() }, "Fechar"));
+    const fechar = async () => { if (janela.classList.contains("fechando")) return; janela.classList.add("fechando"); await brotar(janela, ver.getBoundingClientRect(), true)?.finished; janela.close(); ver.focus({ preventScroll: true }); };
+    document.body.append(janela); janela.showModal(); janela.querySelector("img").decode().catch(() => {}).then(() => brotar(janela, ver.getBoundingClientRect())); } }, el("img", { src: endereco, alt: "Imagem enviada" }));
+  return el("div", { className: "foto" }, ver, tirar ? el("button", { type: "button", className: "tirar", "aria-label": "Tirar a imagem", onclick: tirar }, "×") : null);
+}
+// As páginas que a busca encontrou, com a foto de cada uma quando existe
+function paginas(fontes, mensagem) {
+  return el("div", { className: "fontes" }, fontes.map((f, i) => {
+    const figura = mensagem ? el("img", { src: `/api/previa/${mensagem}/${i}`, alt: "", hidden: true, onload: () => { figura.hidden = false; animar(figura, [{ opacity: 0, height: 0 }, { opacity: 1, height: "130px" }], 260); }, onerror: () => figura.remove() }) : null;
+    return el("a", { className: "fonte", href: f.url, target: "_blank", rel: "noopener noreferrer", title: f.url }, figura, el("span", {}, el("strong", {}, f.titulo), el("small", {}, `${i + 1} · ` + new URL(f.url).hostname.replace(/^www\./, "")))); }));
 }
 function aprendeu(r, lugar, senao) {
   if (r.aprendidas.length) lugar.replaceChildren(aviso(`O sistema aprendeu: ${r.aprendidas.join(", ")}. Da próxima vez, ele encontra este tema sozinho.`, true));
@@ -589,6 +645,14 @@ function resposta(pergunta, r, mostrar, mensagem) {
   if (r.oculta) return [el("p", { className: "suave" }, "Esta resposta usou um tema de um setor que você não vê mais.")];
   const cadastrar = gestor && el("button", { type: "button", onclick: () => ir("Temas", { pergunta }) }, "Cadastrar um tema para isto");
   if (r.situacao === "recusada") return [el("h2", {}, "Não encontrei isso nos temas da empresa"), el("p", {}, "Anotei a pergunta para o gestor. Se quiser, escolha um assunto:"), el("details", { open: !!r.proximos?.length }, el("summary", {}, "Já existe um tema para isto?"), proximosTemas(pergunta, r, mostrar, undefined, mensagem)), cadastrar && el("div", { className: "acoes" }, cadastrar)].filter(Boolean);
+  if (r.situacao === "livre") {
+    const copia = el("button", { type: "button", onclick: async () => { try { await copiar(r.resposta.replace(/ \[\d{1,2}\]\([^)]*\)/g, "") + (r.fontes?.length ? "\n\n" + r.fontes.map((f) => `${f.titulo}\n${f.url}`).join("\n") : "")); copia.textContent = "Copiada"; fez(copia); } catch (e) { recado.replaceChildren(aviso(e.message)); } } }, "Copiar resposta");
+    const rotulo = { temas: "Dos temas da empresa", ambos: "Dos temas e de fora", fora: "Fora dos temas da empresa" }[r.origem];
+    return [el("div", {}, el("span", { className: "origem " + r.origem, title: r.origem === "temas" ? "" : "Não é regra da empresa: confira antes de usar." }, rotulo), r.temas.length ? tags([...new Set(r.temas.flatMap((t) => t.tags))]) : null), r.aviso && aviso(r.aviso), md(r.resposta),
+      r.fontes?.length ? [el("h3", { className: "acoes" }, "Páginas encontradas"), paginas(r.fontes, mensagem)] : null,
+      r.temas.length ? el("details", {}, el("summary", {}, r.temas.length > 1 ? `Ver os ${r.temas.length} temas usados` : "Ver o tema: " + r.temas[0].titulo), r.temas.map((t) => el("section", {}, el("h2", {}, t.titulo), md(t.conteudo)))) : null,
+      el("div", { className: "botoes" }, copia, r.origem !== "temas" && cadastrar), recado, vejaTambem(r.relacionados)].flat().filter(Boolean);
+  }
   if (!r.temas.length && !r.resposta) return [el("p", { className: "suave" }, "O tema usado nesta resposta foi apagado.")];
   const varios = r.temas.length > 1, procedimento = (t) => el("section", {}, el("h2", {}, t.titulo), md(t.conteudo));
   const copiarBotao = el("button", { type: "button", onclick: async () => { try { await copiar(r.prompt); copiarBotao.textContent = "Copiado"; fez(copiarBotao); } catch (e) { recado.replaceChildren(aviso(e.message)); } } }, "Copiar para o ChatGPT");
@@ -638,6 +702,7 @@ async function telaQuadro() {
     const mudaram = []; const solto = soltou; soltou = null;
     for (const c of quadro.querySelectorAll(".tarefa")) {
       const a = antes.get(c.dataset.id), r = c.getBoundingClientRect();
+      if (a && !a.resposta) animar(c.querySelector(".resposta"), [{ clipPath: "inset(0 0 100% 0)", transform: "translateY(-10px)" }, { clipPath: "inset(0)", transform: "none" }], 420, { delay: 120 });
       if (!a) animar(c, [{ opacity: 0, transform: "translateY(-14px) scale(.97)" }, { opacity: 1, transform: "none" }], 280, { easing: MOLA });
       else if (a.coluna !== c.parentElement.getAttribute("aria-label")) mudaram.push([c, a.r, r]);
       else if (Math.abs(a.r.top - r.top) > 1) animar(c, [{ transform: `translateY(${a.r.top - r.top}px)` }, { transform: "none" }], 280);
@@ -673,7 +738,7 @@ async function telaQuadro() {
   function desenhar() {
     const alvo = simples(busca.value), focado = document.activeElement?.closest?.(".tarefa")?.dataset.id;
     const visiveis = dados.tarefas.filter((t) => simples([t.titulo, t.descricao, t.responsavel, ...t.etiquetas].join(" ")).includes(alvo));
-    const antes = new Map([...quadro.querySelectorAll(".tarefa")].map((c) => [c.dataset.id, { r: c.getBoundingClientRect(), coluna: c.parentElement.getAttribute("aria-label") }]));
+    const antes = new Map([...quadro.querySelectorAll(".tarefa")].map((c) => [c.dataset.id, { r: c.getBoundingClientRect(), coluna: c.parentElement.getAttribute("aria-label"), resposta: !!c.querySelector(".resposta") }]));
     const rolagem = [...quadro.children].map((c) => c.scrollTop), somas = [...quadro.querySelectorAll("h2 span")].map((x) => x.textContent);
     quadro.replaceChildren(...Object.entries(COLUNAS).map(([id, nome]) => {
       const cartoes = visiveis.filter((t) => t.coluna === id);
@@ -1249,7 +1314,15 @@ async function telaConfig() {
     const testar = el("button", { type: "button", onclick: () => agir(testar, erro, async () => { Object.assign(c, await api("ia", { provedor: ia.provedor, endereco: ia.endereco, modelo: ia.modelo })); mostrarIA(aviso("Funcionou agora.", true)); }) }, "Testar de novo");
     const tirar = el("button", { type: "button", className: "contra", onclick: () => { if (!tirar.dataset.certeza) { tirar.dataset.certeza = 1; tirar.textContent = "Clique de novo para desligar"; return; } agir(tirar, erro, async () => { Object.assign(c, await api("ia", { provedor: "" })); mostrarIA(aviso("IA desligada e chave apagada deste computador.", true)); }); } }, "Desligar IA");
     blocoIA.replaceChildren(el("div", { className: "estado sim" }, el("div", {}, el("strong", {}, "Ligada: " + SERVICOS[ia.provedor][0]), el("p", {}, "Modelo: " + ia.modelo), el("p", { className: "suave pequeno" }, ia.testada ? "Último teste com sucesso: " + quando(ia.testada) : "Clique em Testar de novo para confirmar que continua funcionando."))),
-      el("div", { className: "linha acoes" }, el("button", { type: "button", className: "principal", onclick: () => ir("Perguntar") }, "Fazer uma pergunta"), testar, trocar, tirar), erro);
+      el("div", { className: "linha acoes" }, el("button", { type: "button", className: "principal", onclick: () => ir("Perguntar") }, "Fazer uma pergunta"), testar, trocar, tirar), erro, alemDosTemas());
+  }
+  function alemDosTemas() {
+    const lugar = el("div"), daClaude = c.ia.provedor === "anthropic", caixa = (chave, texto, ajuda, livre) => el("label", { className: "permissao" }, el("input", { type: "checkbox", checked: livre && c.alem[chave], disabled: !livre, "data-chave": chave, onchange: gravar }), el("span", {}, texto, el("small", {}, ajuda)));
+    async function gravar() { const quer = { ...c.alem }; for (const x of bloco.querySelectorAll("input:enabled")) quer[x.dataset.chave] = x.checked; lugar.replaceChildren(); try { Object.assign(c, await api("alem", quer)); lugar.replaceChildren(aviso("Guardado.", true)); bloco.querySelector("[data-chave=internet]").disabled = !daClaude || !c.alem.temas; } catch (e) { lugar.replaceChildren(aviso(e.message)); } }
+    const bloco = el("section", { className: "bloco" }, el("h3", {}, "No chat, quando os temas não bastam"),
+      caixa("temas", "Responder mesmo assim, avisando que veio de fora", "A resposta de fora vem marcada, e a pergunta continua indo para Aprendizado. A API, o CRM e os conectores continuam respondendo só com os temas.", true),
+      caixa("internet", "Pesquisar na internet e trazer links e fotos", daClaude ? "A Anthropic cobra US$ 10 a cada mil buscas, além dos tokens. Cada pergunta usa até 4." : "Por enquanto, só com a IA da Claude.", daClaude && c.alem.temas), lugar);
+    return bloco;
   }
   function escolherServico() {
     const passos = el("div"), cancelar = () => el("button", { type: "button", onclick: () => mostrarIA() }, "Cancelar");

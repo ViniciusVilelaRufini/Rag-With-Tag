@@ -51,6 +51,8 @@ flowchart LR
   T -->|nenhuma| N["Recusa, sem<br>chamar a IA"]
 ```
 
+No chat do painel, com uma IA ligada, dá para colar prints e pedir links. O que não vem dos temas aparece marcado, e o gestor pode [desligar](docs/usar-o-painel.md#quando-os-temas-não-bastam). A API, o CRM e os conectores respondem só com os temas.
+
 Para entender melhor: [conceito](docs/01-conceito.md), [funcionamento](docs/02-como-funciona.md) e [limitações](docs/05-limitacoes.md).
 
 ## Comece em 5 minutos

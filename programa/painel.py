@@ -26,6 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.append(str(Path(__file__).resolve().parent.parent))  # onde está o instalar.py
 import fontes  # noqa: E402
+import imagens  # noqa: E402
 import instalar  # noqa: E402
 import modelos  # noqa: E402
 import pessoas  # noqa: E402
@@ -290,13 +291,14 @@ class Pedido(BaseHTTPRequestHandler):
             raise Recusado(403, "Endereço não reconhecido.")
         if metodo == "GET" and caminho == "/":
             nonce = secrets.token_urlsafe(16)
-            politica = (f"default-src 'none'; connect-src 'self'; img-src data:; font-src 'self'; form-action 'none'; base-uri 'none'; "
+            politica = (f"default-src 'none'; connect-src 'self'; img-src 'self' data:; font-src 'self'; form-action 'none'; base-uri 'none'; "
                         f"script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'")
             return self.enviar(200, PAGINA.replace("{{nonce}}", nonce).encode(),
                                "text/html; charset=utf-8", [("Content-Security-Policy", politica)])
         if metodo == "GET" and caminho.startswith("/letras/") and caminho[8:] in LETRAS:
             return self.enviar(200, LETRAS[caminho[8:]].read_bytes(), "font/woff2", guardar=True)
-        exigido, funcao = ROTAS.get((metodo, caminho), (None, None))
+        foto = re.fullmatch(r"/api/(imagem|previa)/([\w.]{1,40})(?:/(\d{1,2}))?", caminho) if metodo == "GET" else None
+        exigido, funcao = ("equipe", Pedido.r_foto) if foto else ROTAS.get((metodo, caminho), (None, None))
         if not funcao:
             raise Recusado(404, "Não encontrado.")
         if metodo == "POST" and self.headers.get("X-Painel") != "1":  # outro site não consegue enviar este cabeçalho
@@ -306,7 +308,7 @@ class Pedido(BaseHTTPRequestHandler):
             raise Recusado(401, "Entre com a senha.")
         if exigido == "gestor" and self.papel != "gestor":
             raise Recusado(403, "Só o gestor pode fazer isso.")
-        resultado = funcao(self, corpo if caminho in ("/api/importar", "/api/conferir") else self.ler_json(corpo))
+        resultado = funcao(self, foto.groups() if foto else corpo if caminho in ("/api/importar", "/api/conferir") else self.ler_json(corpo))
         return None if resultado is None else self.enviar(200, resultado)
 
     def exigir_este_computador(self, acao):
@@ -325,6 +327,14 @@ class Pedido(BaseHTTPRequestHandler):
         self.enviar(200, {"ok": True})
         print("Uma versão mais nova do painel foi aberta. Esta janela pode ser fechada.", flush=True)
         threading.Thread(target=self.server.shutdown, daemon=True).start()
+
+    def r_foto(self, pedido):
+        """As imagens da conversa: a que a pessoa colou, ou a foto de uma página que a busca encontrou."""
+        qual, nome, numero = pedido
+        foto = self.empresa.imagem(nome, self.dono) if qual == "imagem" else self.empresa.previa(int(nome) if nome.isdecimal() else 0, int(numero or 0), self.dono)
+        if not foto:
+            return self.enviar(204, b"", "image/png", guardar=True)  # a página não tem foto: o painel mostra só o link
+        return self.enviar(200, foto[1], imagens.TIPOS[foto[0]], guardar=qual == "previa")
 
     def _sessao(self, chave):
         self.enviar(200, {"ok": True}, extras=[
@@ -423,6 +433,10 @@ class Pedido(BaseHTTPRequestHandler):
 
     def r_ia(self, d):
         self.empresa.salvar_ia(d)
+        return self.r_config()
+
+    def r_alem(self, d):
+        self.empresa.salvar_alem(d)
         return self.r_config()
 
     def r_chave(self, d):
@@ -556,7 +570,7 @@ ROTAS = {
     ("POST", "/api/apagar"): ("gestor", lambda p, d: p.empresa.apagar_tema(d)),
     ("POST", "/api/ajudou"): ("equipe", Pedido.r_ajudou),
     ("POST", "/api/apontar"): ("equipe", Pedido.r_apontar),
-    ("GET", "/api/conversas"): ("equipe", lambda p, _: {"conversas": p.empresa.conversas.listar(p.dono), "tem_ia": bool(p.empresa.config["ia"].get("modelo"))}),
+    ("GET", "/api/conversas"): ("equipe", lambda p, _: {"conversas": p.empresa.conversas.listar(p.dono), "tem_ia": bool(p.empresa.config["ia"].get("modelo")), "alem": p.empresa.alem()}),
     ("POST", "/api/conversar"): ("equipe", lambda p, d: p.empresa.conversar(d, p.dono, p.quem, p.alcance)),
     ("POST", "/api/guardar-no-cartao"): ("equipe", lambda p, d: p.empresa.guardar_no_cartao(d, p.dono, p.alcance)),
     ("POST", "/api/abrir-conversa"): ("equipe", lambda p, d: p.empresa.abrir_conversa(d, p.dono, p.alcance)),
@@ -577,6 +591,7 @@ ROTAS = {
     ("GET", "/api/config"): ("gestor", Pedido.r_config),
     ("POST", "/api/modelos"): ("gestor", Pedido.r_modelos),
     ("POST", "/api/ia"): ("gestor", Pedido.r_ia),
+    ("POST", "/api/alem"): ("gestor", Pedido.r_alem),
     ("POST", "/api/chave"): ("gestor", Pedido.r_chave),
     ("POST", "/api/apagar-chave"): ("gestor", Pedido.r_apagar_chave),
     ("POST", "/api/fonte-testar"): ("gestor", Pedido.r_fonte_testar),

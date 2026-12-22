@@ -51,6 +51,16 @@ def intencao(texto):
     return "assuntos" if tem("fala fale falar sabe saber consegue pode faz fazer ajuda ajudar responde responder perguntar assunto assuntos tema temas lista liste listar mostra mostrar menu opcoes tudo funciona") else ""
 
 
+PEDE_INTERNET = re.compile(
+    r"\b(mand|envi|pass|mostr|quer|ach|busc|procur|encontr|traz|coloc|forne|me d[ae]|cade)\w*\b.{0,50}\b(links?|urls?|sites?|imagens?|imagem|fotos?|internet|google)\b"
+    r"|^(e )?(os? |as? )?(links?|imagens?|fotos?)\b|\bpesquis\w+ .{0,30}\b(internet|google|web)\b|\bonde (eu )?(posso )?compr\w+|\b(na|da) internet\b")
+
+
+def pede_internet(texto):
+    """A pessoa quer algo que os temas quase nunca têm: links, fotos, onde comprar."""
+    return bool(PEDE_INTERNET.search(" ".join(recorte.sem_acento(texto).lower().split())))
+
+
 class Conversas:
     def __init__(self, caminho):
         self.caminho = Path(caminho)
@@ -76,6 +86,19 @@ class Conversas:
     def existe(self, dono, conversa):
         with closing(self._abrir()) as db:
             return db.execute("select 1 from conversas where id = ? and dono = ?", (conversa, dono)).fetchone() is not None
+
+    def ler_dados(self, dono, mensagem):
+        """O que acompanha uma mensagem desta pessoa, ou None."""
+        with closing(self._abrir()) as db:
+            achou = db.execute("select m.dados from mensagens m join conversas c on c.id = m.conversa where m.id = ? and c.dono = ?", (mensagem, dono)).fetchone()
+        return json.loads(achou[0]) if achou else None
+
+    def imagens(self, dono=None, conversa=None):
+        """Os nomes das imagens guardadas: de todos, de uma pessoa ou de uma conversa dela."""
+        with closing(self._abrir()) as db:
+            linhas = db.execute("""select m.dados from mensagens m join conversas c on c.id = m.conversa
+                where m.dados like '%"imagens"%' and (? is null or c.dono = ?) and (? is null or c.id = ?)""", (dono, dono, conversa, conversa)).fetchall()
+        return {nome for x in linhas for nome in json.loads(x[0]).get("imagens", ())}
 
     def ler(self, dono, conversa, ultimas=100):
         with closing(self._abrir()) as db:
@@ -108,7 +131,7 @@ class Conversas:
 
     @staticmethod
     def _valores(r):
-        dados = {k: r[k] for k in ("motivos", "enviados", "completo", "seguindo", "apontado", "opcoes", "intencao", "cartao") if r.get(k)}
+        dados = {k: r[k] for k in ("motivos", "enviados", "completo", "seguindo", "apontado", "opcoes", "intencao", "cartao", "imagens", "leitura", "fontes", "origem", "herdou", "buscou") if r.get(k)}
         temas = [{"arquivo": t["arquivo"], "tags": t["tags"]} for t in r["temas"]]
         return r["situacao"], r["resposta"], json.dumps(temas, ensure_ascii=False), json.dumps(dados, ensure_ascii=False)
 

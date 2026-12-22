@@ -8,6 +8,8 @@
 
 **Texto do acervo entra no prompt.** Quem edita o acervo pode influenciar o modelo. Por isso, só gestores o alteram.
 
+**No chat do painel, a IA pode ir além dos temas.** A resposta vem marcada, mas a marca é a própria IA que informa e pode errar. Para respostas só com o que a empresa escreveu, [desligue em Configurações](usar-o-painel.md#quando-os-temas-não-bastam).
+
 **Dados saem para o provedor do modelo.** O trecho e a pergunta são enviados a ele. Com dado pessoal, sobretudo de saúde, avalie a LGPD: base legal, contrato com o provedor e envio do mínimo necessário. Este repositório não resolve essa parte.
 
 **No painel, a separação depende do computador.** Cada empresa tem senhas e chaves próprias, mas as pastas ficam na mesma máquina, sem criptografia: quem usa o computador abre tudo. Para hospedar muitos clientes, use o SQL, em que o banco faz a separação.

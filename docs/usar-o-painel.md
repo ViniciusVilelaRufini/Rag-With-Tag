@@ -39,7 +39,18 @@ Empresas criadas em versões antigas recebem os temas prontos ao abrir o painel,
 - **Um cartão do quadro entra na conversa.** À direita, troque **Gavetas** por **Quadro** e arraste o cartão, ou clique nele. No Quadro, o botão **Conversar** faz o mesmo. Envie vazio para saber como resolver, ou diga o que quer. **Guardar no cartão** leva a resposta de volta.
 - **Com IA**, dá para pedir resumo, explicação de outro jeito ou um texto pronto para enviar. Cada mensagem leva as anteriores, então conversas longas gastam mais. **Sem IA**, a continuação mostra a parte do tema que fala do que você perguntou.
 - **"Fale mais" ou "o que você sabe?"** mostram outros temas e etiquetas para continuar.
-- Fora do que a empresa cadastrou, a resposta continua sendo a recusa.
+- **Imagens.** Cole um print com Ctrl+V, arraste a imagem ou use o botão **Imagem**: até 4 por mensagem. Precisa de uma IA que leia imagens. Elas ficam no computador da empresa, só você as vê, e somem com a conversa.
+- **Links e fotos.** Peça "me mande os links" ou use **Buscar na internet** em uma resposta. As páginas aparecem com nome, endereço e, quando o site permite, a foto. Por enquanto, só com a IA da Claude.
+
+### Quando os temas não bastam
+
+Com uma IA ligada, o chat responde mesmo assim e marca de onde veio: **Dos temas da empresa**, **Dos temas e de fora** ou **Fora dos temas da empresa**. O que vem de fora não é regra da empresa: confira antes de usar. A pergunta sem tema continua indo para **Aprendizado**.
+
+O gestor desliga isso em **Configurações → Inteligência artificial**: uma opção para responder além dos temas, outra para pesquisar na internet. Desligado, ou sem IA, o que não está cadastrado é recusado.
+
+- **Custo:** a Anthropic cobra US$ 10 a cada mil buscas, além dos tokens. Cada pergunta usa até 4. Imagens gastam mais tokens que texto.
+- **Dados:** a imagem inteira vai para o serviço de IA. Cubra dados pessoais antes de colar. A IA é orientada a não pôr dados de pessoas nas buscas, mas isso é uma instrução, não uma trava.
+- **Só vale no chat do painel.** O quadro, a API, o CRM e os conectores continuam respondendo só com os temas.
 
 ## Pessoas e setores
 

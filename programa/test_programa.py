@@ -19,8 +19,10 @@ from unittest import mock
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(RAIZ), str(RAIZ / "programa")]
+import imagens  # noqa: E402
 import instalar  # noqa: E402
 import avaliar  # noqa: E402
+import conversas  # noqa: E402
 import empresas  # noqa: E402
 import fontes  # noqa: E402
 import gerar_ia  # noqa: E402
@@ -1434,6 +1436,135 @@ class PessoasESetores(ComPainel):
         self.assertIn("SEGREDO", str(self.pedir("/api/abrir-conversa", {"id": c})[1]))
         self.empresa.salvar_pessoa({**p, "setores": []})
         self.assertNotIn("SEGREDO", str(self.pedir("/api/abrir-conversa", {"id": c})[1]))
+
+
+PONTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+
+
+class AlemDosTemas(ComPainel):
+    """Imagens coladas no chat, links da internet e respostas que vão além dos temas."""
+
+    def setUp(self):
+        super().setUp()
+        self.empresa = e = self.criar()
+        for t in e.temas()["temas"]:
+            e.apagar_tema(t)
+        self.salvar(titulo="Horário", etiquetas="atendimento", palavras="", conteudo="Aberto às 8h.")
+        self.empresa.config["ia"] = {"provedor": "anthropic", "modelo": "m", "chave": "k"}
+
+    def conversar(self, **d):
+        return self.pedir("/api/conversar", d)
+
+    def test_sem_tema_a_ia_ajuda_e_avisa(self):
+        pedidos = []
+        with mock.patch.object(modelos, "completar", return_value="NENHUMA"), \
+             mock.patch.object(modelos, "pesquisar", side_effect=lambda c, p, a, i: pedidos.append((p, a)) or ("ORIGEM: FORA\nVeja [1](https://loja.com.br/x)", [{"titulo": "Loja", "url": "https://loja.com.br/x"}])):
+            r = self.conversar(pergunta="onde fica a galáxia mais próxima")[1]["mensagem"]
+        self.assertEqual((r["situacao"], r["origem"], r["temas"], len(r["fontes"])), ("livre", "fora", [], 1))
+        self.assertNotIn("ORIGEM", r["resposta"])
+        self.assertIn("Nenhum tema da empresa", pedidos[0][0])
+        self.assertEqual(len(self.empresa.lacunas()["lacunas"]), 1)  # o gestor continua sabendo que falta o tema
+
+    def test_pedir_links_leva_o_tema_da_conversa(self):
+        pedidos = []
+        with mock.patch.object(modelos, "completar", return_value="Abre às 8h."):
+            c = self.conversar(pergunta="horário de atendimento")[1]["conversa"]
+        with mock.patch.object(modelos, "completar", side_effect=AssertionError), \
+             mock.patch.object(modelos, "pesquisar", side_effect=lambda c, p, a, i: pedidos.append((p, a)) or ("ORIGEM: AMBOS\nAqui.", [])):
+            r = self.conversar(conversa=c, pergunta="me mande  os links")[1]["mensagem"]
+        self.assertEqual((r["situacao"], r["origem"], len(r["temas"])), ("livre", "ambos", 1))
+        self.assertIn("8h", pedidos[0][0])
+        self.assertIn({"role": "assistant", "content": "Abre às 8h."}, pedidos[0][1])
+        self.assertEqual(self.empresa.lacunas()["lacunas"], [])
+
+    def test_desligado_volta_a_recusar(self):
+        self.assertEqual(self.pedir("/api/alem", {"temas": False, "internet": True})[1]["alem"]["temas"], False)
+        with mock.patch.object(modelos, "completar", return_value="NENHUMA"), mock.patch.object(modelos, "pesquisar", side_effect=AssertionError):
+            self.assertEqual(self.conversar(pergunta="me mande os links da galáxia")[1]["mensagem"]["situacao"], "recusada")
+
+    def test_api_e_conectores_nao_vao_alem(self):
+        with mock.patch.object(modelos, "completar", return_value="NENHUMA"), mock.patch.object(modelos, "pesquisar", side_effect=AssertionError):
+            self.assertEqual(self.empresa.perguntar("me mande os links da galáxia")["situacao"], "recusada")
+
+    def test_imagem_vai_para_a_ia_e_fica_so_com_a_pessoa(self):
+        vistas = []
+        with mock.patch.object(modelos, "completar", side_effect=lambda c, p, a=(), imagens=(): vistas.append(imagens) or "Placa com o horário de atendimento"), \
+             mock.patch.object(modelos, "pesquisar", side_effect=lambda c, p, a, i: vistas.append((p, a, i)) or ("ORIGEM: TEMAS\nAbre às 8h.", [])):
+            r = self.conversar(imagens=[PONTO])[1]
+            nome = r["mensagem"]["imagens"][0]
+            self.conversar(conversa=r["conversa"], pergunta="procure na internet outra")
+        self.assertEqual(vistas[0][0][0], "image/png")
+        self.assertIn("8h", vistas[1][0])  # o que foi lido na imagem achou o tema
+        self.assertEqual(r["mensagem"]["origem"], "temas")
+        self.assertTrue(any(m.get("imagens") for m in vistas[-1][1]))  # a imagem segue na conversa
+        self.assertIsNotNone(self.empresa.imagem(nome, "gestor"))
+        with self.assertRaises(empresas.Recusado):
+            self.empresa.imagem(nome, "pessoa:outra")
+        self.pedir("/api/apagar-conversa", {"id": r["conversa"]})
+        self.assertEqual(list((self.empresa.dados / "imagens").glob("*")), [])
+
+    def test_imagem_recusada(self):
+        svg = "data:image/svg+xml;base64,PHN2Zz48c2NyaXB0Lz48L3N2Zz4="
+        for ruim in ([svg], ["nada"], [PONTO] * 5, "x", [3]):
+            self.assertEqual(self.conversar(pergunta="oi", imagens=ruim)[0], 400)
+        self.empresa.config["ia"] = {}
+        self.assertEqual(self.conversar(imagens=[PONTO])[0], 400)
+
+    def test_busca_desligada_na_conta(self):
+        with mock.patch.object(modelos, "completar", return_value="ORIGEM: FORA\nSem busca."), \
+             mock.patch.object(modelos, "pesquisar", side_effect=modelos.ErroDoModelo("x", 400, "web search is not enabled")):
+            r = self.conversar(pergunta="me mande os links da galáxia")[1]["mensagem"]
+        self.assertIn("desligada", r["aviso"])
+        self.assertEqual(r["resposta"], "Sem busca.")
+
+    def test_fontes_da_resposta(self):
+        blocos = [{"type": "text", "text": "Vou procurar."}, {"type": "web_search_tool_result", "content": [{"type": "web_search_result", "url": "https://a.com/x(1)", "title": "A"}, {"url": "https://b.com", "title": "B"}]},
+                  {"type": "text", "text": "Custa 10.", "citations": [{"url": "https://a.com/x(1)", "title": "A"}]}]
+        texto, fontes = modelos._com_fontes(blocos)
+        self.assertEqual((texto, fontes), ("Custa 10. [1](https://a.com/x%281%29)", [{"titulo": "A", "url": "https://a.com/x(1)"}]))
+        self.assertEqual(modelos._com_fontes([{"type": "web_search_tool_result", "content": {"error_code": "unavailable"}}, {"type": "text", "text": "Oi"}]), ("Oi", []))
+
+    def test_previa_nao_olha_a_rede_interna(self):
+        for ruim in ("127.0.0.1", "10.0.0.5", "192.168.0.1", "169.254.169.254", "::1", "::ffff:10.0.0.1"):
+            self.assertFalse(imagens.publico(ruim))
+        self.assertIsNone(imagens.previa("http://127.0.0.1:80/"))
+        self.assertIsNone(imagens.previa("http://localhost/"))
+        self.assertIsNone(imagens.previa("file:///etc/passwd"))
+        self.assertEqual(imagens.foto_da_pagina('<meta content="/f.jpg?a=1&amp;b=2" property="og:image">'), "/f.jpg?a=1&b=2")
+
+    def test_previa_baixa_a_foto_da_pagina(self):
+        ponto = imagens.ler_envio([PONTO])[0][1]
+
+        class Site(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                if self.path == "/velho":
+                    self.send_response(302)
+                    self.send_header("Location", "/novo?a=1")
+                    self.end_headers()
+                    return
+                corpo = ponto if self.path == "/f.png" else b'<html><meta property="og:image" content="/f.png"></html>'
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(corpo)))
+                self.end_headers()
+                self.wfile.write(corpo)
+        site = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+        threading.Thread(target=site.serve_forever, daemon=True).start()
+        self.addCleanup(site.server_close)
+        self.addCleanup(site.shutdown)
+        aqui = [(2, 1, 6, "", ("127.0.0.1", site.server_port))]
+        with mock.patch.object(imagens.socket, "getaddrinfo", return_value=aqui):
+            self.assertIsNone(imagens.previa("http://loja.com.br/velho"))  # o nome aponta para dentro da rede
+            with mock.patch.object(imagens, "publico", return_value=True):
+                self.assertEqual(imagens.previa("http://loja.com.br/velho"), ("png", ponto))
+
+    def test_o_que_pede_internet(self):
+        for sim in ("me mande  os links", "me envie fotos do sensor", "onde comprar o radar?", "links", "pesquise na internet", "quero o link do produto", "me mostra uma imagem"):
+            self.assertTrue(conversas.pede_internet(sim), sim)
+        for nao in ("qual o prazo de reembolso", "posso publicar foto de paciente?", "a internet caiu", "horário de atendimento", "o cliente enviou o documento"):
+            self.assertFalse(conversas.pede_internet(nao), nao)
 
 
 if __name__ == "__main__":
