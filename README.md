@@ -26,6 +26,8 @@ A empresa escreve os procedimentos dela em temas, cada um com uma etiqueta. Quan
 
 ## Por dentro
 
+<img alt="Demonstração: a pergunta abre a gaveta, o cartão muda de coluna e o mapa mostra os temas" src="docs/imagens/demonstracao.webp" width="100%">
+
 <table>
   <tr>
     <td width="50%"><a href="docs/imagens/painel.png"><img alt="Chat com as conversas à esquerda e as gavetas de etiquetas à direita" src="docs/imagens/painel.png"></a><br><b>Chat.</b> A resposta mostra a etiqueta que abriu, e a conversa continua no mesmo tema.</td>
