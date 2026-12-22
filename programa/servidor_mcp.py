@@ -86,7 +86,11 @@ def buscar_conhecimento(tags: list[str]) -> str:
     """Devolve os procedimentos da empresa que têm ao menos uma das etiquetas informadas."""
     sinal.consulta()
     temas = recorte.buscar(recorte.carregar(TEMAS), tags)
-    return recorte.material(temas) if temas else recorte.RECUSA
+    if not temas:
+        return recorte.RECUSA
+    vizinhos = recorte.relacionados(recorte.carregar(TEMAS), temas)
+    return recorte.material(temas) + ("\n\nSe isto não bastar, há temas relacionados: " + "; ".join(
+        f"{t['titulo']} [{', '.join(t['tags'])}]" for t, _ in vizinhos) + ". Busque pela etiqueta." if vizinhos else "")
 
 
 @servidor.tool()

@@ -151,7 +151,7 @@ class Pedido(BaseHTTPRequestHandler):
         if (metodo, caminho) == ("POST", "/v1/perguntar"):
             d = self.ler_json(corpo)
             r = empresa.perguntar(d.get("pergunta"), d.get("tags"))
-            return self.enviar(200, {"situacao": r["situacao"], "resposta": texto_da_resposta(r), "temas": r["temas"], "motivos": r["motivos"],
+            return self.enviar(200, {"situacao": r["situacao"], "resposta": texto_da_resposta(r), "temas": r["temas"], "motivos": r["motivos"], "relacionados": [t["titulo"] for t in r["relacionados"]],
                                      "aviso": r["aviso"], "tokens": {"enviados": r["enviados"], "acervo_completo": r["completo"]}})
         if (metodo, caminho) == ("POST", "/v1/recortar"):
             d = self.ler_json(corpo)
@@ -276,8 +276,7 @@ class Pedido(BaseHTTPRequestHandler):
         return self.empresa.perguntar(d.get("pergunta"), quem=self.quem)
 
     def r_nao_ajudou(self, d):
-        self.empresa.nao_ajudou(d.get("pergunta"), self.quem)
-        return {"ok": True}
+        return self.empresa.nao_ajudou(d.get("pergunta"), self.quem, self.papel == "gestor")
 
     def r_resolver(self, d):
         self.empresa.historico.resolver(str(d.get("chave") or ""))
@@ -302,7 +301,7 @@ class Pedido(BaseHTTPRequestHandler):
         return hashlib.sha256(self.cookie().encode()).hexdigest()[:16]
 
     def r_ajudou(self, d):
-        return {"aprendidas": self.empresa.confirmar(str(d.get("pergunta") or "")[:2000], d.get("arquivo"), self.quem)}
+        return {"aprendidas": self.empresa.confirmar(str(d.get("pergunta") or "")[:2000], d.get("arquivo"), self.quem, self.papel == "gestor")}
 
     def r_aprender(self, d):
         with self.empresa.trava:
@@ -429,7 +428,9 @@ ROTAS = {
     ("POST", "/api/versoes"): ("gestor", lambda p, d: p.empresa.versoes(d)),
     ("POST", "/api/apagar"): ("gestor", lambda p, d: p.empresa.apagar_tema(d)),
     ("POST", "/api/ajudou"): ("equipe", Pedido.r_ajudou),
-    ("POST", "/api/apontar"): ("equipe", lambda p, d: p.empresa.apontar(d.get("pergunta"), d.get("arquivo"), p.quem)),
+    ("POST", "/api/apontar"): ("equipe", lambda p, d: p.empresa.apontar(d.get("pergunta"), d.get("arquivo"), p.quem, p.papel == "gestor")),
+    ("GET", "/api/titulos"): ("equipe", lambda p, _: p.empresa.titulos()),
+    ("POST", "/api/conversam"): ("gestor", lambda p, d: p.empresa.conversam_com(d)),
     ("POST", "/api/ensinar"): ("gestor", lambda p, d: p.empresa.ensinar(d)),
     ("POST", "/api/esquecer"): ("gestor", Pedido.r_esquecer),
     ("POST", "/api/aprender"): ("gestor", Pedido.r_aprender),

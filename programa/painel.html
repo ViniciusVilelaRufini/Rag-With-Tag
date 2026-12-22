@@ -84,6 +84,7 @@ summary { cursor:pointer; font-weight:600; min-height:32px }
 .estado.falta { border-color:var(--laranja) } .estado.falta::before { border-color:var(--laranja); background:linear-gradient(90deg,var(--laranja) 50%,transparent 50%) }
 .conversa { border:1.5px solid var(--regua); border-radius:8px; padding:14px 16px; margin:16px 0 } .conversa .rot { margin:0 0 6px; font-weight:600; font-size:.88rem; color:var(--tinta2) } details { margin-top:10px } .conversa > .rot:not(:first-child) { margin-top:16px }
 .testar { border:1.5px dashed var(--azul); border-radius:8px; padding:14px 16px; margin:18px 0 } .testar h3 { margin:0 0 4px } .testar .linha input { flex:1 1 220px; margin:0 }
+.veja { border-top:1.5px dashed var(--regua); margin-top:16px; padding-top:12px } .veja h3 { margin:0 }
 .pacote { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:14px 0; border-top:1.5px dashed var(--regua) } .pacote > div { flex:1 1 260px } .pacote p { margin:2px 0 0 }
 /* texto formatado */
 .texto > :first-child { margin-top:0 } .texto > :last-child { margin-bottom:0 }
@@ -384,12 +385,16 @@ function aprendeu(r, lugar, senao) {
   else if (senao) lugar.replaceChildren(el("p", { className: "suave acoes" }, senao));
 }
 // A pergunta foi recusada, mas a pessoa pode reconhecer o assunto. É daqui que o sistema mais aprende.
-function proximosTemas(pergunta, r, mostrar) {
-  if (!r.proximos?.length) return null;
-  const erro = el("div");
-  return el("div", { className: "acoes" }, el("p", { className: "suave" }, "Era sobre um destes?"),
-    el("div", { className: "linha" }, r.proximos.map((t) => { const b = el("button", { onclick: () => agir(b, erro, async () => mostrar(await api("apontar", { pergunta, arquivo: t.arquivo }))) }, t.titulo); return b; })), erro);
+function proximosTemas(pergunta, r, mostrar, titulo = "Era sobre um destes?") {
+  const erro = el("div"), escolher = (botao, arquivo) => agir(botao, erro, async () => mostrar(await api("apontar", { pergunta, arquivo })));
+  const outro = el("button", { type: "button", className: "ligacao", onclick: () => agir(outro, erro, async () => {
+    const { temas } = await api("titulos"), lista = el("select", {}, el("option", { value: "" }, "Escolha o tema certo…"), temas.map((t) => el("option", { value: t.arquivo }, t.titulo))), usar = el("button", { type: "button", onclick: () => lista.value && escolher(usar, lista.value) }, "É este");
+    lista.setAttribute("aria-label", "Tema certo"); erro.replaceChildren(el("div", { className: "linha acoes" }, lista, usar)); lista.focus(); }) }, "Outro tema");
+  return el("div", { className: "acoes" }, el("p", { className: "suave" }, r.proximos?.length ? titulo : "Se já existe um tema para isto, mostre qual é. O sistema aprende."),
+    el("div", { className: "linha" }, (r.proximos || []).map((t) => { const b = el("button", { type: "button", onclick: () => escolher(b, t.arquivo) }, t.titulo); return b; }), outro), erro);
 }
+// Os temas que têm etiquetas em comum com o da resposta
+const vejaTambem = (lista) => lista?.length ? el("div", { className: "veja" }, el("h3", {}, "Veja também"), lista.map((t) => el("details", {}, el("summary", {}, t.titulo, t.por.length ? el("span", { className: "suave pequeno" }, " por " + t.por.join(", ")) : null), md(t.conteudo)))) : null;
 function resposta(pergunta, r, mostrar) {
   const gestor = estado.papel === "gestor";
   const cadastrar = gestor && el("button", { onclick: () => ir("Temas", { pergunta }) }, "Cadastrar um tema para isto");
@@ -397,9 +402,9 @@ function resposta(pergunta, r, mostrar) {
     el("p", {}, "Nenhuma gaveta abriu. A pergunta ficou anotada para o gestor."), proximosTemas(pergunta, r, mostrar), cadastrar && el("div", { className: "acoes" }, cadastrar))];
   const recado = el("div"), procedimento = (t) => el("section", {}, el("h2", {}, t.titulo), md(t.conteudo));
   const copiarBotao = el("button", { onclick: async () => { try { await copiar(r.prompt); copiarBotao.textContent = "Copiado"; } catch (e) { recado.replaceChildren(aviso(e.message)); } } }, "Copiar para usar no ChatGPT");
-  const ajudou = el("button", { className: "contra", onclick: () => agir(ajudou, recado, async () => { await api("nao-ajudou", { pergunta }); }).then((erro) => { if (!erro) { ajudou.textContent = "Gestor avisado"; ajudou.disabled = true; } }) }, "Não ajudou");
+  const ajudou = el("button", { className: "contra", onclick: () => agir(ajudou, recado, async () => { recado.replaceChildren(proximosTemas(pergunta, await api("nao-ajudou", { pergunta }), mostrar, "Qual era o tema certo?")); }).then((erro) => { if (!erro) { ajudou.textContent = "Gestor avisado"; ajudou.disabled = true; } }) }, "Não ajudou");
   const serviu = !r.apontado && r.temas.length === 1 && el("button", { onclick: () => agir(serviu, recado, async () => aprendeu(await api("ajudou", { pergunta, arquivo: r.temas[0].arquivo }), recado)).then((erro) => { if (!erro) { serviu.textContent = "Obrigado"; serviu.disabled = true; } }) }, "Ajudou");
-  if (r.apontado) aprendeu(r, recado, "Obrigado. Quando mais pessoas confirmarem, o sistema aprende a encontrar este tema sozinho.");
+  if (r.apontado) aprendeu(r, recado, r.sem_palavras ? "Obrigado. As palavras desta pergunta são comuns demais ou já são de outro tema, então não aprendi com ela. O gestor pode acrescentar uma expressão no tema." : "Obrigado. Quando mais pessoas confirmarem, o sistema aprende a encontrar este tema sozinho.");
   const varios = r.temas.length > 1;
   const corpo = r.situacao === "procedimento"
     ? [el("div", { className: "suave" }, varios ? "Procedimentos usados" : "Procedimento usado"), ...r.temas.map(procedimento)]
@@ -407,7 +412,7 @@ function resposta(pergunta, r, mostrar) {
       el("details", {}, el("summary", {}, varios ? `Ver os ${r.temas.length} procedimentos usados` : "Ver o procedimento usado"), r.temas.map(procedimento))];
   const porque = gestor && el("p", { className: "suave pequeno porque" }, r.motivos.length ? `Encontrado por: ${r.motivos.join(", ")}. ` : "",
     `Enviaria cerca de ${n(r.enviados)} tokens; com todos os temas seriam ${n(r.completo)} (estimativa).`);
-  return [el("article", { className: "ficha" }, r.aviso && aviso(r.aviso), corpo, el("div", { className: "botoes" }, copiarBotao, serviu, ajudou), recado, porque)];
+  return [el("article", { className: "ficha" }, r.aviso && aviso(r.aviso), corpo, el("div", { className: "botoes" }, copiarBotao, serviu, ajudou), recado, vejaTambem(r.relacionados), porque)];
 }
 
 const COLUNAS = { fazer: "A fazer", ia: "IA responde", fazendo: "Fazendo", feito: "Feito" };
@@ -563,6 +568,10 @@ async function telaTemas(novo) {
   function ler(t) {
     aberto = t.arquivo; listar();
     const citam = dados.temas.filter((x) => x !== t && ligacoes(x).includes(chave(t.titulo)));
+    const conversa = el("div", { className: "bloco" });
+    api("conversam", { arquivo: t.arquivo }).then((r) => conversa.replaceChildren(el("h3", {}, "Conversa com"), r.temas.length
+      ? el("ul", {}, r.temas.map((x) => el("li", {}, ligar(x.titulo, x.titulo), el("span", { className: "suave pequeno" }, x.por.length ? ` por ${x.por.join(", ")}` : " por uma ligação no texto"))))
+      : el("p", { className: "suave" }, "Nenhum tema ainda. Para ligar dois temas, dê a eles uma etiqueta em comum."))).catch(() => conversa.remove());
     const versoes = el("div"), antigas = el("button", { type: "button", onclick: () => agir(antigas, versoes, async () => {
       const r = await api("versoes", { arquivo: t.arquivo });
       versoes.replaceChildren(el("div", { className: "bloco" }, el("h3", {}, "Versões anteriores"), r.versoes.length ? r.versoes.map((v) => el("details", {}, el("summary", {}, quando(v.quando)), md(v.conteudo),
@@ -572,6 +581,7 @@ async function telaTemas(novo) {
       t.status === "ATIVO" ? null : aviso(t.rascunho ? "Rascunho: clique em Editar e troque as perguntas pelo procedimento da empresa." : "Inativo: não é usado nas respostas."), rascunhos.has(t.arquivo) ? aviso("Há mudanças que você escreveu e não salvou. Clique em Editar para continuar.") : null,
       t.pacote ? el("p", { className: "suave pequeno" }, t.original ? `Tema pronto (${t.pacote}). Se você editar, ele passa a ser da empresa.` : `Veio dos temas prontos (${t.pacote}) e já foi mudado pela empresa.`) : null,
       el("div", { className: "conversa" }, el("div", { className: "rot" }, "Quando a pergunta falar de"), el("div", {}, [...t.tags.map((x) => x.replaceAll("_", " ").toLowerCase()), ...t.palavras].join(", ")), el("div", { className: "rot" }, "O painel responde com este texto"), el("div", { className: "corpo" }, md(t.conteudo, ligar))),
+      conversa,
       testador(() => ({ arquivo: t.arquivo, titulo: t.titulo, etiquetas: t.tags.join(", "), palavras: t.palavras.join(", "), conteudo: t.conteudo }), (p) => { editar(t, { palavras: [...t.palavras, p].join(", ") }, `Acrescentei “${p}”. Confira e salve.`); return false; }),
       citam.length ? el("div", { className: "bloco" }, el("h3", {}, "Citado em"), el("ul", {}, citam.map((x) => el("li", {}, ligar(x.titulo, x.titulo))))) : null,
       el("div", { className: "linha acoes" }, el("button", { type: "button", className: "principal", "aria-label": "Editar " + t.titulo, onclick: () => editar(t) }, "Editar"), antigas, t.fonte ? el("span", { className: "suave pequeno" }, `Vem de ${t.fonte}`) : null), versoes);
@@ -627,7 +637,7 @@ async function telaTemas(novo) {
       t?.fonte ? aviso(`Este tema vem de ${t.fonte}. O texto se muda lá. Aqui você melhora as palavras relacionadas e escolhe se ele está ativo.`, true) : null,
       campo("1. Qual é o assunto?", titulo, "Um tema para cada dúvida. Vira o título."),
       el("div", { className: "edicao" }, el("div", {}, campo("2. O que responder?", conteudo).slice(0, 1), t?.fonte ? null : barra, conteudo, sugestoes), el("div", {}, el("div", { className: "rot" }, "Como vai aparecer"), previa)),
-      campo("3. Etiqueta", etiquetas, "Uma ou duas palavras que juntam temas parecidos. Separe por vírgula." + (existentes.length ? " Já usadas: " + existentes.slice(0, 20).join(", ") : "")),
+      campo("3. Etiqueta", etiquetas, "O assunto, em uma ou duas palavras. Temas com a mesma etiqueta conversam entre si. Use mais de uma, separadas por vírgula." + (existentes.length ? " Já usadas: " + existentes.slice(0, 20).join(", ") : "")),
       campo("4. De que outros jeitos perguntam?", palavras, "Palavras que o cliente usa. É assim que a pergunta encontra o tema."),
       testador(() => ({ ...lidos(), arquivo: t?.arquivo }), (p) => { palavras.value = [palavras.value.trim().replace(/,$/, ""), p].filter(Boolean).join(", "); mudou(); }, valores.pergunta || ""),
       el("label", {}, ativo, "Ativo (pode ser usado nas respostas)"),

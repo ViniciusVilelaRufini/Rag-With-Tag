@@ -14,7 +14,7 @@
 
 **Uma continuação pode não ser entendida.** O tema é escolhido pela última pergunta. "E o prazo?" sozinho não diz o assunto.
 
-**O aprendizado depende de quem confirma.** Se a equipe apontar o tema errado três vezes, ele aprende errado, até alguém avisar que não ajudou ou o gestor desfazer. Só o painel e a API aprendem; a integração por SQL, não.
+**O aprendizado depende de quem confirma.** Se a equipe apontar o tema errado três vezes, ele aprende errado, até alguém avisar que não ajudou ou o gestor desfazer. Só o painel e a API aprendem; a integração por SQL, não. O mesmo vale para a conversa entre temas vizinhos, que existe no painel, na API e no conector.
 
 **Palavra comum traz tema demais.** Uma palavra relacionada como "consulta" aparece em quase toda pergunta. Prefira termos específicos.
 

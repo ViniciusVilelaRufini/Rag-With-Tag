@@ -743,17 +743,23 @@ class Aprende(ComPainel):
         self.empresa = self.criar()
         self.salvar(titulo="Animais de estimação", etiquetas="regras", palavras="pet", conteudo="Só cachorro-guia.")
         self.arquivo = "Animais de estimação.md"
+        self.empresa.definir_senhas(equipe="equipe-alfa")
+        self.sessao()
 
     def sessao(self):
-        """Outra pessoa entra no painel."""
-        self.cookie = ""
-        self.pedir("/api/entrar", {"senha": "gestor-alfa"})
+        """Outra pessoa da equipe entra no painel. O gestor continua dentro."""
+        gestor, self.cookie = self.cookie, ""
+        self.pedir("/api/entrar", {"senha": "equipe-alfa"})
+        self.cracha, self.cookie = self.cookie, gestor
+
+    def equipe(self, caminho, corpo):
+        return self.pedir(caminho, corpo, {"Cookie": self.cracha})
 
     def perguntar(self, pergunta=None):
         return self.pedir("/api/perguntar", {"pergunta": pergunta or self.PERGUNTA})[1]
 
     def apontar(self, pergunta=None):
-        return self.pedir("/api/apontar", {"pergunta": pergunta or self.PERGUNTA, "arquivo": self.arquivo})[1]
+        return self.equipe("/api/apontar", {"pergunta": pergunta or self.PERGUNTA, "arquivo": self.arquivo})[1]
 
     def palavras(self):
         return next(t for t in self.pedir("/api/temas")[1]["temas"] if t["arquivo"] == self.arquivo)["palavras"]
@@ -784,17 +790,17 @@ class Aprende(ComPainel):
         self.aprender()
         for _ in range(2):
             self.sessao()
-            self.pedir("/api/nao-ajudou", {"pergunta": "a porta de entrar está quebrada"})
+            self.equipe("/api/nao-ajudou", {"pergunta": "a porta de entrar está quebrada"})
         self.assertEqual(self.palavras(), ["pet", "cachorro"])
         self.assertEqual([x["termo"] for x in self.pedir("/api/lacunas")[1]["aprendizado"]["desfeitas"]], ["entrar"])
-        self.pedir("/api/nao-ajudou", {"pergunta": "pet"})  # palavra escrita pela pessoa nunca é retirada
+        self.equipe("/api/nao-ajudou", {"pergunta": "pet"})  # palavra escrita pela pessoa nunca é retirada
         self.sessao()
-        self.pedir("/api/nao-ajudou", {"pergunta": "pet"})
+        self.equipe("/api/nao-ajudou", {"pergunta": "pet"})
         self.assertIn("pet", self.palavras())
 
     def test_palavra_de_outro_tema_ou_disputada_nao_e_aprendida(self):
         self.salvar(titulo="Outro", etiquetas="outro", palavras="xis", conteudo="cachorro")
-        self.pedir("/api/apontar", {"pergunta": self.PERGUNTA, "arquivo": "Outro.md"})
+        self.equipe("/api/apontar", {"pergunta": self.PERGUNTA, "arquivo": "Outro.md"})
         self.aprender()
         self.assertEqual(self.palavras(), ["pet"])  # duas respostas diferentes para a mesma palavra: decide o gestor
 
@@ -837,6 +843,68 @@ class Aprende(ComPainel):
         self.criar("Clínica Beta", "gestor-beta")
         self.assertEqual(self.pedir("/api/lacunas")[1]["aprendizado"]["aprendidas"], [])
         self.assertEqual(self.pedir("/api/apontar", {"pergunta": self.PERGUNTA, "arquivo": self.arquivo})[0], 404)
+
+    def test_o_gestor_ensina_e_desfaz_na_hora(self):
+        r = self.pedir("/api/apontar", {"pergunta": self.PERGUNTA, "arquivo": self.arquivo})[1]
+        self.assertEqual((r["aprendidas"], self.palavras()), (["cachorro", "entrar"], ["pet", "cachorro", "entrar"]))
+        self.pedir("/api/nao-ajudou", {"pergunta": "a porta de entrar quebrou"})
+        self.assertEqual(self.palavras(), ["pet", "cachorro"])
+
+    def test_aprende_com_a_resposta_errada(self):
+        pergunta = "cachorro atrapalha a remarcação?"  # cai em Remarcação, mas o assunto é outro
+        self.assertEqual([t["titulo"] for t in self.perguntar(pergunta)["temas"]], ["Remarcação"])
+        r = self.pedir("/api/nao-ajudou", {"pergunta": pergunta})[1]
+        self.assertIn(self.arquivo, [t["arquivo"] for t in r["proximos"]])
+        self.assertNotIn("Remarcação", [t["titulo"] for t in r["proximos"]])
+        self.assertIn("cachorro", self.pedir("/api/apontar", {"pergunta": pergunta, "arquivo": self.arquivo})[1]["aprendidas"])
+        self.assertEqual([t["titulo"] for t in self.perguntar("posso levar o cachorro?")["temas"]], ["Animais de estimação"])
+
+    def test_nao_aprende_palavra_comum_nem_espalhada(self):
+        r = self.pedir("/api/apontar", {"pergunta": "que hora abre no sábado?", "arquivo": self.arquivo})[1]
+        self.assertEqual((r["aprendidas"], r["sem_palavras"]), ([], True))
+        for n in range(4):
+            self.salvar(titulo=f"Aviso {n}", etiquetas=f"assunto{n}", palavras="", conteudo="Fale com o morador.")
+        r = self.pedir("/api/apontar", {"pergunta": "o morador e a coleira", "arquivo": self.arquivo})[1]
+        self.assertEqual(r["aprendidas"], ["coleira"])
+
+    def test_qualquer_tema_ativo_pode_ser_escolhido(self):
+        titulos = [t["titulo"] for t in self.equipe("/api/titulos", None)[1]["temas"]]
+        self.assertIn("Animais de estimação", titulos)
+        self.assertNotIn("Estacionamento (regra antiga)", titulos)
+
+
+class Conversa(unittest.TestCase):
+    """Os temas conversam pelas etiquetas."""
+    @staticmethod
+    def tema(titulo, *tags, conteudo="x", status="ATIVO"):
+        return {"titulo": titulo, "tags": list(tags), "palavras": [], "conteudo": conteudo, "status": status, "arquivo": titulo + ".md", "extras": []}
+
+    def setUp(self):
+        self.a = self.tema("Convite", "ACESSO", "VISITANTE", conteudo="Veja [[Senha]].")
+        self.a["palavras"] = ["convite"]
+        self.acervo = [self.a, self.tema("Placa", "ACESSO"), self.tema("Tag", "ACESSO"), self.tema("Código", "ACESSO", "VISITANTE"),
+                       self.tema("Senha", "LOGIN"), self.tema("Velho", "VISITANTE", status="INATIVO"), self.tema("Piscina", "LAZER")]
+
+    def test_etiqueta_rara_aproxima_mais_e_a_ligacao_escrita_vem_primeiro(self):
+        r = recorte.relacionados(self.acervo, [self.a], 9)
+        self.assertEqual([(t["titulo"], tags) for t, tags in r[:2]], [("Senha", []), ("Código", ["ACESSO", "VISITANTE"])])
+        self.assertEqual(sorted(t["titulo"] for t, _ in r), ["Código", "Placa", "Senha", "Tag"])
+        self.assertEqual([t["titulo"] for t, _ in recorte.relacionados(self.acervo, [self.acervo[4]])], ["Convite"])  # vale nos dois sentidos
+        self.assertEqual(recorte.relacionados(self.acervo, []), [])
+
+    def test_ia_tenta_uma_vez_com_os_temas_que_conversam(self):
+        pedidos = []
+
+        def ia(prompt, resposta="São 6 números."):
+            pedidos.append(prompt)
+            return resposta if "] Código" in prompt else recorte.SEM_PROCEDIMENTO
+        r = recorte.responder(self.acervo, "o convite tem quantos números?", ia)
+        self.assertEqual((r["situacao"], r["temas"][0]["titulo"], len(pedidos)), ("respondida", "Convite", 2))
+        self.assertIn("Código", [t["titulo"] for t in r["temas"]])
+        self.assertNotIn("Piscina", pedidos[1])
+        pedidos.clear()
+        r = recorte.responder(self.acervo, "o convite é azul?", lambda p: ia(p, recorte.SEM_PROCEDIMENTO))
+        self.assertEqual((r["situacao"], [t["titulo"] for t in r["temas"]], len(pedidos)), ("incompleta", ["Convite"], 2))
 
 
 class PrimeirosTemas(ComPainel):

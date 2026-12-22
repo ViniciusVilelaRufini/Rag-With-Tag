@@ -58,7 +58,15 @@ A aba **Temas** é o caderno da empresa. Só o gestor escreve nele.
 
 Trocou de aba sem salvar? O texto volta quando você abrir o tema de novo, enquanto a página não for fechada ou recarregada.
 
-As ligações servem para quem lê o caderno. A pergunta continua trazendo só o tema que bate com ela, sem puxar os ligados.
+### Os temas conversam pelas etiquetas
+
+Dois temas com uma etiqueta em comum são vizinhos. Quanto mais rara a etiqueta, mais próximos; uma ligação `[[escrita]]` por você vale mais que qualquer etiqueta. Isso aparece em três lugares:
+
+- **No tema:** **Conversa com** mostra os vizinhos e por qual etiqueta.
+- **Na resposta:** **Veja também** traz até 3 vizinhos, para abrir se precisar.
+- **Na IA:** se o tema encontrado não bastar para responder, ela tenta mais uma vez, agora com os vizinhos. É um segundo uso da IA, só nesses casos.
+
+A primeira resposta continua usando só o tema que bate com a pergunta. Para a conversa ser boa, dê a cada tema a etiqueta da área e uma ou duas do assunto: `CONTROLE_DE_ACESSO, VISITANTE`. Se todos tiverem só a etiqueta da área, todos ficam vizinhos de todos.
 
 Cada tema é um arquivo `.md` em `empresas/<nome-da-empresa>`. Um arquivo sem etiqueta não é usado: aparece em **Precisam de conserto**, no começo da lista.
 
@@ -85,21 +93,22 @@ Todos os dados ficam no mesmo computador: quem mexe nele consegue abrir as pasta
 
 ## O sistema aprende com o uso
 
-Quando o painel recusa uma pergunta, ele mostra os temas mais parecidos e pergunta: **Era sobre um destes?** A pessoa escolhe, vê o procedimento na hora e o sistema anota.
+Quando o painel recusa uma pergunta, ele mostra os temas mais parecidos e pergunta: **Era sobre um destes?** A pessoa escolhe, vê o procedimento na hora e o sistema anota. Quando a resposta vem errada, **Não ajudou** faz a mesma pergunta. Se o certo não estiver entre as opções, use **Outro tema**.
 
 | O que ensina | Como conta |
 |---|---|
-| Escolher o tema certo depois de uma recusa | 1 confirmação |
-| Clicar em **Ajudou** | 1 confirmação |
+| O gestor escolher o tema certo ou clicar em **Ajudou** | Aprende na hora |
+| A equipe escolher o tema certo | 1 confirmação |
+| A equipe clicar em **Ajudou** | 1 confirmação |
 | A IA encontrar o tema e responder | 1 confirmação |
 | O CRM avisar que a resposta serviu | 1 confirmação ([como enviar](integrar-crm.md#4-conte-se-a-resposta-serviu)) |
 | O gestor usar **Já existe um tema** em **Aprendizado** | Aprende na hora |
 
 Com **3 confirmações** para o mesmo tema, as palavras da pergunta viram palavras relacionadas dele. A partir daí a pergunta é respondida sem ajuda e sem gastar com IA.
 
-- **Se aprendeu errado:** com 2 avisos de **Não ajudou**, a palavra aprendida sozinha é retirada e não volta. O gestor também pode clicar em **Desfazer**.
+- **Se aprendeu errado:** com 1 aviso de **Não ajudou** do gestor, ou 2 da equipe, a palavra aprendida sozinha é retirada e não volta. O gestor também pode clicar em **Desfazer**.
 - **O que nunca muda sozinho:** o texto dos temas e as palavras que uma pessoa escreveu.
-- **Na dúvida, não aprende:** se a palavra já indica outro tema, ou se as pessoas apontaram temas diferentes, a decisão fica com o gestor.
+- **Na dúvida, não aprende:** se a palavra é comum demais ("hora", "sábado"), aparece em muitos temas, já indica outro tema, ou se as pessoas apontaram temas diferentes, a decisão fica com o gestor.
 - **Repetir o clique não adianta:** cada acesso ao painel conta uma vez. Como a senha da equipe é uma só, quem sair e entrar de novo conta outra vez.
 - **Prefere decidir tudo?** Desmarque **Aprender sozinho** em **Aprendizado**. As confirmações viram sugestões.
 

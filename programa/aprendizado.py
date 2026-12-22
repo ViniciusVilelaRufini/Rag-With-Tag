@@ -21,6 +21,10 @@ COMUNS = recorte.GENERICAS | frozenset(recorte.radicais(
     "existe falar falta faz faco ficar fica ficou foi funciona gente gostaria hoje amanha ontem houve havia ir la levar leva levo mandar mandou manda minha meu "
     "meus minhas nada nao nem ninguem nossa numa num obrigado oi ola olha opcao passar pegar pegou perto pois porem podemos podem precisamos precisam "
     "queria queremos receber saber seja sempre ser seria sim somente sou sao tal tambem tarde dia noite bem tem temos ter teria tinha tipo toda "
+    "hora horas semana mes ano segunda terca quarta quinta sexta sabado domingo minuto cara pede pedir pediu pedindo peco chega chegam chegar chegando avisou avisar avisa liga ligar ligou ligado "
+    "desliga precisa preciso volta voltou voltar lado fora dentro presa preso passa passam passou coloca coloque coloquei usem usa uso usam numero numeros novo nova mesmo mesma mesmos "
+    "atende atendem trabalha trabalham abre abrir abriu abrem fecha fechar acha acho achar outro outra outros outras depois antes muito muita pouco pessoa pessoas problema ajuda ajudar "
+    "aparece apareceu quebrou parou para pararam certo errado errada mudou mudar mostra tentei tento tentar nunca quase todo toda todos todas sozinho aqui rapido veio vieram "
     "trazer tudo uma vai vao vem ver vez vezes vocês voces fala faria faz fazem funcionam serve servem senhor senhora ").split())
 
 
@@ -94,6 +98,15 @@ def ja_indicam(acervo, tema):
             for frase in [x.replace("_", " ") for x in t["tags"]] + t["palavras"] + [t["titulo"]] for p in recorte.radicais(frase).split()}
 
 
+def espalhados(acervo):
+    """Termos que aparecem no texto de muitos temas: "morador", em um condomínio, não diz qual é o assunto."""
+    vivos, vezes = recorte.ativos(acervo), {}
+    for t in vivos:
+        for termo in set(recorte.radicais(f"{t['titulo']} {t['conteudo']}").split()):
+            vezes[termo] = vezes.get(termo, 0) + 1
+    return {termo for termo, n in vezes.items() if n > max(3, len(vivos) / 5)}
+
+
 def proximos(acervo, pergunta, limite=4):
     """Temas que falam das mesmas palavras em qualquer lugar do texto, para a pessoa apontar o certo."""
     alvo = set(palavras_da(pergunta))
@@ -104,5 +117,5 @@ def proximos(acervo, pergunta, limite=4):
         nota = 2 * len(alvo & titulo) + len(alvo & texto)
         if nota:
             notas.append((nota, t))
-    notas.sort(key=lambda x: -x[0])
+    notas.sort(key=lambda x: (-x[0], any(e.startswith("padrao:") for e in x[1].get("extras", ()))))  # no empate, os da empresa antes
     return [t for _, t in notas[:limite]]

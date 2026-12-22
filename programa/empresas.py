@@ -147,14 +147,22 @@ class Empresa:
                 raise Recusado(502, f"A IA não respondeu, e nenhuma palavra da pergunta bate com um tema. {erro}") from None
         boa = r["situacao"] in ("respondida", "procedimento")
         completo = tokens(recorte.montar_prompt(pergunta, recorte.ativos(acervo)))
-        self.historico.registrar(boa, tokens(r["prompt"]), completo)
+        enviados = tokens(r["prompt"]) + tokens(r.pop("antes", ""))
+        self.historico.registrar(boa, enviados, completo)
         if not boa:
             self.historico.lacuna(pergunta, "sem tema" if r["situacao"] == "recusada" else "tema incompleto")
-        temas = [{"titulo": t["titulo"], "tags": t["tags"], "conteudo": recorte.sem_ligacoes(t["conteudo"]), "arquivo": t["arquivo"]} for t in r["temas"]]
+        temas = [self._mostrar(t) for t in r["temas"]]
         if quem and tags is None and r["situacao"] == "respondida" and len(temas) == 1 and not recorte.encontrar(acervo, pergunta):
             self.confirmar(pergunta, temas[0]["arquivo"], quem)  # a IA achou o tema: da próxima vez, talvez nem precise dela
         proximos = [] if temas else [{"titulo": t["titulo"], "arquivo": t["arquivo"]} for t in aprendizado.proximos(acervo, pergunta)]
-        return {**r, "proximos": proximos, "temas": temas, "aviso": aviso, "enviados": tokens(r["prompt"]), "completo": completo}
+        return {**r, "proximos": proximos, "relacionados": self._conversam(acervo, r["temas"]), "temas": temas, "aviso": aviso, "enviados": enviados, "completo": completo}
+
+    @staticmethod
+    def _mostrar(tema):
+        return {"titulo": tema["titulo"], "tags": tema["tags"], "conteudo": recorte.sem_ligacoes(tema["conteudo"]), "arquivo": tema["arquivo"]}
+
+    def _conversam(self, acervo, temas):
+        return [{**self._mostrar(t), "por": comuns} for t, comuns in recorte.relacionados(acervo, temas)] if temas else []
 
     def lacunas(self):
         """O que já ganhou um tema sai da lista sozinho."""
@@ -522,41 +530,58 @@ class Empresa:
         for termo, palavra in palavras.items():
             self.aprendizado.marcar(tema["arquivo"], termo, palavra, origem, "ativa")
 
-    def confirmar(self, pergunta, arquivo, quem):
-        """Alguém confirmou que este tema responde à pergunta. Devolve as palavras aprendidas agora."""
+    def confirmar(self, pergunta, arquivo, quem, gestor=False):
+        """Alguém confirmou que este tema responde à pergunta. Devolve as palavras aprendidas agora.
+        A palavra do gestor basta; da equipe e dos outros sistemas, são precisas VOTOS confirmações."""
         with self.trava:
             acervo, tema = self._tema_ativo(arquivo)
-            if recorte.encontrar(acervo, pergunta):
-                return []  # a pergunta já encontra um tema pelas palavras: nada a aprender
-            outros = aprendizado.ja_indicam(acervo, tema)
+            if any(t["arquivo"] == arquivo for t, _ in recorte.encontrar(acervo, pergunta)):
+                return []  # a pergunta já encontra este tema pelas palavras: nada a aprender
             prontas = {}
-            for termo, palavra in aprendizado.palavras_da(pergunta).items():
-                if termo in outros or self.aprendizado.estado(arquivo, termo)[0]:
-                    continue
-                if self.aprendizado.votar(quem, arquivo, termo, palavra) >= aprendizado.VOTOS and self.config["aprender"] and not self.aprendizado.disputada(termo, arquivo):
+            for termo, palavra in self._aprendiveis(acervo, tema, pergunta).items():
+                if self.aprendizado.votar(quem, arquivo, termo, palavra) >= (1 if gestor else aprendizado.VOTOS) and self.config["aprender"] and (gestor or not self.aprendizado.disputada(termo, arquivo)):
                     prontas[termo] = palavra
             if prontas:
                 self._acrescentar(tema, prontas, "sozinho")
             return list(prontas.values())
 
-    def apontar(self, pergunta, arquivo, quem):
-        """A pergunta foi recusada e a pessoa mostrou qual era o tema: responde e aprende."""
-        aprendidas = self.confirmar(str(pergunta or "")[:2000], arquivo, quem)
-        acervo, tema = self._tema_ativo(arquivo)
-        prompt = recorte.montar_prompt(pergunta, [tema])
-        return {"situacao": "procedimento", "resposta": "", "motivos": [], "aviso": "", "prompt": prompt, "enviados": tokens(prompt), "apontado": True, "aprendidas": aprendidas,
-                "completo": tokens(recorte.montar_prompt(pergunta, recorte.ativos(acervo))),
-                "temas": [{"titulo": tema["titulo"], "tags": tema["tags"], "conteudo": recorte.sem_ligacoes(tema["conteudo"]), "arquivo": tema["arquivo"]}]}
+    def _aprendiveis(self, acervo, tema, pergunta):
+        """As palavras da pergunta que podem levar a este tema sem confundir com os outros."""
+        fora = aprendizado.ja_indicam(acervo, tema) | aprendizado.espalhados(acervo)
+        return {termo: p for termo, p in aprendizado.palavras_da(pergunta).items() if termo not in fora and not self.aprendizado.estado(tema["arquivo"], termo)[0]}
 
-    def nao_ajudou(self, pergunta, quem):
+    def apontar(self, pergunta, arquivo, quem, gestor=False):
+        """A pergunta foi recusada, ou trouxe o tema errado, e a pessoa mostrou qual era o certo: responde e aprende."""
+        aprendidas = self.confirmar(str(pergunta or "")[:2000], arquivo, quem, gestor)
+        acervo, tema = self._tema_ativo(arquivo)
+        sem_palavras = not aprendidas and not self._aprendiveis(acervo, tema, str(pergunta or "")[:2000])
+        prompt = recorte.montar_prompt(pergunta, [tema])
+        return {"situacao": "procedimento", "resposta": "", "motivos": [], "aviso": "", "prompt": prompt, "enviados": tokens(prompt), "apontado": True, "aprendidas": aprendidas, "sem_palavras": sem_palavras,
+                "completo": tokens(recorte.montar_prompt(pergunta, recorte.ativos(acervo))),
+                "relacionados": self._conversam(acervo, [tema]), "temas": [self._mostrar(tema)]}
+
+    def conversam_com(self, d):
+        acervo = recorte.carregar(self.pasta)
+        return {"temas": [{"titulo": t["titulo"], "arquivo": t["arquivo"], "por": comuns} for t, comuns in
+                          recorte.relacionados(acervo, [t for t in acervo if t["arquivo"] == d.get("arquivo")], 8)]}
+
+    def titulos(self):
+        return {"temas": sorted(({"titulo": t["titulo"], "arquivo": t["arquivo"]} for t in recorte.ativos(recorte.carregar(self.pasta))), key=lambda t: recorte.sem_acento(t["titulo"]).lower())}
+
+    def nao_ajudou(self, pergunta, quem, gestor=False):
         """Anota para o gestor e, se foi uma palavra aprendida sozinha que trouxe o tema errado, esquece."""
         pergunta = str(pergunta or "")[:2000]
         self.historico.lacuna(pergunta, "não ajudou")
+        acervo = recorte.carregar(self.pasta)
+        errados = [t for t, _ in recorte.encontrar(acervo, pergunta) or recorte.encontrar_pelo_titulo(acervo, pergunta)]
+        candidatos = aprendizado.proximos(acervo, pergunta) + [t for t, _ in recorte.relacionados(acervo, errados)] if errados else aprendizado.proximos(acervo, pergunta)
+        proximos = list({t["arquivo"]: {"titulo": t["titulo"], "arquivo": t["arquivo"]} for t in candidatos if t not in errados}.values())[:4]
         with self.trava:
             for tema, motivos in recorte.encontrar(recorte.carregar(self.pasta), pergunta):
                 for termo in {recorte.radicais(m) for m in motivos}:
-                    if self.aprendizado.estado(tema["arquivo"], termo) == ("ativa", "sozinho") and self.aprendizado.contrariar(quem, tema["arquivo"], termo) >= aprendizado.CONTRAS:
+                    if self.aprendizado.estado(tema["arquivo"], termo) == ("ativa", "sozinho") and self.aprendizado.contrariar(quem, tema["arquivo"], termo) >= (1 if gestor else aprendizado.CONTRAS):
                         self.esquecer(tema["arquivo"], termo, "desfeita")
+        return {"proximos": proximos}
 
     def esquecer(self, arquivo, termo, estado="ignorada"):
         with self.trava:

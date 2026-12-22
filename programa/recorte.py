@@ -256,6 +256,35 @@ def encontrar_pelo_titulo(acervo, pergunta):
 
 
 # ----------------------------------------------------------------- ligações entre temas
+def relacionados(acervo, temas, limite=3):
+    """Os temas que conversam com estes: [(tema, etiquetas em comum)], do mais próximo para o mais distante.
+
+    Etiqueta que poucos temas têm aproxima mais do que uma que quase todos têm. Uma ligação [[escrita]]
+    por alguém vale mais que qualquer etiqueta. No empate, decidem as palavras em comum.
+    """
+    vivos, meus = ativos(acervo), {t["arquivo"] for t in temas}
+    quantos = {}
+    for t in vivos:
+        for tag in t["tags"]:
+            quantos[tag] = quantos.get(tag, 0) + 1
+    def assunto(t):
+        return {p for p in radicais(" ".join([t["titulo"], *t["palavras"]])).split() if len(p) >= 4 and p not in GENERICAS}
+    def cita(a, b):
+        return any(mesmo_titulo(m[1], b["titulo"]) for m in LIGACAO.finditer(a["conteudo"]))
+    if not temas:
+        return []
+    tags, palavras, achados = {x for t in temas for x in t["tags"]}, set().union(*map(assunto, temas)), []
+    for t in vivos:
+        if t["arquivo"] in meus:
+            continue
+        comuns = [x for x in t["tags"] if x in tags]
+        nota = sum(1 / quantos[x] for x in comuns) + 2 * any(cita(a, t) or cita(t, a) for a in temas)
+        if nota:
+            achados.append((nota + min(len(assunto(t) & palavras), 9) / 100, t, comuns))
+    achados.sort(key=lambda x: -x[0])
+    return [(t, comuns) for _, t, comuns in achados[:limite]]
+
+
 LIGACAO = re.compile(r"\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]*))?\]\]")  # [[Título]] ou [[Título|texto que aparece]]
 
 
@@ -332,4 +361,12 @@ def responder(acervo, pergunta, chamar_modelo=None, tags=None):
         return {**resultado, "situacao": "procedimento", "resposta": ""}
     resposta = chamar_modelo(resultado["prompt"]).strip()
     falta = not resposta or radicais(SEM_PROCEDIMENTO) in radicais(resposta)
+    if falta and tags is None and (vizinhos := [t for t, _ in relacionados(acervo, temas)]):
+        # O tema achado não bastou: uma única nova tentativa, agora com os temas que conversam com ele
+        prompt = montar_prompt(pergunta, temas + vizinhos)
+        segunda = chamar_modelo(prompt).strip()
+        resultado["antes"] = resultado["prompt"]
+        if segunda and radicais(SEM_PROCEDIMENTO) not in radicais(segunda):
+            resultado.update(temas=temas + vizinhos, prompt=prompt)
+            resposta, falta = segunda, False
     return {**resultado, "situacao": "incompleta" if falta else "respondida", "resposta": resposta or SEM_PROCEDIMENTO}
