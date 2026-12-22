@@ -21,6 +21,7 @@ sys.path[:0] = [str(RAIZ), str(RAIZ / "programa")]
 import instalar  # noqa: E402
 import empresas  # noqa: E402
 import fontes  # noqa: E402
+import gerar_ia  # noqa: E402
 import modelos  # noqa: E402
 import painel  # noqa: E402
 import planilha  # noqa: E402
@@ -1030,6 +1031,24 @@ class TemasPadrao(ComPainel):
         reaberta = Central(self.dir).achar("Sorriso")
         self.assertEqual([t["titulo"] for t in reaberta.temas()["temas"] if not t["pacote"]], ["Remarcação"])
         self.assertEqual(len(reaberta.temas()["temas"]), 15)
+
+
+class SoComOLink(unittest.TestCase):
+    def test_a_pasta_ia_esta_em_dia(self):
+        for caminho, texto in gerar_ia.gerar().items():
+            self.assertEqual((RAIZ / caminho).read_text(encoding="utf-8"), texto, f"{caminho}: rode python programa/gerar_ia.py")
+
+    def test_todo_tema_pronto_esta_no_link_e_no_arquivo_unico(self):
+        leiame, tudo = ((RAIZ / f).read_text(encoding="utf-8") for f in ("README.md", "ia/tudo.md"))
+        for pacote in empresas.PACOTES.values():
+            for t in recorte.carregar(empresas.PADROES / pacote):
+                self.assertIn(t["titulo"], leiame)
+                self.assertIn("## " + t["titulo"], tudo)
+
+    def test_planilha_sugerida_entra_no_painel(self):
+        roteiro = (RAIZ / "ia" / "criar-temas.md").read_text(encoding="utf-8")
+        for coluna in empresas.Empresa.COLUNAS_DA_PLANILHA[:5]:
+            self.assertIn(f"`{coluna}`", roteiro)
 
 
 class LigacaoComClaude(ComPainel):

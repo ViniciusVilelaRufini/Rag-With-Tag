@@ -2,7 +2,9 @@
 
 *Telas e planos conferidos na documentação oficial em dezembro de 2026. Esses produtos mudam rápido.*
 
-Há dois caminhos:
+> **Quer só experimentar, sem instalar?** Cole o link do repositório na conversa: [como fazer](../README.md#usar-só-com-o-link-sem-instalar). Nesse modo a IA usa os temas prontos ou cria os seus na conversa.
+
+Para usar os temas que você cadastrou no painel, há dois caminhos:
 
 | | A. Projeto | B. Conector MCP |
 |---|---|---|

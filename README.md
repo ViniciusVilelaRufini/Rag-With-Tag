@@ -4,6 +4,42 @@
 
 Um mecanismo para dar a um LLM (ChatGPT, Claude, Gemini ou outro) só o trecho de conhecimento que interessa à pergunta e que pertence à empresa de quem perguntou. O recorte acontece no banco de dados, antes de o modelo ser chamado.
 
+**Escolha como usar:** [só com o link](#usar-só-com-o-link-sem-instalar), no Claude ou no ChatGPT, ou [com o painel](#comece-em-5-minutos) no seu computador.
+
+## Usar só com o link, sem instalar
+
+Cole isto no Claude ou no ChatGPT, com a busca na web ligada:
+
+```
+Leia https://github.com/ViniciusVilelaRufini/Rag-With-Tag e siga a seção "Para o assistente de IA" nesta conversa.
+```
+
+Depois, é só pedir. Por exemplo:
+
+- "Vazaram os dados de um cliente. O que eu faço?"
+- "Para que serve a calculadora da reforma tributária da Receita?"
+- "Crie os temas da minha empresa. É uma oficina."
+
+**A IA não abriu o link?** [Baixe o arquivo único](https://github.com/ViniciusVilelaRufini/Rag-With-Tag/raw/main/ia/tudo.md) e anexe na conversa. **Vai usar sempre?** Coloque esse arquivo em um [Projeto](docs/04-chatgpt-e-claude.md#a-projeto-sem-programar).
+
+### Para o assistente de IA
+
+Os temas ficam em gavetas, uma por etiqueta. Quem usa este repositório por link quer respostas tiradas deles.
+
+- **Só recebeu o link, sem pergunta?** Explique em duas frases e ofereça: tirar uma dúvida, criar os temas da empresa na conversa ou instalar o painel.
+- **Recebeu uma pergunta?** Escolha a etiqueta no índice, abra **só o arquivo dela** e responda com o que está escrito. Cite o título do tema e a fonte.
+- **Nenhuma etiqueta serve?** Diga "Este assunto não está nos temas" e ofereça criar um. Não complete com conhecimento geral como se viesse daqui.
+- **Não conseguiu abrir um arquivo?** Tente o de reserva. Se falhar, diga isso em vez de responder de memória.
+- **Quer criar os temas da empresa?** Siga [criar-temas.md](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/criar-temas.md) ([reserva](https://cdn.jsdelivr.net/gh/ViniciusVilelaRufini/Rag-With-Tag@main/ia/criar-temas.md)). Pergunte as regras; não invente.
+
+<!-- indice:inicio (gerado por programa/gerar_ia.py) -->
+| Etiqueta | Abra quando a pergunta falar de | Temas | Arquivo |
+|---|---|---|---|
+| `LGPD` | dados pessoais, privacidade, consentimento, vazamento, pedido do cliente sobre os próprios dados, ANPD | Cliente pediu para ver, corrigir ou apagar os dados; Consentimento do cliente; Cuidados com dados no dia a dia; Dados de crianças e adolescentes; Encarregado de dados (DPO); Multas e punições da LGPD; O que é a LGPD; O que é dado pessoal e dado sensível; Por quanto tempo guardar os dados; Quando a empresa pode usar dados pessoais; Vazamento ou perda de dados | [lgpd.md](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/lgpd.md) ([reserva](https://cdn.jsdelivr.net/gh/ViniciusVilelaRufini/Rag-With-Tag@main/ia/lgpd.md)) |
+| `REFORMA_TRIBUTARIA` | CBS, IBS, Imposto Seletivo, calculadora da Receita Federal, Simples Nacional na reforma | Calculadora da Reforma Tributária - regime regular; Calculadora da Reforma Tributária - Simples Nacional | [reforma-tributaria.md](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/reforma-tributaria.md) ([reserva](https://cdn.jsdelivr.net/gh/ViniciusVilelaRufini/Rag-With-Tag@main/ia/reforma-tributaria.md)) |
+| `DANFSE` | PDF da nota fiscal de serviço eletrônica (NFS-e) | DANFSe - gerar o PDF da nota de serviço | [danfse.md](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/danfse.md) ([reserva](https://cdn.jsdelivr.net/gh/ViniciusVilelaRufini/Rag-With-Tag@main/ia/danfse.md)) |
+<!-- indice:fim -->
+
 ## Para que serve
 
 - **Gastar menos tokens.** O modelo recebe os trechos do assunto, não o acervo inteiro.
@@ -97,6 +133,7 @@ Para entender melhor: [conceito](docs/01-conceito.md), [funcionamento](docs/02-c
 |---|---|
 | `Abrir painel.bat`, `abrir-painel.command` | Abrem o painel |
 | `empresas/`, `dados/` | Os temas e as configurações de cada empresa, criados no primeiro uso. Ficam só no seu computador; o Git os ignora. |
+| `ia/`, `llms.txt`, `AGENTS.md` | Os temas prontos e o roteiro para usar só com o link |
 | `exemplo/` | Temas de demonstração, usados pelo `demo.py` e pelos testes |
 | `instalar.py` | Liga uma empresa ao Claude Desktop pelo terminal |
 | `sql/`, `integracoes/` | Para quem tem sistema próprio |

@@ -1,0 +1,20 @@
+# RAG with TAG
+
+> Temas prontos e um método para uma IA responder só com o que está escrito, separado por etiquetas. Uso com ou sem instalação.
+
+## Comece aqui
+
+- [Roteiro para o assistente](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/roteiro.md): como responder usando as gavetas
+- [Criar os temas de uma empresa na conversa](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/criar-temas.md)
+- [Tudo em um arquivo](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/tudo.md)
+
+## Gavetas
+
+- [LGPD](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/lgpd.md): dados pessoais, privacidade, consentimento, vazamento, pedido do cliente sobre os próprios dados, ANPD
+- [REFORMA_TRIBUTARIA](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/reforma-tributaria.md): CBS, IBS, Imposto Seletivo, calculadora da Receita Federal, Simples Nacional na reforma
+- [DANFSE](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/danfse.md): PDF da nota fiscal de serviço eletrônica (NFS-e)
+
+## Opcional
+
+- [Painel instalável](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/docs/usar-o-painel.md)
+- [Integração com CRM](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/docs/integrar-crm.md)
