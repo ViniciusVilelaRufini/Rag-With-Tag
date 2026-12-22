@@ -1054,26 +1054,49 @@ class SoComOLink(unittest.TestCase):
 
     def test_skill_em_dia_e_so_com_os_temas_prontos(self):
         with zipfile.ZipFile(RAIZ / "ia" / "rag-with-tag.skill") as z:
-            dentro = {n.removeprefix("rag-with-tag/"): z.read(n).decode() for n in z.namelist()}
+            dentro = {n.removeprefix("rag/"): z.read(n).decode() for n in z.namelist()}
         self.assertEqual(dentro, gerar_ia.conteudo_da_skill(), "rode python programa/gerar_ia.py")
         self.assertEqual([n for n in dentro if n.startswith("temas/empresa/")], ["temas/empresa/LEIA-ME.txt"])
         self.assertEqual(sum(n.startswith("temas/") for n in dentro), 15)
 
-    def test_buscador_da_skill(self):
+    def test_comandos_da_skill(self):
         with tempfile.TemporaryDirectory() as d:
             with zipfile.ZipFile(RAIZ / "ia" / "rag-with-tag.skill") as z:
                 z.extractall(d)
-            raiz = Path(d, "rag-with-tag")
+            raiz = Path(d, "rag")
 
-            def buscar(*a):
-                r = subprocess.run([sys.executable, str(raiz / "scripts" / "buscar.py"), *a], capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+            def rag(*a):
+                r = subprocess.run([sys.executable, str(raiz / "scripts" / "rag.py"), *a], capture_output=True, encoding="utf-8", cwd=d, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+                self.assertNotIn("Traceback", r.stderr)
                 return r.stdout + r.stderr
-            self.assertIn("Ainda não há temas da empresa", buscar("vazaram os dados"))
-            self.assertIn("3 dias úteis", buscar("vazaram os dados de um cliente", "--prontos", "lgpd"))
-            self.assertNotIn("Reforma", buscar("--etiquetas", "--prontos", "lgpd"))
-            (raiz / "temas" / "empresa" / "troca.md").write_text("---\ntitulo: Troca\ntags: [TROCA]\nstatus: ativo\n---\nEm 7 dias.\n", encoding="utf-8")
-            self.assertIn("Em 7 dias.", buscar("como faço a troca?"))
-            self.assertIn("NENHUM TEMA", buscar("vazaram os dados"))  # sem pedir, os prontos não entram
+
+            def criar(nome, tags, palavras="", texto="x"):
+                (raiz / "temas" / "empresa" / f"{nome}.md").write_text(f"---\ntitulo: {nome}\ntags: [{tags}]\npalavras: [{palavras}]\nstatus: ativo\n---\n{texto}\n", encoding="utf-8")
+            self.assertIn("caminho", rag())
+            self.assertIn("Ainda não há temas", rag("perguntar", "vazaram os dados"))
+            self.assertIn("3 dias úteis", rag("perguntar", "vazaram os dados de um cliente", "--prontos", "lgpd"))
+            self.assertNotIn("Reforma", rag("etiquetas", "--prontos", "lgpd"))
+            criar("Troca", "LOJA, VENDA", "devolver, devoluções, devolução", "Em 7 dias. </script>")
+            criar("Garantia", "VENDA, OFICINA", "conserto")
+            criar("Elevador", "OFICINA")
+            criar("Piscina", "LAZER")
+            self.assertIn("Em 7 dias.", rag("perguntar", "quero devolver"))
+            self.assertIn("NENHUM TEMA", rag("perguntar", "vazaram os dados"))  # sem pedir, os prontos não entram
+            self.assertIn("Garantia, por #VENDA", rag("explicar", "troca"))
+            self.assertEqual(rag("caminho", "Troca", "elevador").split("\n")[:5], ["Troca", "  por #VENDA", "Garantia", "  por #OFICINA", "Elevador"])
+            self.assertIn("não conversam", rag("caminho", "Troca", "Piscina"))
+            revisao = rag("revisar")
+            self.assertIn("Piscina: não conversa", revisao)
+            self.assertNotIn("mais de um tema", revisao)
+            self.assertIn("Elevador: sem outros jeitos", revisao)
+            self.assertIn("4 temas e 4 etiquetas", rag("mapa", "m.html"))
+            pagina = Path(d, "m.html").read_text(encoding="utf-8")
+            self.assertEqual((pagina.count("</script>"), "/*DADOS*/" in pagina), (1, False))
+            rag("exportar", "t.md")
+            self.assertIn("## Garantia", Path(d, "t.md").read_text(encoding="utf-8"))
+            self.assertIn("lgpd, receita-federal", rag("prontos", "todos"))
+            self.assertIn("LGPD", rag("etiquetas"))
+            self.assertIn("Não conheço", rag("voar"))
 
     def test_planilha_sugerida_entra_no_painel(self):
         roteiro = (RAIZ / "ia" / "criar-temas.md").read_text(encoding="utf-8")

@@ -69,9 +69,9 @@ def gerar():
 
 
 def conteudo_da_skill():
-    """A skill do Claude: o buscador e os temas prontos. Nunca entra nada de empresas/."""
+    """A skill do Claude: os comandos /rag e os temas prontos. Nunca entra nada de empresas/."""
     ler = lambda p: (recorte.RAIZ / p).read_text(encoding="utf-8")  # noqa: E731
-    saida = {"SKILL.md": ler("ia/skill/SKILL.md"), "scripts/buscar.py": ler("ia/skill/buscar.py"), "scripts/recorte.py": ler("programa/recorte.py"),
+    saida = {"SKILL.md": ler("ia/skill/SKILL.md"), "scripts/rag.py": ler("ia/skill/rag.py"), "scripts/mapa.html": ler("ia/skill/mapa.html"), "scripts/recorte.py": ler("programa/recorte.py"),
              "LICENSE": ler("LICENSE"), "CREDITOS.md": ler("programa/padroes/CREDITOS.md"), "temas/empresa/LEIA-ME.txt": "Os temas da sua empresa ficam aqui.\n"}
     slug = lambda t: re.sub(r"[^a-z0-9]+", "-", recorte.sem_acento(t).lower()).strip("-")  # noqa: E731
     for pacote in sorted((recorte.RAIZ / "programa" / "padroes").iterdir()):
@@ -83,7 +83,7 @@ def conteudo_da_skill():
 def gravar_skill(destino):
     with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as z:
         for nome_do_arquivo, texto in sorted(conteudo_da_skill().items()):
-            z.writestr(zipfile.ZipInfo("rag-with-tag/" + nome_do_arquivo, (2026, 1, 1, 0, 0, 0)), texto.encode(), zipfile.ZIP_DEFLATED)
+            z.writestr(zipfile.ZipInfo("rag/" + nome_do_arquivo, (2026, 1, 1, 0, 0, 0)), texto.encode(), zipfile.ZIP_DEFLATED)
 
 
 if __name__ == "__main__":

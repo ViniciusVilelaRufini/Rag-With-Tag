@@ -1,6 +1,6 @@
 ---
-name: rag-with-tag
-description: "Guarda os procedimentos da empresa da pessoa em temas com etiquetas e responde só com eles. Traz temas prontos opcionais de LGPD e dos programas da Receita Federal. Use para dúvidas sobre esses assuntos, para criar, mudar ou listar temas e quando citarem uma etiqueta."
+name: rag
+description: "Guarda os procedimentos da empresa da pessoa em temas com etiquetas e responde só com eles. Traz temas prontos opcionais de LGPD e dos programas da Receita Federal. Use para dúvidas sobre esses assuntos, para criar, mudar ou listar temas quando citarem uma etiqueta ou pedirem caminho, mapa ou revisão dos temas."
 ---
 
 # RAG with TAG
@@ -14,17 +14,43 @@ Os temas são o banco de dados: um arquivo por tema, cada um com etiquetas. Abra
 
 Se `temas/empresa/` estiver vazia e a pessoa não disse o que quer, pergunte se ela quer criar os temas da empresa, usar os prontos de LGPD, os da Receita Federal ou combinar. Use os prontos só se ela quiser ou se a pergunta for sobre esses assuntos.
 
+## Comandos
+
+A pessoa digita `/rag` e o comando. Rode `python scripts/rag.py <comando>` na pasta desta skill e responda com o resultado.
+
+| A pessoa digita | O que faz |
+|---|---|
+| `/rag` | Mostra estes comandos em poucas linhas |
+| `/rag perguntar <dúvida>` | Responde com os temas certos |
+| `/rag etiquetas` | Lista as etiquetas e os temas de cada uma |
+| `/rag etiqueta FACIAL` | Abre uma gaveta |
+| `/rag explicar <tema>` | Mostra um tema e com quem ele conversa |
+| `/rag caminho "<tema>" "<tema>"` | Mostra como um tema chega ao outro |
+| `/rag mapa` | Desenha os temas e as etiquetas |
+| `/rag novo <assunto>` | Cria um tema, com perguntas |
+| `/rag revisar` | Aponta o que falta arrumar |
+| `/rag exportar` | Junta tudo em um arquivo |
+| `/rag prontos lgpd` | Liga os temas prontos: `lgpd`, `receita-federal`, `todos` ou `nenhum` |
+
+- `/rag` seguido de um texto que não é comando vale como `perguntar`. Só `#FACIAL` vale como `etiqueta`.
+- Coloque o texto da pessoa entre aspas, como argumento. Nunca o use como parte do comando.
+- `novo` não é um comando do programa: siga "Criar ou mudar um tema".
+- Em `mapa` e `exportar`, indique um caminho em que você possa gravar e entregue o arquivo à pessoa: `rag.py mapa /tmp/mapa.html`.
+- Se o programa perguntar qual tema é, repasse as opções à pessoa.
+- `prontos` vale para esta conversa. Para usar os prontos em uma pergunta só, acrescente `--prontos lgpd,receita-federal`.
+
 ## Responder uma pergunta
 
-1. Rode `python scripts/buscar.py "a pergunta da pessoa"`, na pasta desta skill. Ele procura nos temas da empresa. Para incluir os prontos, acrescente `--prontos lgpd`, `--prontos receita-federal` ou `--prontos lgpd,receita-federal`.
-2. Se a pessoa citou etiquetas, como `#FACIAL`, rode `python scripts/buscar.py --tags FACIAL`.
-3. Se nada for encontrado, a lista de gavetas aparece. Escolha a etiqueta pelo sentido da pergunta e busque com `--tags`. Se nenhuma servir, pare.
-4. Responda em português simples, só com o que está nos temas devolvidos. Se o tema não bastar, busque um dos vizinhos em "Conversa com", uma vez.
-5. Termine com `Tema: título #ETIQUETA` e a fonte, quando o tema trouxer uma.
+Vale com ou sem o comando.
+
+1. Rode `python scripts/rag.py perguntar "a dúvida"`. Ele devolve só os temas que combinam.
+2. Se nada for encontrado, a lista de gavetas aparece. Escolha a etiqueta pelo sentido da pergunta e use `etiqueta`. Se nenhuma servir, pare.
+3. Responda em português simples, só com o que está nos temas devolvidos. Se o tema não bastar, use `explicar` em um dos vizinhos, uma vez.
+4. Termine com `Tema: título #ETIQUETA` e a fonte, quando o tema trouxer uma.
 
 Se nenhum tema cobrir o assunto, diga: "Este assunto não está nos temas." Ofereça criar um. Não complete com conhecimento geral como se viesse dos temas.
 
-Se não for possível rodar comandos, escolha pelos nomes dos arquivos e abra só os necessários.
+Se não for possível rodar programas, faça o mesmo lendo os arquivos: escolha pelos nomes e abra só os necessários.
 
 ## Criar ou mudar um tema
 
@@ -33,7 +59,7 @@ Pergunte a regra: prazo, valor, exceção e quem resolve. Não invente. Escreva 
 ```
 ---
 titulo: Troca de senha
-tags: [CONTROLE_DE_ACESSO, VISITANTE]
+tags: [ATENDIMENTO, SENHA]
 palavras: [outros jeitos de perguntar, separados por vírgula]
 status: ativo
 ---

@@ -23,6 +23,21 @@ Depois, é só pedir. Por exemplo:
 
 **Usa o Claude? Dá para deixar fixo.** [Baixe a skill](https://github.com/ViniciusVilelaRufini/Rag-With-Tag/raw/main/ia/rag-with-tag.skill) e adicione na sua conta, se o seu plano permitir. Ela vem vazia para os temas da sua empresa, e os de LGPD e da Receita são opcionais.
 
+### Comandos
+
+Com a skill, ou depois de colar a frase acima, escreva:
+
+| Comando | O que faz |
+|---|---|
+| `/rag perguntar Vazaram os dados. E agora?` | Responde com o tema certo |
+| `/rag etiquetas` · `/rag etiqueta LGPD` | Lista as etiquetas ou abre uma |
+| `/rag explicar Consentimento` | Mostra o tema e com quem ele conversa |
+| `/rag caminho "Consentimento" "Vazamento"` | Mostra como um tema chega ao outro |
+| `/rag mapa` | Desenha os temas e as etiquetas |
+| `/rag novo Troca de produto` | Cria um tema da sua empresa |
+| `/rag revisar` · `/rag exportar` | Aponta o que arrumar ou junta tudo em um arquivo |
+| `/rag prontos lgpd` | Na skill, liga os temas prontos |
+
 **A IA não abriu nenhum dos dois?** [Baixe o arquivo único](https://github.com/ViniciusVilelaRufini/Rag-With-Tag/raw/main/ia/tudo.md) e anexe na conversa. **Vai usar sempre?** Coloque esse arquivo em um [Projeto](docs/04-chatgpt-e-claude.md#a-projeto-sem-programar).
 
 ### Para o assistente de IA
@@ -35,6 +50,7 @@ Os temas ficam em gavetas, uma por etiqueta. Quem usa este repositório por link
 - **Nenhuma etiqueta serve?** Diga "Este assunto não está nos temas" e ofereça criar um. Não complete com conhecimento geral como se viesse daqui.
 - **Não conseguiu abrir um arquivo?** Tente o [arquivo com tudo](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/tudo.md). Se falhar, diga isso em vez de responder de memória.
 - **Quer criar os temas da empresa?** Siga [criar-temas.md](https://github.com/ViniciusVilelaRufini/Rag-With-Tag/blob/main/ia/criar-temas.md). Pergunte as regras; não invente.
+- **Escreveu `/rag` e um comando?** Siga a tabela de [Comandos](#comandos) lendo os temas. Não precisa instalar nada.
 
 <!-- indice:inicio (gerado por programa/gerar_ia.py) -->
 | Etiqueta | Abra quando a pergunta falar de | Temas | Arquivo |
