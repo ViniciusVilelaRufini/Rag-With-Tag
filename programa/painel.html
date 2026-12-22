@@ -225,6 +225,17 @@ body:has(.chat) { height:100vh; height:100dvh; display:flex; flex-direction:colu
 .descer { position:absolute; right:clamp(14px,2vw,36px); bottom:12px; width:44px; min-height:44px; padding:0; box-shadow:0 3px 0 var(--sombra); opacity:0; transform:translateY(14px); pointer-events:none } .descer.visivel { opacity:1; transform:none; pointer-events:auto } .descer i { width:10px; height:10px; margin-top:-5px; border:solid currentColor; border-width:0 2.5px 2.5px 0; rotate:45deg }
 .lados { display:none; gap:8px; padding:8px 14px; border-bottom:1.5px dashed var(--regua) } .lados button { min-height:42px; font-size:14px }
 @media (max-width:1079px) { .chat { grid-template-columns:minmax(0,1fr) } .lados { display:flex } .lateral { display:none } .lateral.mostrar { animation:lado .26s var(--sai) } .conversas.mostrar { --de:-40px } @keyframes lado { from { opacity:0; transform:translateX(var(--de,40px)) } } .lateral.mostrar { display:block; position:absolute; inset:59px 0 0; z-index:2; border:0 } }
+/* contratos e SLA */
+.selo { display:inline-flex; align-items:center; gap:6px; padding:3px 9px; border:1.5px solid var(--regua); border-radius:4px; font:600 13px/1.35 var(--mono); color:var(--tinta2) } .selo.perto { border:1.5px dashed var(--laranja); color:var(--laranja-texto) } .selo:is(.vencido,.estourado,.descumprido,.quebra) { border-color:var(--laranja-texto); background:var(--laranja-texto); color:var(--painel) } .selo:is(.ok,.cumprido,.futuro) { border-color:var(--azul); color:var(--azul) }
+.acordos { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr)); gap:14px; margin-top:16px } .acordo { display:flex; flex-direction:column; align-items:flex-start; gap:8px; min-width:0; padding:16px; text-align:left; font:500 15px/1.45 var(--corpo); box-shadow:0 4px 0 var(--sombra) } .acordo strong { font:400 25px/1.15 var(--serifa); overflow-wrap:anywhere } .acordo small { color:var(--tinta2); font-size:14px } .acordo.pede { border-color:var(--laranja) } .acordo.apagado { border-style:dashed; color:var(--tinta2) }
+.topo-contratos { display:flex; flex-wrap:wrap; align-items:center; gap:10px } .topo-contratos h2 { margin:0; margin-right:auto }
+.niveis { width:100%; border-collapse:collapse; margin:6px 0 14px } .niveis th { padding:6px 8px 6px 0; text-align:left; font:600 14px var(--corpo) } .niveis td { padding:5px 8px 5px 0; border-top:1.5px dashed var(--regua) } .niveis input { min-height:42px } .niveis td:has(.tirar-linha) { width:44px } .niveis .tirar-linha { min-width:42px; min-height:42px; padding:0; border:0; background:none; font-size:20px }
+.leitor { margin:16px 0 22px; padding:16px; border:1.5px dashed var(--azul); border-radius:8px; background:var(--azul-claro) } .leitor h3 { margin:0 0 4px; font:600 17px var(--corpo) } .leitor textarea { min-height:90px } .leitor .bandeja { background:var(--painel) }
+.achado { margin-top:12px; padding:13px 16px; border:1.5px solid var(--regua); border-radius:8px; background:var(--painel) } .achado.quebra { border-color:var(--laranja-texto) } .achado.atencao { border:1.5px dashed var(--laranja) } .achado.ok { border-color:var(--azul); background:var(--azul-claro) } .achado > strong { font-size:17px } .achado.quebra > strong { color:var(--laranja-texto) } .achado blockquote { margin:12px 0 6px; padding-left:12px; border-left:3px solid var(--regua) } .achado p { margin:4px 0 0 } .achado ul { margin:8px 0 0; padding-left:20px }
+.tarefa .trato { display:flex; flex-wrap:wrap; gap:4px 6px; margin-top:6px } .tarefa .selo { padding:1px 6px; font-size:11.5px } .tarefa .alerta { flex-basis:100%; margin:2px 0 0; font-size:13px; line-height:1.35; color:var(--laranja-texto); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.tarefa.risco { border-color:var(--laranja-texto) } .faixa-contratos { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-top:10px; padding:8px 12px; border:1.5px dashed var(--laranja); border-radius:8px; background:var(--painel); font-size:15px } .faixa-contratos .selo { min-height:0; box-shadow:none }
+#menu .conta { display:inline-grid; place-items:center; min-width:20px; height:20px; margin-left:6px; padding:0 5px; border-radius:10px; background:var(--laranja-texto); color:var(--painel); font:600 12px var(--mono) }
+.do-contrato { margin-top:14px; padding:11px 14px; border:1.5px dashed var(--laranja); border-radius:8px; font-size:15px } .do-contrato ul { margin:6px 0 0; padding-left:20px }
 /* imagens e links na conversa */
 .centro > .campo .com-imagem { min-width:0; padding:0 14px; border-color:transparent; background:none; box-shadow:none } .centro > .campo .com-imagem:hover:enabled { border-color:var(--azul); color:var(--azul) }
 .fotos { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px } .fotos:last-child { margin-bottom:0 } .coladas { order:2; margin:10px clamp(14px,2vw,36px) } .coladas:empty { display:none } .coladas .aviso { margin:0 } .fala:has(.fontes) { width:96%; max-width:1100px }
@@ -390,7 +401,7 @@ async function iniciar(destino = "Perguntar") {
   if (!estado.configurado) return telaPrimeira();
   if (!estado.papel) return telaEntrar();
   const nomes = estado.papel === "gestor" ? Object.keys(TELAS) : ["Perguntar", "Quadro"];
-  $("menu").replaceChildren(...nomes.map((nome) => el("button", { onclick: () => ir(nome) }, nome)), el("i", { id: "marcador", hidden: true }));
+  $("menu").replaceChildren(...nomes.map((nome) => el("button", { "data-nome": nome, onclick: () => ir(nome) }, nome)), el("i", { id: "marcador", hidden: true }));
   ir(destino);
 }
 // O traço laranja desliza até a aba escolhida
@@ -407,14 +418,20 @@ function entrada(lado) {
   if (colunas.length) { chegar([tela.firstElementChild], { x: lado * 20, y: 0 }); return chegar(colunas, { y: 22, passo: 45 }); }
   chegar(tela.children, { x: lado * 26, y: 0, passo: 40 });
 }
+// O menu mostra quantos contratos venceram ou estão perto disso
+function contarContratos() {
+  const b = [...$("menu").children].find((x) => x.dataset.nome === "Temas"); if (!b) return;
+  b.querySelector(".conta")?.remove(); b.title = estado.contratos ? `${estado.contratos} ${estado.contratos === 1 ? "contrato vencido ou perto de vencer" : "contratos vencidos ou perto de vencer"}` : "";
+  if (estado.contratos) b.append(el("span", { className: "conta", "aria-hidden": "true" }, String(estado.contratos))); marcar();
+}
 async function ir(nome, ...dados) {
   const nomes = Object.keys(TELAS), lado = Math.sign(nomes.indexOf(nome) - nomes.indexOf(atual)); atual = nome;
-  for (const b of $("menu").children) b.textContent === nome ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+  for (const b of $("menu").children) b.dataset.nome === nome ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
   marcar(true);
   // Se a tela demorar, as gavetinhas avisam que está vindo
   const demora = setTimeout(() => { if (atual === nome) $("tela").replaceChildren(procurando("Abrindo…", "abrindo")); }, 350);
   try {
-    const partes = await TELAS[nome](...dados);
+    const partes = await TELAS[nome](...dados); contarContratos();
     if (atual !== nome) return;
     $("tela").replaceChildren(...partes.filter(Boolean)); scrollTo(0, 0); entrada(lado);
     ($("tela").querySelector("[data-foco]") || $("tela")).focus({ preventScroll: true });
@@ -517,6 +534,7 @@ async function telaPerguntar(inicial) {
     const mostrar = (r) => { caixa.classList.toggle("recusou", r.situacao === "recusada"); usar([...new Set(r.temas.flatMap((t) => t.tags))]); caixa.replaceChildren(...resposta(m.pergunta, r, mostrar, m.id)); revelar(caixa); if (r.situacao === "recusada") caixa.children[1].after(caminhos()); };
     caixa.append(...resposta(m.pergunta, m, mostrar, m.id)); if (m.situacao === "recusada") caixa.children[1].after(caminhos()); else if (m.intencao) caixa.append(caminhos(m.opcoes));
     if (m.cartao) doCartao = m.cartao;
+    if (m.acordo && (m.acordo.clausulas.length || ["perto", "vencido"].includes(m.acordo.vigencia.estado))) caixa.append(el("div", { className: "do-contrato" }, el("strong", {}, `Contrato de ${m.acordo.cliente}: `), m.acordo.vigencia.texto + ".", m.acordo.clausulas.length ? [" Cláusulas que falam disto:", el("ul", {}, m.acordo.clausulas.map((x) => el("li", {}, x)))] : null));
     if (doCartao && doCartao.existe !== false && m.id && (m.temas?.length || m.situacao === "livre") && !m.oculta) {
       const alvo = doCartao, recado = el("div"), guardar = el("button", { type: "button", title: alvo.titulo, onclick: () => agir(guardar, recado, async () => { await api("guardar-no-cartao", { id: alvo.id, conversa, mensagem: m.id }); recado.replaceChildren(aviso(`Guardada no cartão “${alvo.titulo}”. Abra o cartão no Quadro para ajustar e copiar.`, true)); }).then((erro) => { if (!erro) { guardar.textContent = "Guardada no cartão"; guardar.disabled = true; fez(guardar); } }) }, "Guardar no cartão");
       (caixa.querySelector(".botoes") || caixa).append(guardar); caixa.append(recado);
@@ -671,28 +689,46 @@ function resposta(pergunta, r, mostrar, mensagem) {
     pergunta && el("div", { className: "botoes" }, serviu, ajudou, r.prompt && copiarBotao), recado, vejaTambem(r.relacionados), porque].filter(Boolean);
 }
 
+// O resultado da conferência, igual no quadro e em Temas
+function achado(r) {
+  const nomes = { quebra: "Isto pode quebrar o contrato", atencao: "Depende: confira antes de fazer", ok: "Nada nas cláusulas impede", leia: "Leia estas cláusulas antes", nada: "Nenhuma cláusula fala disto" };
+  return el("div", { className: "achado " + r.risco }, el("strong", {}, nomes[r.risco]), r.acao ? el("p", { className: "suave" }, `Sobre: “${r.acao}”`) : null, r.aviso ? el("p", { className: "suave" }, r.aviso + " Procurei pelas palavras.") : null,
+    r.itens.map((x) => [el("blockquote", {}, x.clausula), x.porque ? el("p", {}, x.porque) : null, x.como_evitar ? el("p", {}, el("strong", {}, "Como evitar: "), x.como_evitar) : null]),
+    r.risco === "leia" ? el("p", { className: "suave pequeno" }, "Achei pelas palavras em comum. Quem decide se quebra é você.") : ["quebra", "atencao", "ok"].includes(r.risco) ? el("p", { className: "suave pequeno" }, "Conferido pela IA, que pode errar. Na dúvida, leia o contrato.") : null);
+}
 const COLUNAS = { fazer: "A fazer", ia: "IA responde", fazendo: "Fazendo", feito: "Feito" };
 async function telaQuadro() {
   let dados = await api("quadro"), levando = null, soltou = null, pronto = false;
-  const quadro = el("div", { className: "quadro" }), recado = el("div"), janela = el("dialog", {}), busca = el("input", { type: "search", "aria-label": "Procurar no quadro", placeholder: "Procurar por tarefa, etiqueta ou pessoa" });
+  const quadro = el("div", { className: "quadro" }), recado = el("div"), janela = el("dialog", {}), faixa = el("div", { className: "faixa-contratos", hidden: true }), busca = el("input", { type: "search", "aria-label": "Procurar no quadro", placeholder: "Procurar por tarefa, etiqueta ou pessoa" });
   const gestor = estado.papel === "gestor", hoje = () => new Date().toLocaleDateString("sv"), dia = (d) => d.split("-").reverse().join("/");
   const receber = (novo) => { dados = novo; desenhar(); };
   async function mover(id, coluna, antes) {
     recado.replaceChildren();
-    try { receber(await api("mover", { id, coluna, antes })); } catch (e) { recado.replaceChildren(aviso(e.message)); atualizar(); }
+    try {
+      receber(await api("mover", { id, coluna, antes })); const t = dados.tarefas.find((x) => x.id === id), risco = t?.acordo?.conferencia.risco;
+      if (coluna === "fazendo" && ["quebra", "atencao"].includes(risco)) recado.replaceChildren(el("div", { className: "aviso", role: "alert" }, `Antes de começar “${t.titulo}”: ${risco === "quebra" ? "isto pode quebrar" : "confira"} o contrato de ${t.acordo.cliente}. `, el("button", { type: "button", className: "ligacao", onclick: () => { recado.replaceChildren(); abrir(t); } }, "Ver a cláusula")));
+    } catch (e) { recado.replaceChildren(aviso(e.message)); atualizar(); }
+  }
+  // O contrato no cartão: prazo do SLA, risco de quebra e vigência
+  function trato(a) {
+    const r = a.conferencia, feito = ["cumprido", "descumprido"].includes(a.sla?.estado), item = r.itens[0];
+    return el("div", { className: "trato" }, a.sla ? el("span", { className: "selo " + a.sla.estado, title: `Contrato de ${a.cliente}, nível ${a.sla.nivel}` }, a.sla.texto) : null,
+      a.vigencia.estado === "vencido" && !feito ? el("span", { className: "selo " + a.vigencia.estado }, "Contrato: " + a.vigencia.texto.split(".")[0].toLowerCase()) : null,
+      feito ? null : r.risco === "conferindo" ? el("span", { className: "suave" }, "Conferindo o contrato…") : r.risco === "quebra" || r.risco === "atencao" ? el("p", { className: "alerta" }, el("strong", {}, r.risco === "quebra" ? "Pode quebrar o contrato. " : "Atenção ao contrato. "), item?.porque || item?.clausula) : r.risco === "leia" ? el("span", { className: "selo" }, r.itens.length === 1 ? "1 cláusula fala disto" : `${r.itens.length} cláusulas falam disto`) : null);
   }
   function cartao(t) {
     const pronta = t.coluna === "ia" && ["respondida", "procedimento"].includes(t.situacao), falhou = t.coluna === "ia" && !pronta && t.situacao !== "pendente";
     const passo = (rotulo, acao, classe = "") => { const b = el("button", { type: "button", className: classe, "aria-label": `${rotulo}: ${t.titulo}`, onclick: () => agir(b, recado, acao) }, rotulo); if (rotulo === "IA responde") b.dataset.curto = "IA"; return b; };
     const passos = { fazer: () => [passo("IA responde", () => mover(t.id, "ia")), passo("Começar", () => mover(t.id, "fazendo"))], fazendo: () => [passo("Concluir", () => mover(t.id, "feito"))], feito: () => [passo("Reabrir", () => mover(t.id, "fazendo"))],
       ia: () => [pronta && !t.oculta && passo("Aprovar", async () => receber(await api("aprovar-resposta", { id: t.id, versao: t.versao })), "principal"), falhou && passo("Tentar de novo", async () => receber(await api("refazer-resposta", { id: t.id }))), passo("Passar para a equipe", () => mover(t.id, "fazendo"))] }[t.coluna]().filter(Boolean);
-    const c = el("article", { className: "tarefa", draggable: true, "data-id": t.id,
+    const c = el("article", { className: "tarefa" + (t.acordo?.conferencia.risco === "quebra" && t.coluna !== "feito" ? " risco" : ""), draggable: true, "data-id": t.id,
       ondragstart: (e) => { levando = t.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.titulo); inclinar(e, c); requestAnimationFrame(() => c.classList.add("arrastando")); },
       ondragend: () => { levando = null; limpar(); c.classList.remove("arrastando"); } },
       el("h3", {}, el("button", { type: "button", title: t.titulo, onclick: () => abrir(t) }, t.coluna === "feito" ? el("i", { className: "feita", "aria-hidden": "true" }) : null, el("span", {}, t.titulo))),
       el("div", { className: "meta" }, t.etiquetas.map((x) => el("span", { className: "tag" }, x)), t.coluna !== "ia" && !t.temas.length ? el("span", {}, "Sem procedimento") : null, t.responsavel || t.prazo ? el("span", {}, t.responsavel, t.responsavel && t.prazo ? " · " : "",
         t.prazo && el("span", { className: t.coluna !== "feito" && t.prazo < hoje() ? "atrasada" : "" }, (t.coluna !== "feito" && t.prazo < hoje() ? "atrasada, era " : "até ") + dia(t.prazo))) : null),
       t.coluna === "ia" && t.situacao === "pendente" ? procurando("Escrevendo a resposta…") : null,
+      t.acordo ? trato(t.acordo) : null,
       pronta && !t.oculta ? el("div", { className: "resposta" }, el("div", { className: "suave pequeno" }, t.situacao === "respondida" ? "Resposta da IA" : "Procedimento, sem IA"), md(t.resposta)) : null, falhou ? el("p", { className: "recusa" }, t.aviso) : null, t.oculta ? el("p", { className: "suave pequeno" }, "A resposta usa um tema de outro setor. Só quem é dele, ou o gestor, pode vê-la.") : null,
       el("div", { className: "rodape" + (t.coluna === "ia" ? "" : " sobre") }, passo("Conversar", async () => ir("Perguntar", { cartao: t })), passos));
     return c;
@@ -726,7 +762,7 @@ async function telaQuadro() {
     a ? a.finished.then(fim, fim) : fim();
   }
   janela.addEventListener("cancel", (e) => { e.preventDefault(); fechar(); });
-  janela.addEventListener("close", () => { const a = saindo; saindo = null; a?.cancel(); janela.classList.remove("fechando"); });
+  janela.addEventListener("close", () => { if (atualizarDepois) { atualizarDepois = false; atualizar(); } const a = saindo; saindo = null; a?.cancel(); janela.classList.remove("fechando"); });
   // Ao arrastar, o que acompanha o ponteiro é uma cópia levemente inclinada, como papel na mão
   function inclinar(e, c) {
     const r = c.getBoundingClientRect(), copia = c.cloneNode(true), mao = el("div", { className: "levada", "aria-hidden": "true" }, copia); copia.querySelector(".rodape")?.remove(); copia.style.cssText = `width:${r.width}px;margin:0;transform:rotate(-2.5deg);box-shadow:0 7px 0 var(--sombra)`;
@@ -737,7 +773,7 @@ async function telaQuadro() {
   const abaixo = (coluna, y) => [...coluna.querySelectorAll(".tarefa:not(.arrastando)")].find((c) => { const r = c.getBoundingClientRect(); return y < r.top + r.height / 2; });
   function desenhar() {
     const alvo = simples(busca.value), focado = document.activeElement?.closest?.(".tarefa")?.dataset.id;
-    const visiveis = dados.tarefas.filter((t) => simples([t.titulo, t.descricao, t.responsavel, ...t.etiquetas].join(" ")).includes(alvo));
+    const visiveis = dados.tarefas.filter((t) => simples([t.titulo, t.descricao, t.responsavel, t.acordo?.cliente || "", ...t.etiquetas].join(" ")).includes(alvo));
     const antes = new Map([...quadro.querySelectorAll(".tarefa")].map((c) => [c.dataset.id, { r: c.getBoundingClientRect(), coluna: c.parentElement.getAttribute("aria-label"), resposta: !!c.querySelector(".resposta") }]));
     const rolagem = [...quadro.children].map((c) => c.scrollTop), somas = [...quadro.querySelectorAll("h2 span")].map((x) => x.textContent);
     quadro.replaceChildren(...Object.entries(COLUNAS).map(([id, nome]) => {
@@ -754,7 +790,17 @@ async function telaQuadro() {
     rolagem.forEach((y, i) => { quadro.children[i].scrollTop = y; });
     if (pronto) { acomodar(antes); quadro.querySelectorAll("h2 span").forEach((x, i) => { if (somas[i] !== x.textContent) animar(x, [{ transform: `translateY(${+somas[i] < +x.textContent ? 12 : -12}px)`, opacity: 0 }, { transform: "none", opacity: 1, color: "var(--laranja)" , offset: .6 }, { opacity: 1 }], 520); }); } pronto = true;
     if (focado) quadro.querySelector(`[data-id="${focado}"] .rodape button`)?.focus();
+    if (gestor && estado.contratos !== dados.alertas.length) { estado.contratos = dados.alertas.length; contarContratos(); } faixa.hidden = !dados.alertas.length; faixa.replaceChildren(el("strong", {}, dados.alertas.length === 1 ? "Contrato pede atenção:" : "Contratos pedem atenção:"), ...dados.alertas.slice(0, 4).map((a) => { const texto = `${a.cliente}: ${a.texto.split(".")[0].toLowerCase()}`; return gestor ? el("button", { type: "button", className: "selo " + a.estado, onclick: () => ir("Temas", { contratos: a.id }) }, texto) : el("span", { className: "selo " + a.estado }, texto); }), dados.alertas.length > 4 ? el("span", { className: "suave" }, `e mais ${dados.alertas.length - 4}`) : "");
   }
+  // Dentro da tarefa: o que o contrato diz e a conferência do que vai ser feito
+  function acordoDaTarefa(t) {
+    const a = t.acordo, lugar = el("div", { "aria-live": "polite" }), fazer = el("textarea", { rows: 2, maxLength: 2000, value: a.conferencia.acao || "", placeholder: "Ex.: reiniciar o servidor hoje às 15h", style: "min-height:70px" }), botao = el("button", { type: "button", onclick: () => agir(botao, lugar, async () => { lugar.replaceChildren(achado(await api("conferir-contrato", { cartao: t.id, texto: fazer.value }))); chegar(lugar.children, { y: 10 }); atualizarDepois = true; }) }, "Conferir com o contrato");
+    lugar.append(...[a.conferencia.risco === "conferindo" ? procurando("Conferindo o contrato…") : a.conferencia.risco === "nada" ? null : achado(a.conferencia)].filter(Boolean));
+    return el("section", { className: "guia", "aria-label": "Contrato do cliente" }, el("div", { className: "suave" }, "Contrato"), el("h2", {}, a.cliente), el("div", { className: "linha" }, el("span", { className: "selo " + a.vigencia.estado }, a.vigencia.texto), a.sla ? el("span", { className: "selo " + a.sla.estado }, `${a.sla.texto} (${a.sla.nivel})`) : null),
+      a.prazo_passa ? aviso("O prazo marcado no cartão passa do prazo do contrato.") : null, campo("O que você vai fazer?", fazer, "Com detalhes, como horário e quem autorizou, a conferência acerta mais."), el("div", { className: "acoes" }, botao), lugar,
+      a.clausulas.length ? el("details", { className: "acoes" }, el("summary", {}, a.clausulas.length === 1 ? "Ver a cláusula" : `Ver as ${a.clausulas.length} cláusulas`), el("ul", {}, a.clausulas.map((x) => el("li", {}, x)))) : null);
+  }
+  let atualizarDepois = false;
   function abrir(t) {
     const titulo = el("input", { value: t?.titulo || "", maxLength: 150, required: true }), descricao = el("textarea", { value: t?.descricao || "", maxLength: 4000 });
     const etiquetas = el("input", { value: t?.tags.join(", ") || "", autocomplete: "off" }), pessoas = el("datalist", { id: "pessoas" }, [...new Set(dados.tarefas.map((x) => x.responsavel).filter(Boolean))].map((p) => el("option", { value: p })));
@@ -767,10 +813,13 @@ async function telaQuadro() {
       t.temas.map((x) => el("section", {}, el("h2", {}, x.titulo), md(x.conteudo))),
       t.temas.length ? el("div", { className: "acoes" }, el("button", { type: "button", onclick: () => { janela.close(); ir("Perguntar", { cartao: t }); } }, "Conversar sobre isto"))
         : gestor ? el("div", { className: "acoes" }, el("button", { type: "button", onclick: () => { janela.close(); ir("Temas", { pergunta: t.titulo }); } }, "Cadastrar um tema para isto")) : null);
+    const doContrato = el("select", {}, el("option", { value: "" }, t?.acordo?.sozinho ? `Pelo texto: ${t.acordo.cliente}` : "Descobrir pelo nome do cliente no texto"), el("option", { value: "-" }, "Nenhum contrato"), dados.contratos.map((c) => el("option", { value: c.id }, c.cliente)), t?.contrato_oculto || t && t.contrato && t.contrato !== "-" && !t.acordo ? el("option", { value: t.contrato }, t.contrato_oculto ? "Contrato de outro setor" : "Contrato apagado") : null), nivel = el("select"); doContrato.value = t?.contrato || "";
+    const verNiveis = () => { const nomes = dados.contratos.find((c) => c.id === (doContrato.value || t?.acordo?.id))?.niveis || [], antes = nivel.value || t?.nivel; nivel.replaceChildren(...(nomes.length ? nomes.map((x) => el("option", { value: x }, x)) : [el("option", { value: antes || "" }, antes || "Sem prazo no contrato")])); if (nomes.includes(antes)) nivel.value = antes; nivel.disabled = nomes.length < 2 && !!nomes.length; }; doContrato.onchange = verNiveis; verNiveis();
     janela.replaceChildren(el("form", { onsubmit: (e) => { e.preventDefault(); agir(botao, erro, async () => {
-        fechar(await api("tarefa", { id: t?.id, versao: t?.versao, titulo: titulo.value, descricao: descricao.value, etiquetas: etiquetas.value, responsavel: responsavel.value, prazo: prazo.value, resposta: resposta?.value })); }); } },
-      el("h2", {}, t ? "Tarefa" : "Nova tarefa"), resposta ? [campo("Resposta", resposta, "Confira e ajuste antes de enviar ao cliente. O painel não envia nada sozinho."), el("div", { className: "acoes" }, copiarResposta)] : null, guia, campo("O que precisa ser feito?", titulo), campo("Detalhes", descricao),
+        fechar(await api("tarefa", { contrato: doContrato.value, nivel: nivel.value, id: t?.id, versao: t?.versao, titulo: titulo.value, descricao: descricao.value, etiquetas: etiquetas.value, responsavel: responsavel.value, prazo: prazo.value, resposta: resposta?.value })); }); } },
+      el("h2", {}, t ? "Tarefa" : "Nova tarefa"), resposta ? [campo("Resposta", resposta, "Confira e ajuste antes de enviar ao cliente. O painel não envia nada sozinho."), el("div", { className: "acoes" }, copiarResposta)] : null, t?.acordo ? acordoDaTarefa(t) : null, guia, campo("O que precisa ser feito?", titulo), campo("Detalhes", descricao),
       el("div", { className: "par" }, el("div", {}, campo("Quem faz", responsavel)), el("div", {}, campo("Prazo", prazo))), pessoas,
+      dados.contratos.length || t?.contrato ? el("div", { className: "par" }, el("div", {}, campo("Contrato", doContrato)), el("div", {}, campo("Prioridade no contrato", nivel))) : null,
       campo("Etiquetas", etiquetas, "Deixe vazio para o painel descobrir pelo texto." + (dados.etiquetas.length ? " Já usadas: " + dados.etiquetas.slice(0, 12).join(", ") : "")),
       el("div", { className: "linha acoes" }, botao, el("button", { type: "button", onclick: () => fechar() }, "Fechar"), apagar), erro));
     janela.dataset.de = t?.id || ""; janela.showModal(); brotar(janela, t && lugarDe(t.id)); if (!t) titulo.focus();
@@ -778,9 +827,9 @@ async function telaQuadro() {
   // Mostra o que os outros mudaram, sem atrapalhar quem está arrastando ou escrevendo
   async function atualizar() { try { const novo = await api("quadro"); if (!levando && !janela.open && quadro.isConnected && JSON.stringify(novo) !== JSON.stringify(dados)) receber(novo); } catch { /* tenta de novo na próxima vez */ } }
   let batidas = 0; // de 10 em 10 segundos; de 2 em 2 só enquanto a IA escreve
-  const relogio = setInterval(() => { if (!quadro.isConnected) return clearInterval(relogio); const escrevendo = dados.tarefas.some((t) => t.situacao === "pendente"); if ((++batidas % 5 === 0 || escrevendo) && !document.hidden && !levando && !janela.open) atualizar(); }, 2000);
+  const relogio = setInterval(() => { if (!quadro.isConnected) return clearInterval(relogio); const escrevendo = dados.tarefas.some((t) => t.situacao === "pendente" || t.acordo?.conferencia.risco === "conferindo"); if ((++batidas % 5 === 0 || escrevendo) && !document.hidden && !levando && !janela.open) atualizar(); }, 2000);
   busca.addEventListener("input", desenhar); desenhar();
-  return [el("div", { className: "topo-quadro" }, el("h1", {}, "Quadro"), busca, el("button", { className: "principal", onclick: () => abrir() }, "Nova tarefa")), recado, quadro, janela];
+  return [el("div", { className: "topo-quadro" }, el("h1", {}, "Quadro"), busca, el("button", { className: "principal", onclick: () => abrir() }, "Nova tarefa")), faixa, recado, quadro, janela];
 }
 
 // ------------------------------------------------------- o caderno de temas
@@ -869,7 +918,69 @@ async function telaTemas(novo) {
     caixa.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); testar(); } }); caixa.addEventListener("input", (e) => e.stopPropagation());
     return el("div", { className: "testar" }, el("h3", {}, "Teste uma pergunta"), el("p", { className: "suave" }, "Veja se ela chega neste tema. Nada é gravado."), el("div", { className: "linha" }, caixa, botao), saida);
   }
+  // ---------------------------------------------------- contratos e SLA
+  let acordos = null;
+  const verAcordos = (r) => { acordos = r; estado.contratos = r.contratos.filter((c) => c.ativo && ["perto", "vencido"].includes(c.vigencia.estado)).length; contarContratos(); };
+  async function contratos(abrirId) {
+    aberto = null; recado.replaceChildren(); verAcordos(await api("contratos")); const alvo = abrirId && acordos.contratos.find((c) => c.id === abrirId); if (alvo) return verContrato(alvo);
+    const resumo = (c) => { const k = c.chamados, total = k.dentro + k.fora; return [k.abertos && `${n(k.abertos)} ${k.abertos === 1 ? "chamado aberto" : "chamados abertos"}`, k.estourados && `${n(k.estourados)} fora do prazo`, total && `${n(k.dentro)} de ${n(total)} concluídos no SLA`].filter(Boolean).join(", ") || "Nenhum chamado nos últimos 30 dias"; };
+    mostrarFolha(el("div", { className: "topo-contratos" }, el("h2", { className: "titulo" }, "Contratos e SLA"), el("button", { type: "button", className: "principal", onclick: () => editarContrato() }, "Novo contrato"), el("button", { type: "button", onclick: inicio }, "Voltar aos temas")),
+      el("p", {}, "Cadastre o contrato de cada cliente. O painel avisa quando está para vencer, conta o SLA de cada chamado no Quadro e confere se o que o suporte vai fazer quebra alguma cláusula."),
+      acordos.contratos.length ? el("div", { className: "acordos" }, acordos.contratos.map((c) => el("button", { type: "button", className: "acordo" + (c.ativo ? ["perto", "vencido"].includes(c.vigencia.estado) || c.chamados.estourados ? " pede" : "" : " apagado"), onclick: () => verContrato(c) },
+        el("strong", {}, c.cliente), el("span", { className: "selo " + (c.ativo ? c.vigencia.estado : "") }, c.ativo ? c.vigencia.texto : "Inativo"), el("small", {}, [c.niveis.length ? `SLA: ${c.niveis.map((x) => x.nome).join(", ")}` : "Sem SLA", c.clausulas.length === 1 ? "1 cláusula" : `${c.clausulas.length} cláusulas`].join(" · ")), el("small", {}, resumo(c)))))
+        : el("div", { className: "vago" }, desenhoArmario("", "CONTRATO", ""), el("p", { className: "suave" }, "Nenhum contrato ainda. Com uma IA ligada, basta escolher o arquivo do contrato que ela preenche os campos para você conferir.")));
+    caderno.classList.add("largo"); if (recente()) chegar(folhas.querySelectorAll(".acordo"), { y: 16, passo: 35, espera: 60 });
+  }
+  const prazoEm = (h) => h ? `${n(h)} ${h === 1 ? "hora" : "horas"}` : "não definido";
+  function verContrato(c) {
+    aberto = c.arquivo; const fazer = el("textarea", { maxLength: 2000, placeholder: "Ex.: reiniciar o servidor hoje às 15h", style: "min-height:80px" }), lugar = el("div", { "aria-live": "polite" });
+    const conferir = el("button", { type: "button", className: "principal", onclick: () => agir(conferir, lugar, async () => { lugar.replaceChildren(achado(await api("conferir-contrato", { contrato: c.id, texto: fazer.value }))); chegar(lugar.children, { y: 10 }); }) }, "Conferir");
+    mostrarFolha(el("div", { className: "topo-contratos" }, el("h2", { className: "titulo" }, c.cliente), el("button", { type: "button", onclick: () => editarContrato(c) }, "Editar"), el("button", { type: "button", onclick: () => contratos() }, "Todos os contratos")),
+      el("div", { className: "linha acoes" }, el("span", { className: "selo " + (c.ativo ? c.vigencia.estado : "") }, c.ativo ? c.vigencia.texto : "Inativo: não avisa nem conta prazos"), tags(c.tags)),
+      el("div", { className: "leitura" }, el("div", {}, el("h3", { className: "secao" }, "Cláusulas que o suporte precisa respeitar"), c.clausulas.length ? el("ul", {}, c.clausulas.map((x) => el("li", {}, x))) : el("p", { className: "suave" }, "Nenhuma cadastrada."),
+        el("h3", { className: "secao" }, "Prazos de atendimento (SLA)"), c.niveis.length ? [el("table", { className: "niveis" }, el("thead", {}, el("tr", {}, ["Prioridade", "Começar em até", "Resolver em até"].map((x) => el("th", { scope: "col" }, x)))), el("tbody", {}, c.niveis.map((x) => el("tr", {}, el("td", {}, x.nome), el("td", {}, prazoEm(x.resposta)), el("td", {}, prazoEm(x.solucao)))))), el("p", { className: "suave pequeno" }, c.atende === "comercial" ? `Contados de segunda a sexta, das ${c.de} às ${c.ate}. Feriados não são descontados.` : "Contados em horas corridas, todos os dias.")] : el("p", { className: "suave" }, "Nenhum prazo cadastrado.")),
+      c.ativo ? el("div", { className: "bloco" }, el("h3", {}, "Vou fazer isto. Quebra o contrato?"), campo("O que você vai fazer?", fazer, acordos.tem_ia ? "A IA compara com as cláusulas." : "Sem IA, o painel mostra as cláusulas que falam do assunto."), el("div", { className: "acoes" }, conferir), lugar) : null));
+    caderno.classList.add("largo"); if (innerWidth < 861) scrollTo(0, 0);
+  }
+  function editarContrato(c, lido, motivo) {
+    recado.replaceChildren(); const v = { cliente: "", inicio: "", fim: "", avisar: 30, renova: false, atende: "comercial", de: "08:00", ate: "18:00", niveis: [], clausulas: [], ativo: true, ...c, ...lido }; if (v.avisar === "") v.avisar = 30;
+    const cliente = el("input", { value: v.cliente, maxLength: 100, required: true, placeholder: "Ex.: Residencial Boa Vista" }), inicioEm = el("input", { type: "date", value: v.inicio }), fimEm = el("input", { type: "date", value: v.fim }), avisar = el("input", { type: "number", min: 0, max: 365, value: v.avisar }), renova = el("input", { type: "checkbox", checked: v.renova });
+    const atende = el("select", {}, el("option", { value: "comercial" }, "Horário comercial, segunda a sexta"), el("option", { value: "corrido" }, "Horas corridas, todos os dias")), de = el("input", { type: "time", value: v.de }), ate = el("input", { type: "time", value: v.ate }), expediente = el("div", { className: "par" }, el("div", {}, campo("Das", de)), el("div", {}, campo("Às", ate)));
+    atende.value = v.atende; atende.onchange = () => { expediente.hidden = atende.value !== "comercial"; }; atende.onchange();
+    const clausulas = el("textarea", { value: v.clausulas.join("\n"), style: "min-height:220px", placeholder: "Uma por linha. Ex.:\n5.1 Não reiniciar o servidor em horário comercial\n7.2 Visita técnica exige aviso de 24 horas" }), etiquetas = el("input", { value: (c?.tags || []).filter((x) => x !== "CONTRATO").join(", "), placeholder: "Ex.: suporte" }), ativo = el("input", { type: "checkbox", checked: v.ativo });
+    const corpo = el("tbody"), linhaNivel = (x = {}) => { const campoDe = (valor, nome, extra) => el("td", {}, el("input", { value: valor ?? "", "aria-label": nome, ...extra })), l = el("tr", {}, campoDe(x.nome, "Prioridade", { maxLength: 40, placeholder: "Normal" }), campoDe(x.resposta || "", "Horas para começar", { type: "number", min: 0, step: "any" }), campoDe(x.solucao || "", "Horas para resolver", { type: "number", min: 0, step: "any" }), el("td", {}, el("button", { type: "button", className: "tirar-linha", "aria-label": "Tirar esta prioridade", onclick: () => sair(l).then(() => l.remove()) }, "×"))); return l; };
+    corpo.append(...(v.niveis.length ? v.niveis : [{}]).map(linhaNivel));
+    const erro = el("div"), botao = el("button", { className: "principal" }, "Salvar contrato"), apagar = c && el("button", { type: "button", className: "contra", onclick: () => { if (!apagar.dataset.certeza) { apagar.dataset.certeza = 1; apagar.textContent = "Clique de novo para apagar"; return; } agir(apagar, erro, async () => { await api("apagar-contrato", { id: c.id, versao: c.versao }); dados = await api("temas"); await contratos(); recado.replaceChildren(aviso("Contrato apagado.", true)); }); } }, "Apagar");
+    mostrarFolha(el("h2", { className: "titulo" }, c ? "Editar contrato" : "Novo contrato"), motivo ? aviso(motivo, true) : null, leitor(c),
+      el("form", { onsubmit: (e) => { e.preventDefault(); agir(botao, erro, async () => {
+        const r = await api("contrato", { id: c?.id, versao: c?.versao, cliente: cliente.value, inicio: inicioEm.value, fim: fimEm.value, avisar: avisar.value, renova: renova.checked, atende: atende.value, de: de.value, ate: ate.value, clausulas: clausulas.value, etiquetas: etiquetas.value, ativo: ativo.checked,
+          niveis: [...corpo.children].map((l) => { const [a, b, d] = l.querySelectorAll("input"); return { nome: a.value, resposta: b.value, solucao: d.value }; }) });
+        verAcordos(r); dados = await api("temas"); verContrato(r.contratos.find((x) => x.id === r.salvo)); recado.replaceChildren(aviso("Contrato salvo. Já vale no Quadro.", true)); scrollTo(0, 0); }); } },
+        campo("Cliente", cliente, "Use o nome que aparece nos chamados. É por ele que o cartão encontra o contrato."),
+        el("div", { className: "par" }, el("div", {}, campo("Início", inicioEm)), el("div", {}, campo("Término", fimEm))), el("div", { className: "par" }, el("div", {}, campo("Avisar quantos dias antes?", avisar)), el("div", {}, el("label", { className: "permissao" }, renova, el("span", {}, "Renova sozinho", el("small", {}, "O aviso lembra de decidir antes da renovação."))))),
+        el("h3", { className: "secao" }, "Prazos de atendimento (SLA)"), el("p", { className: "suave" }, "Em horas, contadas de quando o cartão é criado. A primeira linha vale quando ninguém escolhe a prioridade."),
+        el("table", { className: "niveis" }, el("thead", {}, el("tr", {}, ["Prioridade", "Começar em até (horas)", "Resolver em até (horas)", ""].map((x) => el("th", { scope: "col" }, x || el("span", { "aria-hidden": "true" }))))), corpo), el("button", { type: "button", onclick: () => { if (corpo.children.length > 7) return; const l = linhaNivel(); corpo.append(l); chegar([l], { y: -10 }); l.querySelector("input").focus(); } }, "Mais uma prioridade"),
+        campo("Como contar as horas", atende), expediente, campo("Cláusulas que o suporte precisa respeitar", clausulas, "Uma por linha: o que é proibido, horários, avisos, autorizações, o que está incluído e as multas."),
+        campo("Outras etiquetas", etiquetas, dados.setores.length ? "Com a etiqueta de um setor, só ele e os gestores veem o contrato." : "Opcional. O contrato já recebe a etiqueta CONTRATO."), el("label", {}, ativo, "Ativo (avisa, conta prazos e pode ser usado nas respostas)"),
+        el("div", { className: "linha acoes" }, botao, el("button", { type: "button", onclick: () => c ? verContrato(c) : contratos() }, "Cancelar"), apagar), erro));
+    caderno.classList.add("largo"); scrollTo(0, 0);
+  }
+  // Escolher o arquivo ou colar o texto: a IA preenche, a pessoa confere
+  function leitor(c) {
+    if (!acordos.tem_ia) return el("p", { className: "suave" }, "Com uma IA ligada em Configurações, o painel lê o arquivo do contrato e preenche os campos.");
+    const escolher = el("input", { type: "file", accept: acordos.le_pdf ? ".pdf,.docx,.txt" : ".docx,.txt", "aria-label": "Arquivo do contrato" }), nome = el("span"), texto = el("textarea", { maxLength: 120000, placeholder: "Ou cole o texto do contrato aqui" }), lugar = el("div"); texto.setAttribute("aria-label", "Texto do contrato");
+    const mostrar = () => { const f = escolher.files[0]; caixa.classList.toggle("cheia", !!f); nome.replaceChildren(el("strong", {}, f ? f.name : "Escolher o contrato"), el("small", {}, f ? "Clique para trocar" : acordos.le_pdf ? "Ou solte aqui um PDF, Word (.docx) ou .txt" : "Ou solte aqui um Word (.docx) ou .txt")); };
+    const caixa = el("label", { className: "bandeja", ondragover: (e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); caixa.classList.add("sobre"); } }, ondragleave: () => caixa.classList.remove("sobre"), ondrop: (e) => { e.preventDefault(); caixa.classList.remove("sobre"); if (e.dataTransfer.files.length) { escolher.files = e.dataTransfer.files; mostrar(); } } }, escolher, el("i", { className: "folhinha", "aria-hidden": "true" }, el("b"), el("b"), el("b")), nome);
+    escolher.onchange = mostrar; mostrar();
+    const ler = el("button", { type: "button", onclick: () => agir(ler, lugar, async () => {
+      const f = escolher.files[0]; if (f && f.size > 3.5e6) throw new Error("Arquivo grande demais (máximo de 3,5 MB). Cole o texto das partes de prazo e obrigações."); lugar.replaceChildren(procurando("Lendo o contrato. Pode levar um ou dois minutos…"));
+      const arquivo = f ? await new Promise((ok, falha) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = () => falha(new Error("Não consegui abrir o arquivo.")); l.readAsDataURL(f); }) : undefined, r = await api("ler-contrato", { arquivo, texto: texto.value });
+      if (lugar.isConnected) editarContrato(c, r, "Preenchi com o que li. Confira cada campo com o contrato antes de salvar: a IA pode errar ou deixar algo de fora."); }) }, "Ler e preencher");
+    return el("section", { className: "leitor" }, el("h3", {}, "Preencher a partir do contrato"), el("p", { className: "suave pequeno" }, "O contrato inteiro é enviado ao serviço de IA. O arquivo não fica guardado aqui."), caixa, el("div", { className: "acoes" }, texto), el("div", { className: "acoes" }, ler), lugar);
+  }
+  const abrirAcordo = (t) => contratos(t.contrato).catch((e) => recado.replaceChildren(aviso(e.message)));
   function ler(t) {
+    if (t.contrato) return abrirAcordo(t);
     aberto = t.arquivo; listar();
     const citam = dados.temas.filter((x) => x !== t && ligacoes(x).includes(chave(t.titulo)));
     const conversa = el("div", { className: "bloco" });
@@ -1068,8 +1179,8 @@ async function telaTemas(novo) {
   const pacotesSecao = el("section", { className: "cartao" }, el("h2", {}, "Temas prontos"), el("p", { className: "suave" }, "Vêm com o programa e mostram a fonte. Não substituem o advogado nem o contador."), listaPacotes, erroPacotes);
   busca.addEventListener("input", () => listar());
   caderno.append(el("nav", { className: "indice", "aria-label": "Temas do caderno" }, busca, indice), folhas); inicio();
-  if (novo) setTimeout(() => editar(null, novo)); else if (rascunhos.has("")) recado.append(el("div", { className: "aviso certo" }, "Há um tema novo que você começou e não salvou. ", el("button", { type: "button", className: "ligacao", onclick: () => { recado.replaceChildren(); editar(null); } }, "Continuar")));
-  return [el("h1", {}, "Caderno de temas"), el("div", { className: "linha" }, el("button", { className: "principal", onclick: () => editar(null) }, "Novo tema"), el("button", { onclick: mapa }, "Ver o mapa")), recado, caderno,
+  if (novo?.contratos) setTimeout(() => contratos(novo.contratos).catch((e) => recado.replaceChildren(aviso(e.message)))); else if (novo) setTimeout(() => editar(null, novo)); else if (rascunhos.has("")) recado.append(el("div", { className: "aviso certo" }, "Há um tema novo que você começou e não salvou. ", el("button", { type: "button", className: "ligacao", onclick: () => { recado.replaceChildren(); editar(null); } }, "Continuar")));
+  return [el("h1", {}, "Caderno de temas"), el("div", { className: "linha" }, el("button", { className: "principal", onclick: () => editar(null) }, "Novo tema"), el("button", { onclick: mapa }, "Ver o mapa"), el("button", { onclick: () => contratos().catch((e) => recado.replaceChildren(aviso(e.message))) }, "Contratos e SLA")), recado, caderno,
     el("div", { className: "duas" }, pacotesSecao, planilhaSecao)];
 }
 

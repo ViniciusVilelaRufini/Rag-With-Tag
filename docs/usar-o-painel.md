@@ -52,6 +52,22 @@ O gestor desliga isso em **Configurações → Inteligência artificial**: uma o
 - **Dados:** a imagem inteira vai para o serviço de IA. Cubra dados pessoais antes de colar. A IA é orientada a não pôr dados de pessoas nas buscas, mas isso é uma instrução, não uma trava.
 - **Só vale no chat do painel.** O quadro, a API, o CRM e os conectores continuam respondendo só com os temas.
 
+## Contratos e SLA
+
+Em **Temas → Contratos e SLA**, cadastre o contrato de cada cliente. Com uma IA ligada, escolha o arquivo (PDF com a Claude, Word ou texto) e ela preenche os campos. **Confira tudo antes de salvar:** a IA pode errar ou deixar algo de fora. O arquivo não fica guardado aqui, mas é enviado inteiro ao serviço de IA.
+
+O que o painel faz com ele:
+
+- **Avisa o vencimento.** O número em **Temas** e a faixa no **Quadro** mostram os contratos vencidos ou perto de vencer. Você escolhe com quantos dias de antecedência.
+- **Conta o SLA.** O cartão do cliente mostra até quando começar e até quando resolver, em horas corridas ou no horário comercial. A conta parte da criação do cartão; **Fazendo** marca o começo e **Feito**, o fim. Feriados não são descontados.
+- **Confere o que vai ser feito.** Com IA, cada cartão novo é comparado com as cláusulas, e o aviso diz qual pode ser quebrada, por quê e como evitar. Abra o cartão e escreva **O que você vai fazer** para uma conferência mais precisa. Sem IA, o painel mostra as cláusulas que falam do assunto.
+
+O painel avisa, mas não impede. A conferência não substitui a leitura do contrato nem um advogado.
+
+- **Como o cartão acha o contrato:** pelo nome do cliente no título ou nos detalhes. "Boa Vista" basta para "Residencial Boa Vista". Se não achar, ou se dois clientes forem citados, escolha no próprio cartão.
+- **Custo:** uma consulta à IA por cartão com contrato, e outra se o texto do cartão ou as cláusulas mudarem.
+- **Quem vê:** o contrato é um tema com a etiqueta CONTRATO. Todos da equipe veem as cláusulas no cartão, a não ser que você ponha a etiqueta de um [setor](#pessoas-e-setores).
+
 ## Pessoas e setores
 
 Em **Pessoas**, cada um ganha usuário, senha e um papel: equipe ou gestor.

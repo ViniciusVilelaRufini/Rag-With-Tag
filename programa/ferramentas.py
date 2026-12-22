@@ -5,6 +5,7 @@ ou o acesso de alguém no painel, vale na hora.
 """
 from mcp.types import ToolAnnotations
 
+import contratos
 import recorte
 
 INSTRUCOES = (
@@ -28,7 +29,7 @@ def registrar(servidor, contexto):
     def buscar_conhecimento(tags: list[str], pergunta: str = "") -> str:
         """Devolve os procedimentos da empresa que têm ao menos uma das etiquetas informadas, no máximo 5.
         Informe também a pergunta, ou o título do tema: se a etiqueta tem muitos temas, vêm os mais próximos dela."""
-        acervo = contexto()[0]
+        acervo = contratos.so_deste(contexto()[0], pergunta)
         temas = recorte.buscar(acervo, tags, pergunta)
         if not temas:
             return recorte.RECUSA

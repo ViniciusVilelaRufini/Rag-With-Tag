@@ -319,7 +319,7 @@ class Pedido(BaseHTTPRequestHandler):
         central = self.server.central
         return {"programa": "rag-with-tag", "versao": VERSAO, "configurado": bool(central.empresas), "varias": len(central.empresas) > 1, "papel": self.papel, "pessoa": self.pessoa["nome"] if self.pessoa else "",
                 "pessoas": any(e.config["pessoas"] for e in central.empresas.values()),
-                "empresa": self.empresa.config["empresa"] if self.empresa else "", "local": self.neste_computador}
+                "contratos": len(self.empresa.alertas_de_contrato()) if self.papel == "gestor" else 0, "empresa": self.empresa.config["empresa"] if self.empresa else "", "local": self.neste_computador}
 
     def r_encerrar(self, _):
         """Uma versão nova foi aberta neste computador e pede o lugar desta."""
@@ -552,6 +552,11 @@ ROTAS = {
     ("POST", "/api/mover"): ("equipe", lambda p, d: p.empresa.mover_tarefa(d, p.alcance)),
     ("POST", "/api/refazer-resposta"): ("equipe", lambda p, d: p.empresa.refazer_resposta(d, p.alcance)),
     ("POST", "/api/aprovar-resposta"): ("equipe", lambda p, d: p.empresa.aprovar_resposta(d, p.quem, p.alcance)),
+    ("POST", "/api/conferir-contrato"): ("equipe", lambda p, d: p.empresa.conferir_contrato(d, p.alcance)),
+    ("GET", "/api/contratos"): ("gestor", lambda p, _: p.empresa.ver_contratos()),
+    ("POST", "/api/contrato"): ("gestor", lambda p, d: p.empresa.salvar_contrato(d)),
+    ("POST", "/api/apagar-contrato"): ("gestor", lambda p, d: p.empresa.apagar_contrato(d)),
+    ("POST", "/api/ler-contrato"): ("gestor", lambda p, d: p.empresa.ler_contrato(d)),
     ("POST", "/api/apagar-tarefa"): ("gestor", lambda p, d: p.empresa.apagar_tarefa(d)),
     ("POST", "/api/nao-ajudou"): ("equipe", Pedido.r_nao_ajudou),
     ("POST", "/api/minha-senha"): ("equipe", Pedido.r_minha_senha),

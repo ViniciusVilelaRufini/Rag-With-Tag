@@ -4,6 +4,7 @@ senhas, chaves e histórico. Nada aqui sabe de HTTP.
   empresas/<empresa>/*.md     os temas, um arquivo de texto para cada
   dados/<empresa>/            configuração, histórico e cópias de segurança
 """
+import base64
 import csv
 import hashlib
 import hmac
@@ -22,6 +23,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import aprendizado
+import contratos
 import conversas
 import imagens
 import fontes
@@ -100,6 +102,7 @@ class Empresa:
         self.arquivo_config = self.dados / "config.json"
         self.trava = threading.RLock()
         self.respondendo = threading.Lock()
+        self.conferindo = threading.Lock()
         self.previas = {}  # fotos das páginas achadas na busca
         self.achados = (None, {})  # procedimento de cada cartão, enquanto nem o tema nem o cartão mudam
         self.config = {"empresa": slug, "ramo": "", "senhas": {}, "ia": {}, "chaves": [], "fontes": [], "aprender": True, "pessoas": [], "setores": [],
@@ -200,7 +203,7 @@ class Empresa:
             raise Recusado(400, f"Escreva uma pergunta de até {limite:,} caracteres.".replace(",", "."))
         if tags is not None and not (isinstance(tags, list) and all(isinstance(t, str) for t in tags)):
             raise Recusado(400, "'tags' precisa ser uma lista de textos.")
-        acervo, aviso, ia = self.visiveis(escopo), "", self.config["ia"]
+        acervo, aviso, ia = contratos.so_deste(self.visiveis(escopo), pergunta), "", self.config["ia"]
         modelo = None
         if com_ia and ia.get("modelo"):
             def modelo(prompt):  # a conversa anterior só acompanha a resposta, não a escolha da etiqueta
@@ -301,6 +304,9 @@ class Empresa:
         conversa, mensagem = self.conversas.anotar(dono, conversa, pergunta, r)
         if novas:
             self.imagens.limpar(self.conversas.imagens())
+        c = contratos.da_tarefa(self._contratos(escopo), cartao) if cartao else contratos.do_texto(self._contratos(escopo), pergunta)
+        if c:  # não fica guardado: ao reabrir a conversa, a situação pode ser outra
+            r = {**r, "acordo": {"cliente": c["cliente"], "vigencia": contratos.vigencia(c), "clausulas": contratos.parecidas(c, f"{cartao['titulo']} {cartao['descricao']} {pergunta}" if cartao else pergunta, 3)}}
         return {"conversa": conversa, "mensagem": {**r, "id": mensagem, "pergunta": pergunta, "quando": time.time()}, "conversas": self.conversas.listar(dono)}
 
     # Fora dos temas: só no chat do painel. A API, o CRM e os conectores continuam respondendo apenas com o que a empresa escreveu
@@ -338,7 +344,7 @@ class Empresa:
 
     def _ir_alem(self, pergunta, r, cartao, fotos, leitura, historia, antes, seguir, escopo, procurar):
         """Os temas não bastaram, ou o pedido é de link, foto ou imagem: a IA ajuda mesmo assim e diz de onde tirou."""
-        acervo, alem = self.visiveis(escopo), self.alem()
+        acervo, alem = contratos.so_deste(self.visiveis(escopo), f"{cartao['titulo']} {cartao['descricao']}" if cartao else f"{pergunta} {leitura}"), self.alem()
         achar = lambda texto: [t for t, _ in recorte.refinar(acervo, texto, recorte.encontrar(acervo, texto))] if texto else []  # noqa: E731
         usados = {t["arquivo"] for t in r["temas"]} if r else set()
         temas = ([t for t in acervo if t["arquivo"] in usados] or (procedimentos(acervo, cartao) if cartao else []) or achar(pergunta) or achar(leitura)
@@ -411,7 +417,9 @@ class Empresa:
         """O cartão entrou na conversa: a etiqueta dele, ou o texto, escolhe os temas, e a pergunta só diz o que se quer."""
         texto = f"{cartao['titulo']}\n{cartao['descricao']}".strip()
         acervo = self.visiveis(escopo)
-        temas, ia = procedimentos(acervo, cartao), self.config["ia"]
+        temas, ia, contrato = procedimentos(acervo, cartao), self.config["ia"], contratos.da_tarefa(contratos.de(acervo), cartao)
+        if contrato and ia.get("modelo"):
+            temas = temas[:recorte.LIMITE - 1] + [t for t in acervo if t["arquivo"] == contrato["arquivo"]]
         if not temas or pergunta and recorte.encontrar(acervo, pergunta) and not recorte.encontrar(temas, pergunta):  # a pergunta cita outro assunto
             r = self.perguntar(f"{pergunta}\n{texto}".strip()[:2000], anteriores=historia, quem=quem, escopo=escopo)
         else:
@@ -524,6 +532,7 @@ class Empresa:
             fonte = self._fonte_do_tema(t)
             t["fonte"] = fonte["nome"] if fonte else ""
             t["rascunho"] = self.RASCUNHO in t["extras"]
+            t["contrato"] = next((c["id"] for c in [contratos.ler({**t, "status": t["status"]})] if c), "")
             marca = self._marca_do_padrao(t)
             t["pacote"], t["original"] = PACOTES.get(marca[0], "") if marca else "", self._original(t)
             t.pop("extras")
@@ -567,7 +576,8 @@ class Empresa:
             nome, n = f"{base} {n}", n + 1
         return nome
 
-    def salvar_tema(self, d):
+    def salvar_tema(self, d, contrato=None):
+        """contrato: a linha com os dados do contrato, quando o tema é um."""
         with self.trava:
             fonte = self._fonte_do_tema(self._atual(d)) if d.get("arquivo") else None
             if fonte:  # o que veio da API é da API; aqui só se melhora a busca
@@ -584,6 +594,8 @@ class Empresa:
                     elif novo["status"] == "ATIVO":
                         raise Recusado(400, f"{novo['titulo']}: escreva o procedimento no lugar das perguntas antes de ativar.")
                 self._guardar_copia(antigo)
+            if contrato:
+                novo["extras"] = [x for x in novo["extras"] if not x.startswith(contratos.MARCA)] + [contrato]
             pasta = antigo.parent if antigo else self.pasta
             nome = antigo.stem if antigo and atual["titulo"] == novo["titulo"] else self._nome_livre(pasta, novo["titulo"], antigo)
             destino = pasta / f"{nome}.md"
@@ -967,6 +979,185 @@ class Empresa:
                 "desfeitas": [titulo(x) for x in palavras if x["estado"] == "desfeita" and x["tema"] in temas],
                 "sugestoes": [titulo(x) for x in votos if x["tema"] in temas and not tem(x)]}
 
+    # -------------------------------------------------------- contratos
+    def _contratos(self, escopo=pessoas.TUDO, so_ativos=True):
+        return contratos.de(self.visiveis(escopo), so_ativos)
+
+    def _achar_contrato(self, identificador, escopo=pessoas.TUDO, so_ativos=True):
+        achado = next((c for c in self._contratos(escopo, so_ativos) if c["id"] == identificador), None)
+        if not achado:
+            raise Recusado(404, "Este contrato não existe mais.")
+        return achado
+
+    def ver_contratos(self):
+        """Para o gestor: os que pedem atenção primeiro, e como anda o SLA de cada um."""
+        agora, achados, todos = time.time(), self._contratos(so_ativos=False), self.quadro.listar()[0]
+        ativos = [c for c in achados if c["ativo"]]
+        por_contrato = {}
+        for t in todos:
+            if c := contratos.da_tarefa(ativos, t):
+                por_contrato.setdefault(c["id"], []).append(contratos.sla(c, t, agora) or {"estado": "", "texto": ""})
+        versoes = {t["arquivo"]: t["versao"] for t in recorte.carregar(self.pasta)}
+        saida = []
+        for c in achados:
+            estados = Counter(s["estado"] for s in por_contrato.get(c["id"], ()))
+            saida.append({**c, "vigencia": contratos.vigencia(c), "versao": versoes[c["arquivo"]],
+                          "chamados": {"abertos": sum(estados[e] for e in ("ok", "perto", "estourado", "")), "estourados": estados["estourado"], "dentro": estados["cumprido"], "fora": estados["descumprido"]}})
+        ordem = {"vencido": 0, "perto": 1, "futuro": 3}
+        saida.sort(key=lambda c: (not c["ativo"], ordem.get(c["vigencia"]["estado"], 2), c["fim"] or "9999", recorte.sem_acento(c["cliente"]).lower()))
+        ia = self.config["ia"]
+        return {"contratos": saida, "tem_ia": bool(ia.get("modelo")), "le_pdf": bool(ia.get("modelo")) and ia.get("provedor") == "anthropic"}
+
+    def alertas_de_contrato(self, escopo=pessoas.TUDO):
+        """Os que venceram ou estão perto disso, para o aviso no quadro e no menu."""
+        achados = [(c, contratos.vigencia(c)) for c in self._contratos(escopo)]
+        return [{"id": c["id"], "cliente": c["cliente"], **v} for c, v in sorted(achados, key=lambda x: x[0]["fim"]) if v["estado"] in ("perto", "vencido")]
+
+    def salvar_contrato(self, d):
+        with self.trava:
+            antes = self._achar_contrato(d["id"], so_ativos=False) if d.get("id") else None
+            try:
+                c = contratos.montar(d, antes and antes["id"])
+            except contratos.ContratoInvalido as erro:
+                raise Recusado(400, str(erro)) from None
+            clausulas = contratos.linhas_de_clausulas(d.get("clausulas"))
+            if not clausulas and not c["niveis"] and not c["fim"]:
+                raise Recusado(400, "Preencha o término, um prazo de SLA ou uma cláusula. Sem isso, não há o que avisar.")
+            tags = [contratos.ETIQUETA, *(x for x in recorte.lista(str(d.get("etiquetas") or "")) if recorte.normalizar(x.lstrip("#")) != contratos.ETIQUETA)]
+            tema = {"titulo": f"Contrato: {c['cliente']}", "etiquetas": ", ".join(tags), "palavras": ", ".join([c["cliente"].replace(",", " "), f"SLA {c['cliente']}".replace(",", " ")]),
+                    "conteudo": contratos.escrever(c, clausulas), "status": "ATIVO" if d.get("ativo", True) else "INATIVO"}
+            if antes:
+                atual = self._atual({"arquivo": antes["arquivo"], "versao": d.get("versao")})
+                if atual["titulo"] != tema["titulo"] and antes["cliente"] == c["cliente"]:
+                    tema["titulo"] = atual["titulo"]  # a pessoa deu outro nome ao tema
+                tema.update(arquivo=antes["arquivo"], versao=d.get("versao"))
+            self.salvar_tema(tema, contratos.linha(c))
+        return {**self.ver_contratos(), "salvo": c["id"]}
+
+    def apagar_contrato(self, d):
+        c = self._achar_contrato(d.get("id"), so_ativos=False)
+        self.apagar_tema({"arquivo": c["arquivo"], "versao": d.get("versao")})
+        return self.ver_contratos()
+
+    def ler_contrato(self, d):
+        """Texto colado, Word ou PDF -> campos preenchidos para a pessoa conferir. Nada é gravado, nem o arquivo."""
+        ia, arquivo, texto, anexos = self.config["ia"], d.get("arquivo"), str(d.get("texto") or "").strip(), []
+        if not ia.get("modelo"):
+            raise Recusado(400, "Para ler o contrato sozinho, ligue uma IA em Configurações. Sem ela, preencha os campos à mão.")
+        try:
+            if arquivo:
+                try:
+                    dados = base64.b64decode(str(arquivo).split(",", 1)[1], validate=True)
+                except (IndexError, ValueError):
+                    raise Recusado(400, "Não consegui ler o arquivo.") from None
+                if dados.startswith(b"%PDF-"):
+                    if ia.get("provedor") != "anthropic":
+                        raise Recusado(400, "Ler PDF, por enquanto, só com a IA da Claude. Abra o PDF, copie o texto e cole aqui.")
+                    anexos = [("application/pdf", dados)]
+                elif dados.startswith(b"PK"):
+                    texto = contratos.texto_do_word(dados)
+                else:
+                    texto = dados.decode("utf-8-sig", "replace")
+                    if "\x00" in texto:
+                        raise Recusado(400, "Formato não aceito. Use PDF, Word (.docx) ou texto.")
+            if not texto and not anexos:
+                raise Recusado(400, "Cole o texto do contrato ou escolha o arquivo.")
+            if len(texto) > contratos.MAIOR_TEXTO:
+                raise Recusado(400, "Contrato longo demais. Cole só as partes de prazo, atendimento e obrigações.")
+            pedido = contratos.PROMPT_LER + (f"\n\n<contrato>\n{texto}\n</contrato>" if texto else "")
+            return contratos.ler_leitura(modelos.completar(ia, pedido, maximo=12000, espera=240, **({"imagens": anexos} if anexos else {})))
+        except contratos.ContratoInvalido as erro:
+            raise Recusado(400, str(erro)) from None
+
+    def _conferir(self, c, texto):
+        """{risco, itens} pela IA, ou as cláusulas parecidas quando não há IA ou ela falhou."""
+        ia = self.config["ia"]
+        if not c["clausulas"]:
+            return {"risco": "ok", "itens": [], "por": "sem cláusulas"}
+        if ia.get("modelo"):
+            try:
+                r = contratos.ler_conferencia(c, modelos.completar(ia, contratos.prompt_conferir(c, texto)))
+                if r:
+                    return {**r, "por": "ia"}
+                aviso = "A IA não devolveu uma conferência que eu consiga ler."
+            except modelos.ErroDoModelo as erro:
+                aviso = f"A IA não respondeu: {erro}"
+        else:
+            aviso = ""
+        iguais = contratos.parecidas(c, texto)
+        return {"risco": "leia" if iguais else "nada", "itens": [{"clausula": x, "porque": "", "como_evitar": ""} for x in iguais], "por": "palavras", "aviso": aviso}
+
+    def conferir_contrato(self, d, escopo=pessoas.TUDO):
+        """"Vou fazer isto. Quebra o contrato?" Com cartao, o resultado fica guardado nele."""
+        cartao = self._cartao({"id": d["cartao"]}, escopo) if d.get("cartao") is not None else None
+        texto = str(d.get("texto") or "").strip()[:4000]
+        c = contratos.da_tarefa(self._contratos(escopo), cartao) if cartao else self._achar_contrato(d.get("contrato"), escopo)
+        if not c:
+            raise Recusado(404, "Este cartão não está ligado a um contrato.")
+        if not texto and not cartao:
+            raise Recusado(400, "Escreva o que você vai fazer.")
+        completo = "\n".join(x for x in (cartao and f"Chamado: {cartao['titulo']}\n{cartao['descricao']}".strip(), texto and (f"O que vai ser feito: {texto}" if cartao else texto)) if x)
+        r = {**self._conferir(c, completo), "acao": texto, "vigencia": contratos.vigencia(c), "cliente": c["cliente"]}
+        if cartao and r["por"] == "ia":
+            self.quadro.guardar_conferencia(cartao["id"], {"marca": self._marca_da_conferencia(c, cartao), "risco": r["risco"], "itens": r["itens"], "acao": texto, "tags": c["tags"]})
+        return r
+
+    @staticmethod
+    def _marca_da_conferencia(c, tarefa):
+        """Muda quando o chamado ou as cláusulas mudam: a conferência antiga deixa de valer."""
+        return hashlib.sha256(json.dumps([c["id"], c["clausulas"], tarefa["titulo"], tarefa["descricao"]]).encode()).hexdigest()[:16]
+
+    def _contrato_no_cartao(self, c, t, agora):
+        """O que o cartão mostra do contrato."""
+        try:
+            guardada = json.loads(t["conferencia"] or "null")
+        except ValueError:
+            guardada = None
+        vale = guardada and guardada["marca"] == self._marca_da_conferencia(c, t)
+        if vale:
+            conferencia = {k: guardada.get(k) for k in ("risco", "itens", "acao", "aviso")}
+        elif self.config["ia"].get("modelo") and c["clausulas"] and t["coluna"] != "feito":
+            conferencia = {"risco": "conferindo", "itens": []}
+        else:
+            iguais = contratos.parecidas(c, f"{t['titulo']}\n{t['descricao']}") if t["coluna"] != "feito" else []
+            conferencia = {"risco": "leia" if iguais else "nada", "itens": [{"clausula": x, "porque": "", "como_evitar": ""} for x in iguais]}
+        s = contratos.sla(c, t, agora)
+        passa = bool(s and s["limite"] and t["coluna"] != "feito" and t["prazo"] and t["prazo"] > date.fromtimestamp(s["limite"]).isoformat())
+        return {"id": c["id"], "cliente": c["cliente"], "niveis": [n["nome"] for n in c["niveis"]], "vigencia": contratos.vigencia(c), "sla": s, "prazo_passa": passa,
+                "clausulas": c["clausulas"], "conferencia": conferencia, "sozinho": not t["contrato"]}
+
+    def chamar_conferencia(self):
+        """Confere em segundo plano os cartões abertos que têm contrato. Um por vez, e só quando algo mudou."""
+        if self.config["ia"].get("modelo") and not self.conferindo.locked() and self._a_conferir():
+            threading.Thread(target=self._conferir_pendentes, daemon=True).start()
+
+    def _a_conferir(self):
+        achados = [c for c in self._contratos() if c["clausulas"]]
+        for t in self.quadro.listar()[0] if achados else ():
+            if t["coluna"] != "feito" and (c := contratos.da_tarefa(achados, t)):
+                try:
+                    if json.loads(t["conferencia"] or "null")["marca"] == self._marca_da_conferencia(c, t):
+                        continue
+                except (ValueError, TypeError, KeyError):
+                    pass
+                return c, t
+        return None
+
+    def _conferir_pendentes(self):
+        if not self.conferindo.acquire(blocking=False):
+            return
+        try:
+            while achado := self._a_conferir():
+                c, t = achado
+                try:
+                    r = self._conferir(c, f"{t['titulo']}\n{t['descricao']}".strip())
+                except Exception as erro:  # noqa: BLE001 - um cartão com problema não pode travar a fila
+                    print(f"Erro ao conferir o contrato do cartão {t['id']}: {erro!r}", file=sys.stderr)
+                    r = {"risco": "nada", "itens": [], "aviso": "Não consegui conferir."}
+                self.quadro.guardar_conferencia(t["id"], {"marca": self._marca_da_conferencia(c, t), "risco": r["risco"], "itens": r["itens"], "acao": "", "aviso": r.get("aviso", ""), "tags": c["tags"]})
+        finally:
+            self.conferindo.release()
+
     # ----------------------------------------------------------- quadro
     def _ve_resposta(self, escopo, tarefa, temas):
         """A resposta da IA repete o texto do tema: quem não vê o tema não pode lê-la no cartão."""
@@ -985,6 +1176,8 @@ class Empresa:
     def ver_quadro(self, escopo=pessoas.TUDO):
         acervo = recorte.carregar(self.pasta)
         tarefas, antigas = self.quadro.listar()
+        agora, vistos = time.time(), contratos.de(pessoas.filtrar(self.config, escopo, acervo))
+        todos = contratos.de(acervo) if escopo is not pessoas.TUDO else vistos
         marca, lembrados = hash(tuple((t["arquivo"], t["versao"]) for t in acervo)), {}
         antes = self.achados[1] if self.achados[0] == marca else {}
         for t in tarefas:
@@ -997,9 +1190,16 @@ class Empresa:
             temas = pessoas.filtrar(self.config, escopo, temas)
             t["temas"] = [{"titulo": x["titulo"], "tags": x["tags"], "conteudo": recorte.sem_ligacoes(x["conteudo"])} for x in temas]
             t["etiquetas"] = t["tags"] or list(dict.fromkeys(tag for x in temas for tag in x["tags"]))
+            c = contratos.da_tarefa(todos, t)
+            t["acordo"] = self._contrato_no_cartao(c, t, agora) if c and any(c["id"] == v["id"] for v in vistos) else None  # quem não vê o contrato não vê nada dele
+            if t["contrato"] not in ("", "-") and not t["acordo"]:
+                t["contrato_oculto"] = c is not None
+            for campo in ("conferencia", "criada", "comecou", "concluida"):
+                t.pop(campo)
         self.achados = (marca, lembrados)
+        self.chamar_conferencia()
         tarefas = [t for t in tarefas if pessoas.enxerga(self.config, escopo, t["tags"])]
-        return {"tarefas": tarefas, "antigas": antigas, "etiquetas": recorte.etiquetas(pessoas.filtrar(self.config, escopo, acervo)), "tem_ia": bool(self.config["ia"].get("modelo"))}
+        return {"contratos": [{"id": c["id"], "cliente": c["cliente"], "niveis": [n["nome"] for n in c["niveis"]]} for c in vistos], "alertas": self.alertas_de_contrato(escopo), "tarefas": tarefas, "antigas": antigas, "etiquetas": recorte.etiquetas(pessoas.filtrar(self.config, escopo, acervo)), "tem_ia": bool(self.config["ia"].get("modelo"))}
 
     def salvar_tarefa(self, d, escopo=pessoas.TUDO):
         dados = {
@@ -1018,6 +1218,10 @@ class Empresa:
         if not pessoas.enxerga(self.config, escopo, dados["tags"]):
             raise Recusado(403, "Estas etiquetas são de outro setor. Use uma do seu, ou deixe sem etiqueta para o cartão ficar visível a todos.")
         antes = self._cartao(d, escopo) if d.get("id") else None
+        if isinstance(d.get("contrato"), str) and d["contrato"] != (antes["contrato"] if antes else ""):
+            dados["contrato"] = d["contrato"] if d["contrato"] in ("", "-") else self._achar_contrato(d["contrato"], escopo)["id"]
+        if isinstance(d.get("nivel"), str):
+            dados["nivel"] = uma_linha(d["nivel"], 40)
         if isinstance(d.get("resposta"), str) and antes and self._ve_resposta(escopo, antes, procedimentos(self.visiveis(), antes)):
             dados["resposta"] = d["resposta"].strip()[:8000]
         if not d.get("id"):
@@ -1064,7 +1268,10 @@ class Empresa:
         acervo, ia = recorte.carregar(self.pasta), self.config["ia"]
         texto = f"{tarefa['titulo']}\n{tarefa['descricao']}".strip()[:4000]
         modelo = (lambda prompt: modelos.completar(ia, prompt)) if ia.get("modelo") else None
-        temas = procedimentos(acervo, tarefa)
+        temas, contrato = procedimentos(acervo, tarefa), contratos.da_tarefa(contratos.de(acervo), tarefa)
+        if temas and contrato and modelo:  # a resposta precisa caber no contrato do cliente
+            temas = temas[:recorte.LIMITE - 1] + [t for t in acervo if t["arquivo"] == contrato["arquivo"]]
+            texto += "\n\nRespeite o contrato do cliente. Se o procedimento descumprir uma cláusula dele, diga qual."
         if temas:
             r = recorte.responder(temas, texto, modelo, sorted({tag for t in temas for tag in t["tags"]}))
         else:

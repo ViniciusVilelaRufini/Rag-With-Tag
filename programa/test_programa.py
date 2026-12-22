@@ -1,4 +1,5 @@
 """Rode na raiz: python -m unittest discover programa"""
+import base64
 import contextlib
 import http.client
 import io
@@ -13,6 +14,7 @@ import threading
 import time
 import unittest
 import zipfile
+from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
@@ -22,6 +24,7 @@ sys.path[:0] = [str(RAIZ), str(RAIZ / "programa")]
 import imagens  # noqa: E402
 import instalar  # noqa: E402
 import avaliar  # noqa: E402
+import contratos  # noqa: E402
 import conversas  # noqa: E402
 import empresas  # noqa: E402
 import fontes  # noqa: E402
@@ -1565,6 +1568,154 @@ class AlemDosTemas(ComPainel):
             self.assertTrue(conversas.pede_internet(sim), sim)
         for nao in ("qual o prazo de reembolso", "posso publicar foto de paciente?", "a internet caiu", "horário de atendimento", "o cliente enviou o documento"):
             self.assertFalse(conversas.pede_internet(nao), nao)
+
+
+class ContratosESLA(ComPainel):
+    """Vigência, prazo dos chamados e a conferência do que se vai fazer contra as cláusulas."""
+    BASE = {"cliente": "Residencial Boa Vista", "inicio": "2020-01-01", "fim": "2099-12-31", "atende": "comercial", "de": "08:00", "ate": "18:00", "niveis": [{"nome": "Normal", "resposta": 4, "solucao": 24}, {"nome": "Crítico", "resposta": 1, "solucao": "4"}],
+            "clausulas": "- 5.1 É proibido reiniciar o servidor em horário comercial.\n- 7.2 Visita técnica exige aviso de 24 horas."}
+
+    def setUp(self):
+        super().setUp()
+        self.empresa = self.criar()
+
+    def contrato(self, **k):
+        codigo, r = self.pedir("/api/contrato", {**self.BASE, **k})
+        self.assertEqual(codigo, 200, r)
+        return next(c for c in r["contratos"] if c["id"] == r["salvo"])
+
+    def cartao(self, titulo="Reiniciar o servidor do Residencial Boa Vista", **k):
+        return next(t for t in self.pedir("/api/tarefa", {"titulo": titulo, **k})[1]["tarefas"] if t["titulo"] == titulo)
+
+    def test_guarda_como_tema_e_volta_igual(self):
+        c = self.contrato()
+        self.assertEqual((c["cliente"], len(c["clausulas"]), c["niveis"][1]["solucao"], c["vigencia"]["estado"], c["tags"]), ("Residencial Boa Vista", 2, 4, "ok", ["CONTRATO"]))
+        tema = next(t for t in self.empresa.temas()["temas"] if t["contrato"])
+        self.assertIn("resolver em até 24 horas", tema["conteudo"])
+        mudado = self.contrato(id=c["id"], versao=c["versao"], cliente="Residencial Boa Vista", clausulas="Só uma")
+        self.assertEqual((mudado["id"], mudado["clausulas"]), (c["id"], ["Só uma"]))
+        self.assertEqual(self.pedir("/api/contrato", {**self.BASE, "id": c["id"], "versao": "velha"})[0], 409)
+        self.assertEqual(self.pedir("/api/apagar-contrato", {"id": c["id"], "versao": mudado["versao"]})[1]["contratos"], [])
+
+    def test_recusa_o_que_nao_faz_sentido(self):
+        for ruim in ({"cliente": ""}, {"fim": "2019-01-01"}, {"fim": "31/12/2026"}, {"de": "19:00"}, {"niveis": [{"nome": "A", "resposta": "x"}]}, {"niveis": [{"nome": "A", "solucao": 1}, {"nome": "a", "solucao": 2}]},
+                     {"fim": "", "niveis": [], "clausulas": ""}):
+            self.assertEqual(self.pedir("/api/contrato", {**self.BASE, **ruim})[0], 400, ruim)
+
+    def test_vigencia(self):
+        hoje, ver = date(2026, 12, 22), lambda **k: contratos.vigencia({**contratos.montar(self.BASE), **k}, date(2026, 12, 22))
+        self.assertEqual(hoje.day, 22)
+        self.assertEqual(ver(fim="2027-01-03"), {"estado": "perto", "texto": "Vence em 12 dias"})
+        self.assertEqual(ver(fim="2026-12-22")["texto"], "Vence hoje")
+        self.assertEqual(ver(fim="2026-12-21")["estado"], "vencido")
+        self.assertEqual(ver(fim="2026-12-21", renova=True)["estado"], "perto")
+        self.assertEqual(ver(fim="2027-06-01")["estado"], "ok")
+        self.assertEqual(ver(inicio="2027-01-01")["estado"], "futuro")
+
+    def test_horas_comerciais_pulam_noite_e_fim_de_semana(self):
+        c, quando = contratos.montar(self.BASE), lambda *a: datetime(*a).timestamp()
+        self.assertEqual(contratos.somar(c, quando(2026, 12, 18, 17), 4), quando(2026, 12, 21, 11))  # sexta 17h + 4h = segunda 11h
+        self.assertEqual(contratos.somar(c, quando(2026, 12, 19, 12), 1), quando(2026, 12, 21, 9))   # sábado
+        self.assertEqual(contratos.somar(c, quando(2026, 12, 21, 6), 10), quando(2026, 12, 21, 18))  # fecha a conta no fim do dia
+        self.assertEqual(contratos.somar({**c, "atende": "corrido"}, 1000, 2), 8200)
+
+    def test_sla_do_cartao(self):
+        c, h = {**contratos.montar(self.BASE), "atende": "corrido"}, 3600
+        ver = lambda agora, **k: contratos.sla(c, {"nivel": "", "criada": 1e9, "coluna": "fazer", **k}, 1e9 + agora * h)  # noqa: E731
+        self.assertEqual([ver(1)["estado"], ver(3.5)["estado"], ver(5)["estado"]], ["ok", "perto", "estourado"])
+        self.assertIn("Resolver", ver(5, comecou=1e9 + h, coluna="fazendo")["texto"])
+        self.assertIn("começou fora", ver(6, comecou=1e9 + 5 * h, coluna="fazendo")["texto"])
+        self.assertEqual(ver(9, comecou=1e9 + h, concluida=1e9 + 9 * h, coluna="feito")["estado"], "cumprido")
+        self.assertEqual(ver(99, comecou=1e9 + h, concluida=1e9 + 30 * h, coluna="feito")["estado"], "descumprido")
+        self.assertEqual(ver(2, nivel="critico")["estado"], "estourado")
+
+    def test_cartao_acha_o_cliente_e_avisa_sem_ia(self):
+        c = self.contrato()
+        a = self.cartao()["acordo"]
+        self.assertEqual((a["id"], a["sozinho"], a["conferencia"]["risco"]), (c["id"], True, "leia"))
+        self.assertIn("5.1", a["conferencia"]["itens"][0]["clausula"])
+        self.assertIsNone(self.cartao("Trocar a lâmpada")["acordo"])
+        self.assertIsNone(self.cartao("Outra do Residencial Boa Vista", contrato="-")["acordo"])
+        self.assertEqual(self.cartao("Limpar cache", contrato=c["id"], nivel="Crítico")["acordo"]["sla"]["nivel"], "Crítico")
+        self.assertEqual(self.pedir("/api/tarefa", {"titulo": "x", "contrato": "nada"})[0], 404)
+        self.assertFalse(any("Contrato" in x["titulo"] for x in self.cartao()["temas"]))
+
+    def test_ia_confere_uma_vez_e_refaz_quando_muda(self):
+        self.empresa.config["ia"], pedidos = {"provedor": "openai", "modelo": "m"}, []
+        c = self.contrato()
+        resposta = '```json\n{"risco": "quebra", "itens": [{"clausula": 1, "porque": "É horário comercial.", "como_evitar": "Fazer após as 18h."}, {"clausula": 99, "porque": "x"}]}\n```'
+        with mock.patch.object(modelos, "completar", side_effect=lambda *a, **k: pedidos.append(a[1]) or resposta):
+            t = self.cartao()
+            limite = time.time() + 5
+            while t["acordo"]["conferencia"]["risco"] == "conferindo" and time.time() < limite:
+                time.sleep(.02)
+                t = next(x for x in self.pedir("/api/quadro")[1]["tarefas"] if x["id"] == t["id"])
+            conferencia = t["acordo"]["conferencia"]
+            self.assertEqual((conferencia["risco"], len(conferencia["itens"]), conferencia["itens"][0]["clausula"]), ("quebra", 1, "5.1 É proibido reiniciar o servidor em horário comercial."))
+            self.pedir("/api/mover", {"id": t["id"], "coluna": "fazendo"})
+            self.pedir("/api/quadro")
+            self.assertEqual(len(pedidos), 1)  # mudar de coluna não gasta outra consulta
+            r = self.pedir("/api/conferir-contrato", {"cartao": t["id"], "texto": "Vou reiniciar às 20h"})[1]
+            self.assertIn("Vou reiniciar às 20h", pedidos[-1])
+            self.assertEqual((r["risco"], r["por"]), ("quebra", "ia"))
+            self.assertEqual(self.pedir("/api/conferir-contrato", {"contrato": c["id"], "texto": ""})[0], 400)
+        self.assertIsNone(contratos.ler_conferencia({"clausulas": ["a"]}, '{"risco": "quebra", "itens": []}'))
+        self.assertIsNone(contratos.ler_conferencia({"clausulas": ["a"]}, "não sei"))
+
+    def test_setor_nao_ve_contrato_do_outro(self):
+        self.contrato(etiquetas="juridico")
+        self.pedir("/api/setor", {"nome": "Jurídico", "etiquetas": "juridico"})
+        t, eq = self.cartao(), ()
+        for escopo in (eq,):
+            visto = next(x for x in self.empresa.ver_quadro(escopo)["tarefas"] if x["id"] == t["id"])
+            self.assertIsNone(visto["acordo"])
+            self.assertNotIn("proibido", str(self.empresa.ver_quadro(escopo)))
+            self.assertEqual(self.empresa.ver_quadro(escopo)["alertas"], [])
+            with self.assertRaises(empresas.Recusado):
+                self.empresa.conferir_contrato({"cartao": t["id"], "texto": "x"}, escopo)
+
+    def test_um_cliente_nao_se_mistura_com_o_outro(self):
+        a, b = self.contrato(), self.contrato(cliente="Residencial Boa Vista Sul", clausulas="SEGREDO do outro")
+        lista = [a, b]
+        self.assertEqual(contratos.do_texto(lista, "câmera do boa vista parou")["id"], a["id"])
+        self.assertEqual(contratos.do_texto(lista, "Boa Vista Sul sem luz")["id"], b["id"])
+        self.assertIsNone(contratos.do_texto(lista, "residencial sem luz"))
+        self.assertIsNone(contratos.do_texto([a, {**b, "cliente": "Mercado Lima"}], "Boa Vista e Lima"))
+        self.empresa.config["ia"], pedidos = {"provedor": "openai", "modelo": "m"}, []
+        with mock.patch.object(modelos, "completar", side_effect=lambda *x, **k: pedidos.append(x[1]) or "Este assunto não está autorizado."):
+            for pergunta in ("o que diz o contrato do Boa Vista?", "posso reiniciar o servidor do Residencial Boa Vista"):
+                r = self.pedir("/api/conversar", {"pergunta": pergunta})[1]["mensagem"]
+                self.assertNotIn("SEGREDO", str(r) + str(pedidos))
+        self.assertIn("proibido", str(pedidos))
+
+    def test_le_word_e_texto(self):
+        saida = io.BytesIO()
+        with zipfile.ZipFile(saida, "w") as z:
+            z.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Cláusula 5.</w:t></w:r><w:r><w:t> Não reiniciar</w:t></w:r></w:p></w:body></w:document>')
+        arquivo = "data:x;base64," + base64.b64encode(saida.getvalue()).decode()
+        self.assertEqual(self.pedir("/api/ler-contrato", {"arquivo": arquivo})[0], 400)  # sem IA
+        self.empresa.config["ia"], pedidos = {"provedor": "openai", "modelo": "m"}, []
+        lido = '{"cliente": "ACME", "fim": "2027-01-01", "inicio": "ontem", "avisar": null, "niveis": [{"nome": "Alta", "resposta": 2, "solucao": null}], "clausulas": ["5. Não reiniciar", 3]}'
+        with mock.patch.object(modelos, "completar", side_effect=lambda *a, **k: pedidos.append((a[1], k)) or lido):
+            r = self.pedir("/api/ler-contrato", {"arquivo": arquivo})[1]
+            self.assertEqual((r["cliente"], r["inicio"], r["niveis"][0]["solucao"], r["clausulas"]), ("ACME", "", "", ["5. Não reiniciar"]))
+            self.assertIn("Cláusula 5. Não reiniciar", pedidos[0][0])
+            pdf = "data:application/pdf;base64," + base64.b64encode(b"%PDF-1.4 x").decode()
+            self.assertEqual(self.pedir("/api/ler-contrato", {"arquivo": pdf})[0], 400)  # só a Claude lê PDF
+            self.empresa.config["ia"]["provedor"] = "anthropic"
+            self.assertEqual(self.pedir("/api/ler-contrato", {"arquivo": pdf})[0], 200)
+            self.assertEqual(pedidos[-1][1]["imagens"][0][0], "application/pdf")
+        self.assertEqual(modelos._montar("anthropic", {"role": "user", "content": "t", "imagens": [("application/pdf", b"x")]})["content"][0]["type"], "document")
+
+    def test_quadro_antigo_ganha_as_colunas(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "q.db"
+            with contextlib.closing(sqlite3.connect(caminho)) as db, db:
+                db.execute("create table tarefas (id integer primary key autoincrement, titulo text, descricao text, tags text, responsavel text, prazo text, coluna text, versao integer default 1, mudou real, ordem real)")
+                db.execute("insert into tarefas (titulo, descricao, tags, responsavel, prazo, coluna, mudou, ordem) values ('Velha', '', '[]', '', '', 'fazer', 1, 1)")
+            t = quadro.Quadro(caminho).listar()[0][0]
+            self.assertEqual((t["contrato"], t["criada"]), ("", None))
+            self.assertIsNone(contratos.sla(contratos.montar(self.BASE), t, 1))
 
 
 if __name__ == "__main__":

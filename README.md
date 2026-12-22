@@ -39,7 +39,7 @@ A empresa escreve os procedimentos dela em temas, cada um com uma etiqueta. Quan
   </tr>
 </table>
 
-O painel também [aprende com o uso](docs/usar-o-painel.md#o-sistema-aprende-com-o-uso) e tem [conta por pessoa e temas por setor](docs/usar-o-painel.md#pessoas-e-setores).
+O painel também [avisa sobre contratos e SLA](docs/usar-o-painel.md#contratos-e-sla), [aprende com o uso](docs/usar-o-painel.md#o-sistema-aprende-com-o-uso) e tem [conta por pessoa e temas por setor](docs/usar-o-painel.md#pessoas-e-setores).
 
 ## Como funciona
 

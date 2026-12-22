@@ -463,8 +463,10 @@ def relacionados(acervo, temas, limite=3):
     for t in vivos:
         if t["arquivo"] in meus:
             continue
-        comuns = [x for x in t["tags"] if x in tags]
-        nota = sum(1 / quantos[x] for x in comuns) + 2 * any(cita(a, t) or cita(t, a) for a in temas)
+        comuns, citado = [x for x in t["tags"] if x in tags], any(cita(a, t) or cita(t, a) for a in temas)
+        if not citado and any(x.startswith("contrato:") for x in t.get("extras", ())):
+            continue  # o contrato de um cliente não entra no assunto de outro só pela etiqueta
+        nota = sum(1 / quantos[x] for x in comuns) + 2 * citado
         if nota:
             achados.append((nota + min(len(assunto(t) & palavras), 9) / 100, t, comuns))
     achados.sort(key=lambda x: -x[0])

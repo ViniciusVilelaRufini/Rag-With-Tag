@@ -76,12 +76,15 @@ def _montar(provedor, mensagem):
     partes = []
     for tipo, dados in mensagem["imagens"]:
         codigo = base64.b64encode(dados).decode()
+        if tipo == "application/pdf":  # só a Claude recebe PDF por esta via
+            partes.append({"type": "document", "source": {"type": "base64", "media_type": tipo, "data": codigo}})
+            continue
         partes.append({"type": "image", "source": {"type": "base64", "media_type": tipo, "data": codigo}} if provedor == "anthropic"
                       else {"type": "image_url", "image_url": {"url": f"data:{tipo};base64,{codigo}"}})
     return {"role": mensagem["role"], "content": [*partes, {"type": "text", "text": mensagem["content"]}]}
 
 
-def completar(config, prompt, anteriores=(), imagens=()):
+def completar(config, prompt, anteriores=(), imagens=(), maximo=4096, espera=60):
     """anteriores: mensagens de antes na conversa, [{"role": ..., "content": texto, "imagens": [(tipo, bytes)]}]."""
     mensagens = [_montar(config["provedor"], m) for m in (*anteriores, {"role": "user", "content": prompt, "imagens": imagens})]
     corpo = {"model": config["modelo"]}
@@ -91,10 +94,10 @@ def completar(config, prompt, anteriores=(), imagens=()):
             conversa = [m for m in mensagens if m["role"] != "system"]
             while conversa[0]["role"] != "user":
                 conversa.pop(0)
-            corpo |= {"max_tokens": 4096, "messages": conversa} | ({"system": sistema} if sistema else {})
-            r = _chamar(config, "/messages", corpo)
+            corpo |= {"max_tokens": maximo, "messages": conversa} | ({"system": sistema} if sistema else {})
+            r = _chamar(config, "/messages", corpo, espera)
             return "".join(b.get("text", "") for b in r["content"] if b.get("type") == "text")
-        r = _chamar(config, "/chat/completions", {**corpo, "messages": mensagens})
+        r = _chamar(config, "/chat/completions", {**corpo, "messages": mensagens}, espera)
         return r["choices"][0]["message"]["content"] or ""
     except (KeyError, IndexError, TypeError):
         raise ErroDoModelo("O serviço de IA devolveu uma resposta inesperada.") from None
