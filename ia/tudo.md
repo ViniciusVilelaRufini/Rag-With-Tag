@@ -14,7 +14,7 @@ Os temas ficam em gavetas, uma por etiqueta. O assistente abre só a gaveta da p
 3. instalar o painel no computador, se quiser usar com a equipe
 
 **A pessoa fez uma pergunta:**
-1. Escolha a etiqueta que corresponde ao assunto e leia só a parte dela, mais abaixo neste arquivo. Se um link falhar, tente o de reserva.
+1. Escolha a etiqueta que corresponde ao assunto e leia só a parte dela, mais abaixo neste arquivo.
 2. Responda só com o que está escrito nos temas daquela gaveta, em português simples.
 3. Termine com `Tema: <título> [<etiqueta>]` e a fonte que está no fim do tema.
 4. Se nenhuma gaveta cobrir o assunto, diga: "Este assunto não está nos temas." Ofereça criar um tema. Não complete com conhecimento geral como se viesse daqui.

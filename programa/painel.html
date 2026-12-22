@@ -20,19 +20,23 @@
 body { margin:0; min-height:100vh; background:var(--papel) radial-gradient(circle at 1px 1px,var(--ponto) 1px,transparent 0) 0 0/22px 22px; color:var(--tinta); font:16px/1.55 var(--corpo) }
 /* topo */
 header { background:var(--papel); border-bottom:1.5px solid var(--tinta) }
-.faixa { max-width:960px; margin:auto; padding:8px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px }
+header,main { padding-inline:max(clamp(16px,3.2vw,64px),(100vw - 1800px)/2) }
+.faixa { padding:8px 0; display:flex; align-items:center; justify-content:space-between; gap:12px }
 .marca { display:flex; align-items:center; gap:8px; font:600 16px var(--mono); white-space:nowrap }
 .quem { display:flex; align-items:center; gap:4px; min-width:0 }
 #empresa { color:var(--tinta2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 #sair { min-height:44px; padding:0 10px; border:0; background:none; font:500 16px var(--corpo); text-decoration:underline; text-underline-offset:4px }
-#menu { max-width:960px; margin:auto; padding:0 6px; display:flex; flex-wrap:wrap }
+#menu { margin-inline:-10px; display:flex; flex-wrap:wrap }
+@media (min-width:1080px) { header { display:flex; align-items:stretch; gap:36px } .faixa { display:contents } .marca { order:1 } #menu { order:2; flex:1; margin:0 } #menu button { min-height:60px } .quem { order:3 } }
 #menu button { min-height:44px; background:none; border:0; border-bottom:4px solid transparent; border-radius:0; color:var(--tinta2); padding:0 10px; font:500 15px var(--mono) }
 #menu button:hover { transform:none; color:var(--tinta) }
 #menu button[aria-current=page] { color:var(--tinta); border-color:var(--laranja) }
-main { max-width:960px; margin:auto; padding:clamp(20px,3.4vw,44px) 16px 64px }
+main { padding-block:clamp(18px,2vw,30px) 64px }
+.duas { display:grid; gap:0 24px; align-items:start } .duas > * { min-width:0 }
+@media (min-width:1080px) { .duas { grid-template-columns:repeat(2,minmax(0,1fr)) } .lado { display:grid; grid-template-columns:300px minmax(0,1fr); gap:0 24px; align-items:start } .lado > .escolhas { margin-top:16px } }
 main:focus { outline:none }
 /* texto */
-h1 { margin:0 0 8px; font:400 clamp(38px,4.4vw,52px)/1.05 var(--serifa); letter-spacing:-.01em; text-wrap:balance }
+h1 { margin:0 0 8px; font:400 clamp(34px,2.6vw,42px)/1.05 var(--serifa); letter-spacing:-.01em; text-wrap:balance }
 h2 { margin:0 0 4px; font:400 clamp(26px,2.6vw,30px)/1.12 var(--serifa); overflow-wrap:anywhere }
 p { margin:0 0 12px; max-width:68ch; text-wrap:pretty }
 a { color:inherit }
@@ -94,7 +98,6 @@ summary { cursor:pointer; font-weight:600; min-height:32px }
 .texto code { padding:1px 5px; border-radius:4px; background:var(--movel); font:500 .9em var(--mono) }
 .ligacao { display:inline; min-height:0; padding:0; border:0; background:none; font:inherit; color:var(--azul); text-decoration:underline; text-underline-offset:3px; text-align:left } .ligacao:hover:enabled { transform:none } .ligacao.falta { color:var(--laranja-texto); text-decoration-style:dashed }
 /* o caderno */
-main.larga { max-width:1240px }
 .caderno { display:grid; grid-template-columns:300px minmax(0,1fr); gap:18px; align-items:start; margin-top:16px }
 .indice { position:sticky; top:12px; max-height:calc(100vh - 24px); overflow:auto; padding:12px; border:2px solid var(--tinta); border-radius:10px; background:var(--movel) }
 .indice .grupo { margin:14px 0 6px } .indice .grupo .tag { margin:0; font-size:12px; min-height:24px }
@@ -115,7 +118,8 @@ main.larga { max-width:1240px }
 .mapa .no text { fill:var(--tinta); font:500 13px var(--corpo); text-anchor:middle; paint-order:stroke; stroke:var(--papel); stroke-width:4px } .mapa .no.etiqueta rect { fill:var(--azul-claro); stroke:var(--azul); stroke-width:1.6 } .mapa .no.etiqueta text { fill:var(--azul); font:600 13px var(--mono); stroke:none }
 .mapa .no .area { fill:transparent; stroke:none } .mapa.muitos .area { display:none }
 .mapa.muitos .no:not(.etiqueta):not(.perto) text { opacity:0 } .mapa.foco .no:not(.perto),.mapa.foco line:not(.perto) { opacity:.2 } .mapa .no:focus-visible circle,.mapa .etiqueta:focus-visible rect { stroke:var(--azul); stroke-width:4 }
-@media (max-width:860px) { .caderno { grid-template-columns:minmax(0,1fr) } .indice { position:static; max-height:none } .caderno.lendo .indice { display:none } .edicao { grid-template-columns:minmax(0,1fr) } }
+@media (max-width:860px) { .assuntos .indice { display:none } .caderno { grid-template-columns:minmax(0,1fr) } .indice { position:static; max-height:none } .caderno.lendo .indice { display:none } .edicao { grid-template-columns:minmax(0,1fr) } }
+@media (min-width:1280px) { .leitura { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,.5fr); gap:0 28px; align-items:start } .leitura .bloco { margin-top:16px; padding-top:0; border-top:0 } }
 @media (min-width:861px) { .so-celular { display:none } }
 /* primeiros temas */
 .caminho { display:block; min-height:96px; padding:16px; text-align:left; font:500 16px/1.4 var(--corpo); box-shadow:0 3px 0 var(--sombra) } .caminho strong { display:block } .caminho small { display:block; margin-top:4px; font-weight:400; color:var(--tinta2) }
@@ -146,7 +150,7 @@ dialog::backdrop { background:rgba(11,13,16,.6) }
 @media (max-width:1080px) { .quadro { grid-template-columns:repeat(2,minmax(0,1fr)) } }
 @media (max-width:760px) { .quadro { grid-template-columns:1fr } .coluna { min-height:0 } .par { grid-template-columns:1fr } }
 /* a pergunta e as gavetas */
-.duvida { margin:0 0 clamp(14px,1.8vw,22px); font-size:clamp(44px,5.4vw,68px); line-height:1 }
+.duvida { margin:0 0 clamp(14px,1.8vw,22px); font-size:clamp(38px,3.2vw,50px); line-height:1 }
 .duvida label { display:inline; margin:0; font-weight:400 } .duvida em { color:var(--laranja) }
 .campo { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px; border:1.5px solid var(--tinta); border-radius:10px; background:var(--painel) }
 .campo:focus-within { outline:3px solid var(--azul); outline-offset:3px }
@@ -174,12 +178,15 @@ dialog::backdrop { background:rgba(11,13,16,.6) }
 .saida { position:relative; z-index:1 }
 .ficha { margin:-4px clamp(8px,1.8vw,24px) 0; padding:46px clamp(16px,2.4vw,32px) 20px; border:1.5px solid var(--tinta); border-radius:0 0 10px 10px; background:var(--painel) }
 .ficha h2 { font-size:clamp(28px,2.8vw,34px) }
-.ficha .texto { margin-top:14px; font-size:clamp(20px,1.9vw,23px); line-height:1.45 }
+.ficha .texto { margin-top:12px; font-size:18px; line-height:1.55 }
+@media (min-width:1280px) { .ficha.aberta-ao-lado { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:0 36px; align-items:start } .ficha.aberta-ao-lado > .aviso { grid-column:1/-1 } .ficha .ao-lado { padding-left:28px; border-left:1.5px dashed var(--regua) } .ficha .ao-lado > :first-child { margin-top:0; padding-top:0; border-top:0 }
+  .varios { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 36px } .varios > .suave { grid-column:1/-1 } .ficha .varios section + section { margin-top:12px; padding-top:12px } .ficha .varios section:nth-of-type(2) { border-top:0; margin-top:0; padding-top:0 } }
 .ficha section + section { margin-top:24px; padding-top:20px; border-top:1.5px dashed var(--regua) }
 .ficha details .texto { font-size:1rem; margin-top:4px } .ficha details { margin-top:18px } .ficha details h2 { font-size:24px; margin-top:12px }
 .ficha .botoes { display:flex; flex-wrap:wrap; gap:10px; margin-top:20px; padding-top:18px; border-top:1.5px dashed var(--regua) }
 .ficha .porque { margin:16px 0 0 }
-.dica { margin:24px 0 0; max-width:560px; font:italic 26px/1.2 var(--serifa); color:var(--laranja-texto) }
+.assuntos { margin-top:0 }
+.dica { margin:24px 0 0; max-width:none; font:italic 26px/1.2 var(--serifa); color:var(--laranja-texto) }
 .espera { margin:24px 0 0; font:32px/1.15 var(--serifa) }
 .negada { margin-top:24px; padding:20px clamp(16px,2.4vw,28px); border:1.5px dashed var(--laranja); border-radius:10px; background:var(--painel) }
 .negada h2 { font-size:clamp(30px,3vw,38px) } .negada p { margin:8px 0 0; color:var(--tinta2); font-size:18px }
@@ -295,7 +302,6 @@ async function ir(nome, ...dados) {
   try {
     const partes = await TELAS[nome](...dados);
     if (atual !== nome) return;
-    $("tela").classList.toggle("larga", nome === "Temas" || nome === "Quadro");
     $("tela").replaceChildren(...partes.filter(Boolean)); scrollTo(0, 0);
     ($("tela").querySelector("[data-foco]") || $("tela")).focus({ preventScroll: true });
   } catch (e) { if (atual === nome && estado.papel) $("tela").replaceChildren(aviso(e.message)); }
@@ -325,14 +331,14 @@ function telaEntrar() {
   (empresa || senha).focus();
 }
 
-const GAVETAS = 4;
+const GAVETAS = innerWidth >= 1500 ? 7 : innerWidth >= 1080 ? 5 : 4;
 function svg(nome, atributos, ...filhos) {
   const e = document.createElementNS("http://www.w3.org/2000/svg", nome);
   for (const [k, v] of Object.entries(atributos)) e.setAttribute(k, v);
   e.append(...filhos); return e;
 }
 async function telaPerguntar(inicial) {
-  const { etiquetas } = await api("etiquetas");
+  const [{ etiquetas }, { temas }] = await Promise.all([api("etiquetas"), api("titulos")]);
   const pergunta = el("textarea", { id: "pergunta", rows: 2, maxLength: 2000, placeholder: "Ex.: Aceitam plano de saúde? O que levo?", "data-foco": "" });
   const botao = el("button", { className: "principal" }, "Perguntar"), fios = el("div", { className: "fios", "aria-hidden": "true" });
   const gavetas = el("div", { className: "gavetas", role: "group", "aria-label": "Etiquetas da empresa" }), saida = el("div", { className: "saida", "aria-live": "polite" });
@@ -364,9 +370,22 @@ async function telaPerguntar(inicial) {
     : estado.papel === "gestor" ? "Ainda não há gavetas. Cadastre o primeiro tema para começar." : "Ainda não há temas cadastrados. Avise o gestor."));
   vazio();
   let vez = 0;
+  // A lista de assuntos, para quem prefere abrir direto em vez de perguntar
+  const busca = el("input", { type: "search", "aria-label": "Procurar assunto", placeholder: "Procurar assunto" }), lista = el("div");
+  function listar(aberto) {
+    const alvo = simples(busca.value), grupos = new Map();
+    for (const t of temas) { if (alvo && !simples(t.titulo + " " + t.tag).includes(alvo)) continue; const g = (t.pronto ? "1" : "0") + t.tag; grupos.set(g, [...(grupos.get(g) || []), t]); }
+    lista.replaceChildren(...(grupos.size ? [...grupos].sort((a, b) => a[0].localeCompare(b[0])).slice(0, 60).flatMap(([g, itens]) => [el("div", { className: "grupo" }, el("span", { className: "tag" }, g.slice(1))),
+      ...itens.slice(0, 60).map((t) => el("button", { type: "button", className: "item", "aria-current": String(t.arquivo === aberto), onclick: () => abrir(t) }, t.titulo))]) : [el("p", { className: "suave" }, "Nada encontrado.")]));
+  }
+  async function abrir(t) {
+    const minha = ++vez; listar(t.arquivo); pergunta.value = "";
+    try { const r = await api("abrir", { arquivo: t.arquivo }); if (minha !== vez) return; desenhar("aberta", r.temas[0].tags); saida.replaceChildren(...resposta("", r)); } catch (e) { saida.replaceChildren(aviso(e.message)); }
+  }
+  busca.addEventListener("input", () => listar()); listar();
   async function perguntar() {
     const texto = pergunta.value.trim(); if (!texto || botao.disabled) return pergunta.focus();
-    const minha = ++vez; botao.disabled = true; botao.textContent = "Procurando…"; desenhar("procurando");
+    const minha = ++vez; listar(); botao.disabled = true; botao.textContent = "Procurando…"; desenhar("procurando");
     saida.replaceChildren(el("p", { className: "espera" }, "Procurando a etiqueta…"));
     try {
       const r = await api("perguntar", { pergunta: texto }); if (minha !== vez) return;
@@ -377,8 +396,9 @@ async function telaPerguntar(inicial) {
   }
   pergunta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); perguntar(); } });
   if (inicial) { pergunta.value = inicial; setTimeout(perguntar); }
-  return [el("h1", { className: "duvida" }, el("label", { htmlFor: "pergunta" }, "Qual é ", el("em", {}, "a dúvida?"))),
-    el("form", { className: "campo", onsubmit: (e) => { e.preventDefault(); perguntar(); } }, pergunta, botao), fios, gavetas, saida];
+  const mesa = el("div", {}, el("h1", { className: "duvida" }, el("label", { htmlFor: "pergunta" }, "Qual é ", el("em", {}, "a dúvida?"))),
+    el("form", { className: "campo", onsubmit: (e) => { e.preventDefault(); perguntar(); } }, pergunta, botao), fios, gavetas, saida);
+  return [temas.length ? el("div", { className: "caderno assuntos" }, el("nav", { className: "indice", "aria-label": "Assuntos" }, busca, lista), mesa) : mesa];
 }
 function aprendeu(r, lugar, senao) {
   if (r.aprendidas.length) lugar.replaceChildren(aviso(`O sistema aprendeu: ${r.aprendidas.join(", ")}. Da próxima vez, ele encontra este tema sozinho.`, true));
@@ -407,12 +427,14 @@ function resposta(pergunta, r, mostrar) {
   if (r.apontado) aprendeu(r, recado, r.sem_palavras ? "Obrigado. As palavras desta pergunta são comuns demais ou já são de outro tema, então não aprendi com ela. O gestor pode acrescentar uma expressão no tema." : "Obrigado. Quando mais pessoas confirmarem, o sistema aprende a encontrar este tema sozinho.");
   const varios = r.temas.length > 1;
   const corpo = r.situacao === "procedimento"
-    ? [el("div", { className: "suave" }, varios ? "Procedimentos usados" : "Procedimento usado"), ...r.temas.map(procedimento)]
+    ? [el("div", { className: "suave" }, varios ? "Procedimentos usados" : "Procedimento"), ...r.temas.map(procedimento)]
     : [el("div", { className: "suave" }, "Resposta"), md(r.resposta), r.situacao === "incompleta" ? el("p", { className: "suave acoes" }, "A pergunta ficou anotada para o gestor.") : null,
       el("details", {}, el("summary", {}, varios ? `Ver os ${r.temas.length} procedimentos usados` : "Ver o procedimento usado"), r.temas.map(procedimento))];
-  const porque = gestor && el("p", { className: "suave pequeno porque" }, r.motivos.length ? `Encontrado por: ${r.motivos.join(", ")}. ` : "",
+  const porque = gestor && pergunta && el("p", { className: "suave pequeno porque" }, r.motivos.length ? `Encontrado por: ${r.motivos.join(", ")}. ` : "",
     `Enviaria cerca de ${n(r.enviados)} tokens; com todos os temas seriam ${n(r.completo)} (estimativa).`);
-  return [el("article", { className: "ficha" }, r.aviso && aviso(r.aviso), corpo, el("div", { className: "botoes" }, copiarBotao, serviu, ajudou), recado, vejaTambem(r.relacionados), porque)];
+  if (!pergunta) return [el("article", { className: "ficha aberta-ao-lado" }, el("div", {}, corpo), el("div", { className: "ao-lado" }, vejaTambem(r.relacionados)))];
+  return [el("article", { className: "ficha aberta-ao-lado" }, r.aviso && aviso(r.aviso), el("div", { className: varios && r.situacao === "procedimento" ? "varios" : "" }, corpo),
+    el("div", { className: "ao-lado" }, el("div", { className: "botoes" }, copiarBotao, serviu, ajudou), recado, vejaTambem(r.relacionados), porque))];
 }
 
 const COLUNAS = { fazer: "A fazer", ia: "IA responde", fazendo: "Fazendo", feito: "Feito" };
@@ -580,9 +602,9 @@ async function telaTemas(novo) {
     mostrarFolha(voltarIndice(), el("h2", { className: "titulo" }, t.titulo), tags(t.tags),
       t.status === "ATIVO" ? null : aviso(t.rascunho ? "Rascunho: clique em Editar e troque as perguntas pelo procedimento da empresa." : "Inativo: não é usado nas respostas."), rascunhos.has(t.arquivo) ? aviso("Há mudanças que você escreveu e não salvou. Clique em Editar para continuar.") : null,
       t.pacote ? el("p", { className: "suave pequeno" }, t.original ? `Tema pronto (${t.pacote}). Se você editar, ele passa a ser da empresa.` : `Veio dos temas prontos (${t.pacote}) e já foi mudado pela empresa.`) : null,
-      el("div", { className: "conversa" }, el("div", { className: "rot" }, "Quando a pergunta falar de"), el("div", {}, [...t.tags.map((x) => x.replaceAll("_", " ").toLowerCase()), ...t.palavras].join(", ")), el("div", { className: "rot" }, "O painel responde com este texto"), el("div", { className: "corpo" }, md(t.conteudo, ligar))),
-      conversa,
-      testador(() => ({ arquivo: t.arquivo, titulo: t.titulo, etiquetas: t.tags.join(", "), palavras: t.palavras.join(", "), conteudo: t.conteudo }), (p) => { editar(t, { palavras: [...t.palavras, p].join(", ") }, `Acrescentei “${p}”. Confira e salve.`); return false; }),
+      el("div", { className: "leitura" }, el("div", { className: "conversa" }, el("div", { className: "rot" }, "Quando a pergunta falar de"), el("div", {}, [...t.tags.map((x) => x.replaceAll("_", " ").toLowerCase()), ...t.palavras].join(", ")), el("div", { className: "rot" }, "O painel responde com este texto"), el("div", { className: "corpo" }, md(t.conteudo, ligar))),
+      el("div", {}, conversa,
+      testador(() => ({ arquivo: t.arquivo, titulo: t.titulo, etiquetas: t.tags.join(", "), palavras: t.palavras.join(", "), conteudo: t.conteudo }), (p) => { editar(t, { palavras: [...t.palavras, p].join(", ") }, `Acrescentei “${p}”. Confira e salve.`); return false; }))),
       citam.length ? el("div", { className: "bloco" }, el("h3", {}, "Citado em"), el("ul", {}, citam.map((x) => el("li", {}, ligar(x.titulo, x.titulo))))) : null,
       el("div", { className: "linha acoes" }, el("button", { type: "button", className: "principal", "aria-label": "Editar " + t.titulo, onclick: () => editar(t) }, "Editar"), antigas, t.fonte ? el("span", { className: "suave pequeno" }, `Vem de ${t.fonte}`) : null), versoes);
     if (innerWidth < 861) scrollTo(0, 0);
@@ -730,7 +752,7 @@ async function telaTemas(novo) {
   caderno.append(el("nav", { className: "indice", "aria-label": "Temas do caderno" }, busca, indice), folhas); inicio();
   if (novo) setTimeout(() => editar(null, novo)); else if (rascunhos.has("")) recado.append(el("div", { className: "aviso certo" }, "Há um tema novo que você começou e não salvou. ", el("button", { type: "button", className: "ligacao", onclick: () => { recado.replaceChildren(); editar(null); } }, "Continuar")));
   return [el("h1", {}, "Caderno de temas"), el("div", { className: "linha" }, el("button", { className: "principal", onclick: () => editar(null) }, "Novo tema"), el("button", { onclick: mapa }, "Ver o mapa")), recado, caderno,
-    pacotesSecao, planilhaSecao];
+    el("div", { className: "duas" }, pacotesSecao, planilhaSecao)];
 }
 
 async function telaLacunas() {
@@ -753,17 +775,18 @@ async function telaLacunas() {
     const linhaDe = (x, detalhe, ...botoes) => el("div", { className: "aprendida" }, el("div", {}, el("span", { className: "tag" }, x.palavra), " leva a ", el("strong", {}, x.titulo), el("div", { className: "suave pequeno" }, detalhe)), el("div", { className: "linha" }, botoes));
     const acao = (rotulo, classe, caminho, corpoDoPedido, nome) => el("button", { className: classe, "aria-label": nome, onclick: (e) => agir(e.target, erro, async () => { dados = await api(caminho, corpoDoPedido); desenhar(); }) }, rotulo);
     const ligado = el("input", { type: "checkbox", checked: a.ligado, onchange: async () => { try { dados = await api("aprender", { ligado: ligado.checked }); erro.replaceChildren(); } catch (e) { erro.replaceChildren(aviso(e.message)); } desenhar(); } });
-    corpo.replaceChildren(...[
+    const junta = (...x) => el("div", {}, x.flat(2).filter(Boolean));
+    corpo.className = "duas"; corpo.replaceChildren(junta(
       resumo.perguntas ? el("section", { className: "cartao" }, el("p", { className: "suave pequeno" }, `Últimos ${resumo.dias} dias`), el("div", { className: "numeros" },
         numero(n(resumo.perguntas), resumo.perguntas === 1 ? "pergunta" : "perguntas"), numero(Math.round(100 * resumo.respondidas / resumo.perguntas) + "%", "com resposta"), numero(n(a.aprendidas.length), a.aprendidas.length === 1 ? "palavra aprendida" : "palavras aprendidas"),
         resumo.completo ? numero(Math.round(100 * (1 - resumo.enviados / resumo.completo)) + "%", "menos tokens (estimativa)") : null)) : null,
-      el("h2", { className: "secao" }, "Perguntas sem resposta"), ...(pendentes.length ? pendentes : [el("p", { className: "suave" }, "Nenhuma pergunta pendente.")]),
+      el("h2", { className: "secao" }, "Perguntas sem resposta"), ...(pendentes.length ? pendentes : [el("p", { className: "suave" }, "Nenhuma pergunta pendente.")])), junta(
       a.sugestoes.length ? [el("h2", { className: "secao" }, "Está quase aprendendo"), el("section", { className: "cartao" }, a.sugestoes.map((x) => linhaDe(x, vezes(x.votos, "confirmação", "confirmações") + (a.ligado && x.votos < a.precisa ? ` de ${a.precisa}` : ""),
         acao("Aprender já", "", "ensinar", { arquivo: x.tema, palavras: x.palavra }, `Aprender ${x.palavra}`), acao("Ignorar", "contra", "esquecer", { tema: x.tema, termo: x.termo }, `Ignorar ${x.palavra}`))))] : null,
       el("h2", { className: "secao" }, "O que o sistema aprendeu"), el("section", { className: "cartao" },
         el("label", { className: "sem-margem" }, ligado, "Aprender sozinho", el("small", {}, `Quando ${a.precisa} confirmações apontam o mesmo tema, as palavras da pergunta passam a levar a ele. O texto dos temas nunca muda sozinho.`)),
         a.aprendidas.length ? a.aprendidas.map((x) => linhaDe(x, `${x.origem === "gestor" ? "ensinada pelo gestor" : "aprendida com o uso"} em ${quando(x.quando)}`, acao("Desfazer", "contra", "esquecer", { tema: x.tema, termo: x.termo }, `Desfazer ${x.palavra}`))) : el("p", { className: "suave acoes" }, "Nada ainda. O sistema aprende quando alguém clica em “Ajudou” ou aponta o tema certo."),
-        a.desfeitas.map((x) => linhaDe(x, `desfeita em ${quando(x.quando)}, porque não estava ajudando`)))].flat().filter(Boolean));
+        a.desfeitas.map((x) => linhaDe(x, `desfeita em ${quando(x.quando)}, porque não estava ajudando`)))));
   }
   desenhar();
   return [el("h1", {}, "Aprendizado"), el("p", { className: "suave" }, "O que o sistema ainda não sabe responder e o que aprendeu com o uso. As perguntas são apagadas depois de 90 dias."), erro, corpo];
@@ -820,7 +843,7 @@ async function telaUsar() {
         lado("O painel busca no sistema", "Usamos a API do cliente. Os temas são lidos de lá e ficam atualizados.", () => blocoFontes(c))), area]; }],
   };
   const opcoes = Object.entries(caminhos).map(([id, [titulo, texto, montar]]) => el("label", {}, el("input", { type: "radio", name: "onde", value: id, onchange: () => passos.replaceChildren(el("section", { className: "cartao" }, ...montar().filter(Boolean))) }), titulo, el("small", {}, texto)));
-  return [el("h1", {}, "Onde você vai usar?"), el("p", { className: "suave" }, "Pode usar em mais de um lugar. Os temas são os mesmos em todos."), el("fieldset", { className: "escolhas", "aria-label": "Onde você vai usar" }, opcoes), passos];
+  return [el("h1", {}, "Onde você vai usar?"), el("p", { className: "suave" }, "Pode usar em mais de um lugar. Os temas são os mesmos em todos."), el("div", { className: "lado" }, el("fieldset", { className: "escolhas", "aria-label": "Onde você vai usar" }, opcoes), passos)];
 }
 
 // O painel lê os temas na API do cliente
@@ -923,7 +946,7 @@ async function telaConfig() {
   const gestor = el("input", { type: "password", autocomplete: "new-password", placeholder: "Preencha só para trocar" });
   const erroG = el("div"), salvarG = el("button", { className: "principal" }, "Salvar");
   const comoAcessar = () => el("div", { className: "aviso certo" }, "Nos outros computadores, abra no navegador:\n" + (c.enderecos.join("\nou ") || "não consegui descobrir o endereço deste computador"));
-  return [el("h1", {}, "Configurações"),
+  return [el("h1", {}, "Configurações"), el("div", { className: "duas" }, el("div", {},
     el("form", { className: "cartao", onsubmit: (e) => { e.preventDefault(); agir(salvarG, erroG, async () => {
         const r = await api("geral", { empresa: empresa.value, ramo: ramo.value, rede: rede.checked, senha_equipe: equipe.value, senha_gestor: gestor.value });
         if (r.reiniciando) await new Promise((ok) => setTimeout(ok, 1500));
@@ -932,10 +955,10 @@ async function telaConfig() {
         erroG.replaceChildren(aviso("Salvo.", true), r.rede ? comoAcessar() : ""); }); } },
       el("h2", {}, "Empresa e acesso"), campo("Nome da empresa", empresa), campo("Ramo da empresa", ramo), campo("Senha da equipe", equipe, "Quem entra com ela só pode perguntar. Pelo menos 8 caracteres."), campo("Nova senha do gestor", gestor),
       el("label", {}, rede, "Permitir acesso de outros computadores da rede", el("small", {}, "Use só na rede da empresa, nunca em Wi-Fi público. O computador do programa precisa ficar ligado. O Windows pode pedir permissão: escolha redes privadas. " + (c.local ? "Vale para todas as empresas." : "Só pode ser mudado no computador do programa."))),
-      c.rede ? comoAcessar() : null, el("div", { className: "acoes" }, salvarG), erroG),
+      c.rede ? comoAcessar() : null, el("div", { className: "acoes" }, salvarG), erroG)), el("div", {},
     el("section", { className: "cartao" }, el("h2", {}, "Inteligência artificial"), el("p", { className: "suave" }, "Opcional. A pergunta e o trecho usado são enviados ao serviço escolhido, que cobra pelo uso. No Ollama, tudo fica neste computador."), blocoIA),
     c.local ? el("section", { className: "cartao" }, el("h2", {}, "Outra empresa"), el("p", { className: "suave" }, "Cada empresa tem os seus temas, senhas, chaves e histórico. Uma não vê os dados da outra no painel."),
-      el("button", { onclick: () => formularioEmpresa("Cadastrar outra empresa", "Você vai entrar nela em seguida. Para voltar, saia e entre com a outra senha.", "Cadastrar", () => ir("Configurações")) }, "Cadastrar outra empresa")) : null];
+      el("button", { onclick: () => formularioEmpresa("Cadastrar outra empresa", "Você vai entrar nela em seguida. Para voltar, saia e entre com a outra senha.", "Cadastrar", () => ir("Configurações")) }, "Cadastrar outra empresa")) : null))];
 }
 $("sair").addEventListener("click", async () => { await api("sair", {}); iniciar(); });
 iniciar();

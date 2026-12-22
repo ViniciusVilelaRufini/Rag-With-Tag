@@ -13,8 +13,8 @@ import recorte  # noqa: E402
 PASTA = recorte.RAIZ / "ia"
 REPOSITORIO = "ViniciusVilelaRufini/Rag-With-Tag"
 LINK = f"https://github.com/{REPOSITORIO}"
+PAGINA = f"{LINK}/blob/main"  # no mesmo site do README: há assistentes que não seguem links para outro site
 CRU = f"https://raw.githubusercontent.com/{REPOSITORIO}/main"
-RESERVA = f"https://cdn.jsdelivr.net/gh/{REPOSITORIO}@main"
 INICIO, FIM = "<!-- indice:inicio (gerado por programa/gerar_ia.py) -->", "<!-- indice:fim -->"
 QUANDO = {
     "LGPD": "dados pessoais, privacidade, consentimento, vazamento, pedido do cliente sobre os próprios dados, ANPD",
@@ -36,7 +36,7 @@ def nome(tag):
 def indice(todas):
     linhas = ["| Etiqueta | Abra quando a pergunta falar de | Temas | Arquivo |", "|---|---|---|---|"]
     for tag, temas in todas.items():
-        linhas.append(f"| `{tag}` | {QUANDO[tag]} | {'; '.join(t['titulo'] for t in temas)} | [{nome(tag)}]({CRU}/ia/{nome(tag)}) ([reserva]({RESERVA}/ia/{nome(tag)})) |")
+        linhas.append(f"| `{tag}` | {QUANDO[tag]} | {'; '.join(t['titulo'] for t in temas)} | [{nome(tag)}]({PAGINA}/ia/{nome(tag)}) |")
     return "\n".join(linhas)
 
 

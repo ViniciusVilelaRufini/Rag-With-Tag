@@ -552,13 +552,19 @@ class Empresa:
 
     def apontar(self, pergunta, arquivo, quem, gestor=False):
         """A pergunta foi recusada, ou trouxe o tema errado, e a pessoa mostrou qual era o certo: responde e aprende."""
-        aprendidas = self.confirmar(str(pergunta or "")[:2000], arquivo, quem, gestor)
+        pergunta = str(pergunta or "")[:2000]
+        aprendidas = self.confirmar(pergunta, arquivo, quem, gestor)
         acervo, tema = self._tema_ativo(arquivo)
-        sem_palavras = not aprendidas and not self._aprendiveis(acervo, tema, str(pergunta or "")[:2000])
+        sem_palavras = not aprendidas and not self._aprendiveis(acervo, tema, pergunta)
         prompt = recorte.montar_prompt(pergunta, [tema])
         return {"situacao": "procedimento", "resposta": "", "motivos": [], "aviso": "", "prompt": prompt, "enviados": tokens(prompt), "apontado": True, "aprendidas": aprendidas, "sem_palavras": sem_palavras,
                 "completo": tokens(recorte.montar_prompt(pergunta, recorte.ativos(acervo))),
                 "relacionados": self._conversam(acervo, [tema]), "temas": [self._mostrar(tema)]}
+
+    def abrir(self, arquivo):
+        """Alguém escolheu o tema na lista, sem perguntar: mostra o texto e os vizinhos. Não ensina nada."""
+        acervo, tema = self._tema_ativo(arquivo)
+        return {"situacao": "procedimento", "resposta": "", "motivos": [], "aviso": "", "temas": [self._mostrar(tema)], "relacionados": self._conversam(acervo, [tema])}
 
     def conversam_com(self, d):
         acervo = recorte.carregar(self.pasta)
@@ -566,7 +572,7 @@ class Empresa:
                           recorte.relacionados(acervo, [t for t in acervo if t["arquivo"] == d.get("arquivo")], 8)]}
 
     def titulos(self):
-        return {"temas": sorted(({"titulo": t["titulo"], "arquivo": t["arquivo"]} for t in recorte.ativos(recorte.carregar(self.pasta))), key=lambda t: recorte.sem_acento(t["titulo"]).lower())}
+        return {"temas": sorted(({"titulo": t["titulo"], "arquivo": t["arquivo"], "tag": t["tags"][0], "pronto": bool(self._marca_do_padrao(t))} for t in recorte.ativos(recorte.carregar(self.pasta))), key=lambda t: recorte.sem_acento(t["titulo"]).lower())}
 
     def nao_ajudou(self, pergunta, quem, gestor=False):
         """Anota para o gestor e, se foi uma palavra aprendida sozinha que trouxe o tema errado, esquece."""

@@ -30,6 +30,10 @@ O caderno já vem com dois conjuntos, e cada tema mostra a fonte:
 
 Empresas criadas em versões antigas recebem os temas prontos ao abrir o painel, e os exemplos que vinham junto saem sozinhos. O que você editou fica.
 
+## Perguntar ou abrir direto
+
+Em **Perguntar**, escreva a dúvida ou escolha um assunto na lista ao lado. Abrir pela lista não conta como pergunta e não ensina nada ao sistema.
+
 ## Como escrever um bom tema
 
 | Campo | Dica |

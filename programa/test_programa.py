@@ -868,6 +868,12 @@ class Aprende(ComPainel):
         r = self.pedir("/api/apontar", {"pergunta": "o morador e a coleira", "arquivo": self.arquivo})[1]
         self.assertEqual(r["aprendidas"], ["coleira"])
 
+    def test_abrir_pela_lista_nao_ensina_nem_conta(self):
+        r = self.equipe("/api/abrir", {"arquivo": self.arquivo})[1]
+        self.assertEqual((r["temas"][0]["conteudo"], r["situacao"]), ("Só cachorro-guia.", "procedimento"))
+        self.assertEqual(self.equipe("/api/abrir", {"arquivo": "Estacionamento (regra antiga).md"})[0], 404)
+        self.assertEqual(self.pedir("/api/lacunas")[1]["resumo"]["perguntas"], 0)
+
     def test_qualquer_tema_ativo_pode_ser_escolhido(self):
         titulos = [t["titulo"] for t in self.equipe("/api/titulos", None)[1]["temas"]]
         self.assertIn("Animais de estimação", titulos)

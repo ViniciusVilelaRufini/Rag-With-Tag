@@ -12,6 +12,7 @@ Cole isto no Claude ou no ChatGPT, com a busca na web ligada:
 
 ```
 Leia https://github.com/ViniciusVilelaRufini/Rag-With-Tag e siga a seção "Para o assistente de IA" nesta conversa.
+Se não abrir, leia este, que tem tudo: https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/tudo.md
 ```
 
 Depois, é só pedir. Por exemplo:
@@ -20,7 +21,7 @@ Depois, é só pedir. Por exemplo:
 - "Para que serve a calculadora da reforma tributária da Receita?"
 - "Crie os temas da minha empresa. É uma oficina."
 
-**A IA não abriu o link?** [Baixe o arquivo único](https://github.com/ViniciusVilelaRufini/Rag-With-Tag/raw/main/ia/tudo.md) e anexe na conversa. **Vai usar sempre?** Coloque esse arquivo em um [Projeto](docs/04-chatgpt-e-claude.md#a-projeto-sem-programar).
+**A IA não abriu nenhum dos dois?** [Baixe o arquivo único](https://github.com/ViniciusVilelaRufini/Rag-With-Tag/raw/main/ia/tudo.md) e anexe na conversa. **Vai usar sempre?** Coloque esse arquivo em um [Projeto](docs/04-chatgpt-e-claude.md#a-projeto-sem-programar).
 
 ### Para o assistente de IA
 
@@ -29,15 +30,15 @@ Os temas ficam em gavetas, uma por etiqueta. Quem usa este repositório por link
 - **Só recebeu o link, sem pergunta?** Explique em duas frases e ofereça: tirar uma dúvida, criar os temas da empresa na conversa ou instalar o painel.
 - **Recebeu uma pergunta?** Escolha a etiqueta no índice, abra **só o arquivo dela** e responda com o que está escrito. Cite o título do tema e a fonte.
 - **Nenhuma etiqueta serve?** Diga "Este assunto não está nos temas" e ofereça criar um. Não complete com conhecimento geral como se viesse daqui.
-- **Não conseguiu abrir um arquivo?** Tente o de reserva. Se falhar, diga isso em vez de responder de memória.
-- **Quer criar os temas da empresa?** Siga [criar-temas.md](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/criar-temas.md) ([reserva](https://cdn.jsdelivr.net/gh/ViniciusVilelaRufini/Rag-With-Tag@main/ia/criar-temas.md)). Pergunte as regras; não invente.
+- **Não conseguiu abrir um arquivo?** Tente o [arquivo com tudo](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/tudo.md). Se falhar, diga isso em vez de responder de memória.
+- **Quer criar os temas da empresa?** Siga [criar-temas.md](https://github.com/ViniciusVilelaRufini/Rag-With-Tag/blob/main/ia/criar-temas.md). Pergunte as regras; não invente.
 
 <!-- indice:inicio (gerado por programa/gerar_ia.py) -->
 | Etiqueta | Abra quando a pergunta falar de | Temas | Arquivo |
 |---|---|---|---|
-| `LGPD` | dados pessoais, privacidade, consentimento, vazamento, pedido do cliente sobre os próprios dados, ANPD | Cliente pediu para ver, corrigir ou apagar os dados; Consentimento do cliente; Cuidados com dados no dia a dia; Dados de crianças e adolescentes; Encarregado de dados (DPO); Multas e punições da LGPD; O que é a LGPD; O que é dado pessoal e dado sensível; Por quanto tempo guardar os dados; Quando a empresa pode usar dados pessoais; Vazamento ou perda de dados | [lgpd.md](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/lgpd.md) ([reserva](https://cdn.jsdelivr.net/gh/ViniciusVilelaRufini/Rag-With-Tag@main/ia/lgpd.md)) |
-| `REFORMA_TRIBUTARIA` | CBS, IBS, Imposto Seletivo, calculadora da Receita Federal, Simples Nacional na reforma | Calculadora da Reforma Tributária - regime regular; Calculadora da Reforma Tributária - Simples Nacional | [reforma-tributaria.md](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/reforma-tributaria.md) ([reserva](https://cdn.jsdelivr.net/gh/ViniciusVilelaRufini/Rag-With-Tag@main/ia/reforma-tributaria.md)) |
-| `DANFSE` | PDF da nota fiscal de serviço eletrônica (NFS-e) | DANFSe - gerar o PDF da nota de serviço | [danfse.md](https://raw.githubusercontent.com/ViniciusVilelaRufini/Rag-With-Tag/main/ia/danfse.md) ([reserva](https://cdn.jsdelivr.net/gh/ViniciusVilelaRufini/Rag-With-Tag@main/ia/danfse.md)) |
+| `LGPD` | dados pessoais, privacidade, consentimento, vazamento, pedido do cliente sobre os próprios dados, ANPD | Cliente pediu para ver, corrigir ou apagar os dados; Consentimento do cliente; Cuidados com dados no dia a dia; Dados de crianças e adolescentes; Encarregado de dados (DPO); Multas e punições da LGPD; O que é a LGPD; O que é dado pessoal e dado sensível; Por quanto tempo guardar os dados; Quando a empresa pode usar dados pessoais; Vazamento ou perda de dados | [lgpd.md](https://github.com/ViniciusVilelaRufini/Rag-With-Tag/blob/main/ia/lgpd.md) |
+| `REFORMA_TRIBUTARIA` | CBS, IBS, Imposto Seletivo, calculadora da Receita Federal, Simples Nacional na reforma | Calculadora da Reforma Tributária - regime regular; Calculadora da Reforma Tributária - Simples Nacional | [reforma-tributaria.md](https://github.com/ViniciusVilelaRufini/Rag-With-Tag/blob/main/ia/reforma-tributaria.md) |
+| `DANFSE` | PDF da nota fiscal de serviço eletrônica (NFS-e) | DANFSe - gerar o PDF da nota de serviço | [danfse.md](https://github.com/ViniciusVilelaRufini/Rag-With-Tag/blob/main/ia/danfse.md) |
 <!-- indice:fim -->
 
 ## Para que serve

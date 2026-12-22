@@ -430,6 +430,7 @@ ROTAS = {
     ("POST", "/api/ajudou"): ("equipe", Pedido.r_ajudou),
     ("POST", "/api/apontar"): ("equipe", lambda p, d: p.empresa.apontar(d.get("pergunta"), d.get("arquivo"), p.quem, p.papel == "gestor")),
     ("GET", "/api/titulos"): ("equipe", lambda p, _: p.empresa.titulos()),
+    ("POST", "/api/abrir"): ("equipe", lambda p, d: p.empresa.abrir(d.get("arquivo"))),
     ("POST", "/api/conversam"): ("gestor", lambda p, d: p.empresa.conversam_com(d)),
     ("POST", "/api/ensinar"): ("gestor", lambda p, d: p.empresa.ensinar(d)),
     ("POST", "/api/esquecer"): ("gestor", Pedido.r_esquecer),
