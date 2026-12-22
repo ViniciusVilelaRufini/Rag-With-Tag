@@ -29,6 +29,28 @@ def cortesia(texto):
     return next((resposta for resposta, padrao in CORTESIAS.items() if re.fullmatch(padrao, limpo)), "")
 
 
+# Palavras de quem conversa sobre a conversa, sem citar assunto nenhum
+SEM_ASSUNTO = frozenset(recorte.radicais(
+    "o a e os as um uma de do da em no na com so uma duas tres poucas palavras me mim pra para por que oque qual quais quanto quantos como sobre isso isto disso nisso aqui ai la eu voce vc vcs voces tu ele ela tem ter ha "
+    "fala fale fales falar falando conta conte contar diz diga dizer mais continua continue continuar prossiga detalhe detalhes detalha detalhar detalhado informacao informacoes info "
+    "sabe saber saberia consegue conseguiria pode poderia faz fazer ajuda ajudar ajudaria responde responder pergunto perguntar assunto assuntos tema temas topico topicos lista liste listar "
+    "mostra mostre mostrar quero queria gostaria preciso alguma algum coisa coisas algo outra outras outro outros tudo todos todas melhor simples facil jeito forma resume resuma resumo resumir resumido "
+    "explica explique explicar explicacao entendi nao ainda so ok entao agora menu opcoes opcao funciona exemplo exemplos entender curto curta frase linhas").split())
+
+
+def intencao(texto):
+    """"mais", "resumo" ou "assuntos" quando a pessoa fala da própria conversa; "" quando é uma pergunta de verdade."""
+    palavras = {p for p in recorte.radicais(texto).split() if not p.isdigit()}
+    if not palavras or palavras - SEM_ASSUNTO:
+        return ""
+    tem = lambda lista: bool(palavras & set(recorte.radicais(lista).split()))  # noqa: E731
+    if tem("resume resuma resumo resumir resumido explica explique explicar explicacao simples entendi entender curto curta"):
+        return "resumo"
+    if tem("mais continua continue continuar prossiga detalhe detalhes detalha detalhar detalhado"):
+        return "mais"
+    return "assuntos" if tem("fala fale falar sabe saber consegue pode faz fazer ajuda ajudar responde responder perguntar assunto assuntos tema temas lista liste listar mostra mostrar menu opcoes tudo funciona") else ""
+
+
 class Conversas:
     def __init__(self, caminho):
         self.caminho = Path(caminho)
@@ -85,7 +107,7 @@ class Conversas:
 
     @staticmethod
     def _valores(r):
-        dados = {k: r[k] for k in ("motivos", "enviados", "completo", "seguindo", "apontado") if r.get(k)}
+        dados = {k: r[k] for k in ("motivos", "enviados", "completo", "seguindo", "apontado", "opcoes", "intencao") if r.get(k)}
         temas = [{"arquivo": t["arquivo"], "tags": t["tags"]} for t in r["temas"]]
         return r["situacao"], r["resposta"], json.dumps(temas, ensure_ascii=False), json.dumps(dados, ensure_ascii=False)
 

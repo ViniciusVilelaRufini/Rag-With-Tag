@@ -1329,6 +1329,45 @@ class PessoasESetores(ComPainel):
         r = self.pedir("/api/conversar", {"conversa": c, "pergunta": "vazaram os dados dos clientes, e agora?"})[1]["mensagem"]
         self.assertIn("Vazamento ou perda de dados", [t["titulo"] for t in r["temas"]])
 
+    def banco(self):
+        for titulo, palavras, texto in (("Banco: backups", "backup, restauração", "Restaura qualquer instante dos últimos 7 dias."), ("Banco: ficha técnica", "MySQL, banco", "MySQL no Amazon RDS, 111 tabelas.")):
+            self.salvar(titulo=titulo, etiquetas="banco de dados", palavras=palavras, conteudo=texto)
+        for i in range(12):
+            self.salvar(titulo=f"Tabela {'abcdefghijkl'[i] * 4}", etiquetas="banco de dados", palavras="", conteudo="Registro.")
+
+    def test_palavra_solta_nao_esconde_o_tema_certo(self):
+        self.banco()
+        titulos = lambda q: [t["titulo"] for t in self.pedir("/api/perguntar", {"pergunta": q})[1]["temas"]]  # noqa: E731
+        self.assertEqual(titulos("Até quantos dias atrás dá para restaurar o banco?"), ["Banco: backups"])
+        self.assertEqual(titulos("qual banco vocês usam?"), ["Banco: ficha técnica"])
+
+    def test_etiqueta_cheia_traz_os_mais_proximos(self):
+        self.banco()
+        acervo = recorte.carregar(self.empresa.pasta)
+        self.assertEqual(recorte.buscar(acervo, ["banco de dados"], "o que tem na Tabela llll")[0]["titulo"], "Tabela llll")
+        pedidos = []
+
+        def ia(prompt):
+            pedidos.append(prompt)
+            if "<etiquetas>" in prompt:
+                return "BANCO_DE_DADOS"
+            return prompt.split("Tabela kkkk")[0].rsplit("\n", 1)[1].strip(". ") if "<titulos>" in prompt else "Resposta."
+        r = recorte.responder(acervo, "algo que só a IA entende", ia)
+        self.assertEqual(([t["titulo"] for t in r["temas"]], len(pedidos)), (["Tabela kkkk"], 3))
+
+    def test_falar_da_conversa_nao_e_recusa(self):
+        self.banco()
+        c = self.pedir("/api/conversar", {"pergunta": "restaurar o banco"})[1]["conversa"]
+        r = self.pedir("/api/conversar", {"conversa": c, "pergunta": "oque voce consegue falar mais"})[1]["mensagem"]
+        self.assertEqual((r["situacao"], r["intencao"]), ("conversa", "mais"))
+        self.assertTrue(r["opcoes"])
+        self.assertEqual(self.pedir("/api/abrir-conversa", {"id": c})[1]["mensagens"][1]["opcoes"], r["opcoes"])
+        self.assertEqual(self.pedir("/api/conversar", {"pergunta": "o que você sabe?"})[1]["mensagem"]["intencao"], "assuntos")
+        self.assertEqual(self.pedir("/api/conversar", {"conversa": c, "pergunta": "resuma em 2 linhas"})[1]["mensagem"]["intencao"], "resumo")
+        self.assertNotIn("falar mais", str(self.empresa.lacunas()["lacunas"]))
+        for pergunta in ("fale mais sobre backup", "tem wifi?", "quanto custa?"):
+            self.assertEqual(empresas.conversas.intencao(pergunta), "", pergunta)
+
     def test_conversa_com_ia_leva_o_que_foi_dito(self):
         self.empresa.config["ia"], pedidos = {"provedor": "openai", "modelo": "m"}, []
 

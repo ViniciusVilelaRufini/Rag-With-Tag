@@ -246,7 +246,11 @@ class Empresa:
         if conversa is not None and not (isinstance(conversa, int) and self.conversas.existe(dono, conversa)):
             raise Recusado(404, "Esta conversa não existe mais.")
         antes = self._ler_conversa(conversa, dono, escopo, 8) if conversa is not None else []
-        if texto := conversas.cortesia(pergunta):
+        ultimos = next((m["temas"] for m in reversed(antes) if m["temas"]), [])
+        tem_ia, quer = bool(self.config["ia"].get("modelo")), conversas.intencao(pergunta)
+        if quer and not (tem_ia and ultimos and quer != "assuntos"):
+            r = self._sobre_a_conversa(quer, ultimos, escopo)
+        elif texto := conversas.cortesia(pergunta):
             r = {"situacao": "conversa", "resposta": texto, "temas": [], "motivos": []}
         else:
             historia = [{"role": "system", "content": self.CONVERSA}]
@@ -254,10 +258,30 @@ class Empresa:
                 dito = m["resposta"] or ("Mostrei o procedimento: " + "; ".join(t["titulo"] for t in m["temas"]) if m["temas"] else "")
                 if dito:
                     historia += [{"role": "user", "content": m["pergunta"][:2000]}, {"role": "assistant", "content": dito[:3000]}]
-            ultimos = next((m["temas"] for m in reversed(antes) if m["temas"]), [])
-            r = self.perguntar(pergunta, anteriores=historia, quem=quem, escopo=escopo, seguir=[t["arquivo"] for t in ultimos])
+            seguir = [t["arquivo"] for t in ultimos]
+            if quer == "mais":  # a IA conta mais usando também os vizinhos do tema aberto
+                acervo = self.visiveis(escopo)
+                seguir += [t["arquivo"] for t, _ in recorte.relacionados(acervo, [t for t in acervo if t["arquivo"] in seguir], 3)]
+            r = self.perguntar(pergunta, anteriores=historia, quem=quem, escopo=escopo, seguir=seguir)
         conversa, mensagem = self.conversas.anotar(dono, conversa, pergunta, r)
         return {"conversa": conversa, "mensagem": {**r, "id": mensagem, "pergunta": pergunta, "quando": time.time()}, "conversas": self.conversas.listar(dono)}
+
+    def _sobre_a_conversa(self, quer, ultimos, escopo):
+        """"Fale mais", "o que você sabe?": não é pergunta sobre um tema, então não vira recusa nem lacuna."""
+        acervo = self.visiveis(escopo)
+        abertos = [t for t in recorte.ativos(acervo) if t["arquivo"] in {u["arquivo"] for u in ultimos}]
+        vizinhos = [t["arquivo"] for t, _ in recorte.relacionados(acervo, abertos, 8)] if abertos else []
+        if quer == "resumo" and abertos:
+            texto = "Sem uma IA ligada, eu mostro o texto como a empresa escreveu, mas não resumo nem explico de outro jeito."
+        elif vizinhos and quer != "assuntos":
+            texto = f"Além de **{abertos[0]['titulo']}**, posso falar destes:"
+        elif abertos and quer == "mais":
+            texto = f"Sobre **{abertos[0]['titulo']}**, já mostrei tudo o que a empresa escreveu. Posso falar de outros assuntos:"
+        elif recorte.ativos(acervo):
+            texto = "Respondo com o que a empresa cadastrou. Escolha uma etiqueta para ver os temas, ou escreva a sua dúvida:"
+        else:
+            texto = "Ainda não há temas cadastrados."
+        return {"situacao": "conversa", "resposta": texto, "temas": [], "motivos": [], "intencao": quer, "opcoes": vizinhos if quer != "assuntos" else []}
 
     def _ler_conversa(self, conversa, dono, escopo, ultimas=100):
         acervo, lidas = recorte.carregar(self.pasta), []

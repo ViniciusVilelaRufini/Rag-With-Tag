@@ -164,6 +164,8 @@ body:has(.chat) { height:100vh; height:100dvh; display:flex; flex-direction:colu
 .fala.deles { align-self:flex-start; width:fit-content; max-width:96%; background:var(--painel); border-bottom-left-radius:3px } .fala.recusou { border-style:dashed; border-color:var(--laranja) } .fala h2 { font-size:26px } .fala .botoes { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px } .fala .botoes button { min-height:40px; padding:0 12px; font-size:14px } .fala .porque { margin:10px 0 0 }
 .fala.espera { color:var(--tinta2); animation:pensar 1.4s ease-in-out infinite } @media (prefers-reduced-motion:reduce) { .fala.espera { animation:none } }
 .fala .varios { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:8px 28px }
+.rolo:focus-visible { outline-width:2px; outline-offset:-3px } .rolo:focus:not(:focus-visible) { outline:none } .caminhos { margin-top:12px } .caminhos button { min-height:40px; padding:4px 12px; font:500 15px/1.3 var(--corpo); text-align:left } .caminhos .etiqueta { gap:8px; font:600 13px var(--mono); color:var(--azul); border-color:var(--azul) } .caminhos .etiqueta[aria-expanded=true] { background:var(--azul-claro) }
+.aviso-ia { margin:-8px clamp(14px,2vw,36px) 12px }
 .vazio { margin:auto; text-align:center; max-width:720px } .vazio h1 { font-size:clamp(38px,3.4vw,56px) } .vazio em { color:var(--laranja) } .vazio p { margin-inline:auto } .vazio .linha { justify-content:center }
 .centro > .campo { flex:none; flex-wrap:nowrap; align-items:flex-end; margin:0 clamp(14px,2vw,36px) 16px } .centro > .campo textarea { flex:1; min-height:48px; max-height:200px; border:0; background:none; resize:none; font-size:17px } .centro > .campo textarea:focus { outline:none }
 .lados { display:none; gap:8px; padding:8px 14px; border-bottom:1.5px dashed var(--regua) } .lados button { min-height:42px; font-size:14px }
@@ -326,7 +328,7 @@ function minhaSenha() {
 
 // O chat: conversas de um lado, mensagens no meio e as gavetas de etiquetas do outro
 async function telaPerguntar(inicial) {
-  let [{ conversas }, { temas }] = await Promise.all([api("conversas"), api("titulos")]);
+  let [{ conversas, tem_ia }, { temas }] = await Promise.all([api("conversas"), api("titulos")]);
   let conversa = null, vez = 0, abertas = [];
   const pergunta = el("textarea", { id: "pergunta", rows: 1, maxLength: 2000, placeholder: "Escreva a sua dúvida", "aria-label": "Mensagem", "data-foco": "" });
   const botao = el("button", { className: "principal" }, "Enviar"), rolo = el("div", { className: "rolo", tabIndex: 0, role: "log", "aria-label": "Mensagens" });
@@ -342,6 +344,17 @@ async function telaPerguntar(inicial) {
         itens.slice(0, 60).map((t) => el("button", { type: "button", className: "item", onclick: () => abrirTema(t) }, t.titulo))); }) : [el("p", { className: "suave" }, temas.length ? "Nada encontrado." : "Nenhum tema ainda.")]));
   }
   busca.addEventListener("input", guardar);
+  // Botões para continuar: os temas sugeridos ou, sem sugestão, as etiquetas
+  function caminhos(arquivos = []) {
+    const lugar = el("div", { className: "caminhos" }), sugeridos = arquivos.map((a) => temas.find((t) => t.arquivo === a)).filter(Boolean);
+    const botoes = (lista) => el("div", { className: "linha" }, lista.map((t) => el("button", { type: "button", onclick: () => abrirTema(t) }, t.titulo)));
+    if (sugeridos.length) lugar.append(botoes(sugeridos));
+    const contagem = new Map(); for (const t of temas) contagem.set(t.tag, (contagem.get(t.tag) || 0) + 1);
+    const dentro = el("div", { className: "acoes" }), etiquetas = [...contagem].sort((a, b) => b[1] - a[1]).slice(0, 14);
+    lugar.append(el("div", { className: "linha" + (sugeridos.length ? " acoes" : "") }, etiquetas.map(([tag, quantos]) => { const b = el("button", { type: "button", className: "etiqueta", "aria-expanded": "false", onclick: () => {
+      for (const x of b.parentElement.children) x.setAttribute("aria-expanded", String(x === b)); usar([tag]); const lista = temas.filter((t) => t.tag === tag); dentro.replaceChildren(botoes(lista.slice(0, 12)), lista.length > 12 ? el("p", { className: "suave pequeno acoes" }, `Mais ${n(lista.length - 12)} na gaveta ${tag}, ao lado.`) : ""); } }, tag, el("span", { className: "suave pequeno" }, String(quantos))); return b; })), dentro);
+    return lugar;
+  }
   const usar = (tagsUsadas) => { abertas = tagsUsadas; guardar(); };
   async function abrirTema(t) {
     fecharLados(); try { const r = await api("abrir", { arquivo: t.arquivo }); usar(r.temas[0].tags); limparVazio(); rolo.append(el("div", { className: "fala deles" }, resposta("", r))); fim(); } catch (e) { rolo.append(aviso(e.message)); }
@@ -351,8 +364,9 @@ async function telaPerguntar(inicial) {
   const minha = (texto) => el("div", { className: "fala minha" }, texto);
   function dela(m) {
     const caixa = el("div", { className: "fala deles" + (m.situacao === "recusada" ? " recusou" : "") });
-    const mostrar = (r) => { caixa.classList.toggle("recusou", r.situacao === "recusada"); usar([...new Set(r.temas.flatMap((t) => t.tags))]); caixa.replaceChildren(...resposta(m.pergunta, r, mostrar, m.id)); };
-    caixa.append(...resposta(m.pergunta, m, mostrar, m.id)); return caixa;
+    const mostrar = (r) => { caixa.classList.toggle("recusou", r.situacao === "recusada"); usar([...new Set(r.temas.flatMap((t) => t.tags))]); caixa.replaceChildren(...resposta(m.pergunta, r, mostrar, m.id)); if (r.situacao === "recusada") caixa.children[1].after(caminhos()); };
+    caixa.append(...resposta(m.pergunta, m, mostrar, m.id)); if (m.situacao === "recusada") caixa.children[1].after(caminhos()); else if (m.intencao) caixa.append(caminhos(m.opcoes));
+    if (m.intencao === "resumo" && !tem_ia && estado.papel === "gestor") caixa.append(el("div", { className: "acoes" }, el("button", { type: "button", className: "principal", onclick: () => ir("Configurações") }, "Ligar uma IA"))); return caixa;
   }
   function vazio() {
     const exemplos = temas.filter((t) => !t.pronto).concat(temas.filter((t) => t.pronto)).slice(0, 4);
@@ -397,7 +411,7 @@ async function telaPerguntar(inicial) {
   if (inicial) { pergunta.value = inicial; setTimeout(enviar); }
   return [el("div", { className: "chat" }, esquerda, el("section", { className: "centro", "aria-label": "Conversa" },
     el("div", { className: "lados" }, el("button", { type: "button", onclick: alternar(esquerda, direita) }, "Conversas"), el("button", { type: "button", onclick: alternar(direita, esquerda) }, "Gavetas")),
-    rolo, el("form", { className: "campo", onsubmit: (e) => { e.preventDefault(); enviar(); } }, pergunta, botao)), direita)];
+    rolo, el("form", { className: "campo", onsubmit: (e) => { e.preventDefault(); enviar(); } }, pergunta, botao), tem_ia ? null : el("p", { className: "suave pequeno aviso-ia" }, "Sem IA: eu acho e mostro o texto dos temas, mas não converso livremente. ", estado.papel === "gestor" ? el("button", { type: "button", className: "ligacao", onclick: () => ir("Configurações") }, "Ligar uma IA") : null)), direita)];
 }
 function aprendeu(r, lugar, senao) {
   if (r.aprendidas.length) lugar.replaceChildren(aviso(`O sistema aprendeu: ${r.aprendidas.join(", ")}. Da próxima vez, ele encontra este tema sozinho.`, true));
@@ -419,7 +433,7 @@ function resposta(pergunta, r, mostrar, mensagem) {
   if (r.situacao === "conversa") return [md(r.resposta)];
   if (r.oculta) return [el("p", { className: "suave" }, "Esta resposta usou um tema de um setor que você não vê mais.")];
   const cadastrar = gestor && el("button", { type: "button", onclick: () => ir("Temas", { pergunta }) }, "Cadastrar um tema para isto");
-  if (r.situacao === "recusada") return [el("h2", {}, r.resposta), el("p", {}, "Nenhuma gaveta abriu. A pergunta ficou anotada para o gestor."), proximosTemas(pergunta, r, mostrar, undefined, mensagem), cadastrar && el("div", { className: "acoes" }, cadastrar)].filter(Boolean);
+  if (r.situacao === "recusada") return [el("h2", {}, "Não encontrei isso nos temas da empresa"), el("p", {}, "Anotei a pergunta para o gestor. Se quiser, escolha um assunto:"), el("details", { open: !!r.proximos?.length }, el("summary", {}, "Já existe um tema para isto?"), proximosTemas(pergunta, r, mostrar, undefined, mensagem)), cadastrar && el("div", { className: "acoes" }, cadastrar)].filter(Boolean);
   if (!r.temas.length && !r.resposta) return [el("p", { className: "suave" }, "O tema usado nesta resposta foi apagado.")];
   const varios = r.temas.length > 1, procedimento = (t) => el("section", {}, el("h2", {}, t.titulo), md(t.conteudo));
   const copiarBotao = el("button", { type: "button", onclick: async () => { try { await copiar(r.prompt); copiarBotao.textContent = "Copiado"; } catch (e) { recado.replaceChildren(aviso(e.message)); } } }, "Copiar para o ChatGPT");

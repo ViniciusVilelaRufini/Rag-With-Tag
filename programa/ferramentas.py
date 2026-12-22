@@ -9,7 +9,7 @@ import recorte
 
 INSTRUCOES = (
     "Para perguntas sobre os procedimentos da empresa, chame listar_etiquetas, escolha as que "
-    "correspondem à pergunta e chame buscar_conhecimento. Responda só com o material devolvido. "
+    "correspondem à pergunta e chame buscar_conhecimento com elas e a pergunta. Responda só com o material devolvido. "
     "Se nenhuma etiqueta corresponder, ou se o material não responder à pergunta, chame "
     f"registrar_sem_resposta e responda: {recorte.RECUSA}"
 )
@@ -25,10 +25,11 @@ def registrar(servidor, contexto):
         return "\n".join(f"{tag}: {'; '.join(t['titulo'] for t in acervo if tag in t['tags'])}" for tag in recorte.etiquetas(acervo)) or "Nenhum tema disponível."
 
     @servidor.tool(annotations=SO_LE)
-    def buscar_conhecimento(tags: list[str]) -> str:
-        """Devolve os procedimentos da empresa que têm ao menos uma das etiquetas informadas."""
+    def buscar_conhecimento(tags: list[str], pergunta: str = "") -> str:
+        """Devolve os procedimentos da empresa que têm ao menos uma das etiquetas informadas, no máximo 5.
+        Informe também a pergunta, ou o título do tema: se a etiqueta tem muitos temas, vêm os mais próximos dela."""
         acervo = contexto()[0]
-        temas = recorte.buscar(acervo, tags)
+        temas = recorte.buscar(acervo, tags, pergunta)
         if not temas:
             return recorte.RECUSA
         vizinhos = recorte.relacionados(acervo, temas)

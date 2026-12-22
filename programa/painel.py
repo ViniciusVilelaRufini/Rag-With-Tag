@@ -556,7 +556,7 @@ ROTAS = {
     ("POST", "/api/apagar"): ("gestor", lambda p, d: p.empresa.apagar_tema(d)),
     ("POST", "/api/ajudou"): ("equipe", Pedido.r_ajudou),
     ("POST", "/api/apontar"): ("equipe", Pedido.r_apontar),
-    ("GET", "/api/conversas"): ("equipe", lambda p, _: {"conversas": p.empresa.conversas.listar(p.dono)}),
+    ("GET", "/api/conversas"): ("equipe", lambda p, _: {"conversas": p.empresa.conversas.listar(p.dono), "tem_ia": bool(p.empresa.config["ia"].get("modelo"))}),
     ("POST", "/api/conversar"): ("equipe", lambda p, d: p.empresa.conversar(d, p.dono, p.quem, p.alcance)),
     ("POST", "/api/abrir-conversa"): ("equipe", lambda p, d: p.empresa.abrir_conversa(d, p.dono, p.alcance)),
     ("POST", "/api/apagar-conversa"): ("equipe", lambda p, d: p.empresa.apagar_conversa(d, p.dono)),
