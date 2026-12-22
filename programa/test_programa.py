@@ -1320,7 +1320,8 @@ class PessoasESetores(ComPainel):
         self.assertEqual(self.pedir("/api/apagar-conversa", {"id": c})[1]["conversas"], [])
 
     def test_continuacao_nao_pula_para_tema_parecido(self):
-        self.empresa.mudar_pacote({"pacote": "lgpd", "ligado": True})
+        with mock.patch.object(empresas, "PACOTES", {"lgpd": "LGPD"}):
+            self.empresa.mudar_pacote({"pacote": "lgpd", "ligado": True})
         self.salvar(titulo="Documentos para convênio", etiquetas="convenio", palavras="plano de saúde", conteudo="Para exames, levar carteirinha, documento com foto e pedido médico.")
         c = self.pedir("/api/conversar", {"pergunta": "Aceitam plano de saúde?"})[1]["conversa"]
         r = self.pedir("/api/conversar", {"conversa": c, "pergunta": "e quais documentos eu levo?"})[1]["mensagem"]
