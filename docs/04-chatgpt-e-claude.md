@@ -53,12 +53,7 @@ Ligou duas empresas no mesmo Claude? Ele enxerga as duas. Para manter separado, 
 | Ligar pelo terminal | `python instalar.py --empresa nome-da-pasta` |
 | Desligar | **Desligar do Claude**, no painel, ou `python instalar.py --empresa nome-da-pasta --remover` |
 
-**ChatGPT e Claude na web**: eles não alcançam o seu computador. O conector (`programa/servidor_mcp.py`, com `--http`) precisa estar em um endereço HTTPS público.
-
-- ChatGPT: em [chatgpt.com/plugins](https://chatgpt.com/plugins), **+ → Add custom MCP server**, informe o endereço terminado em `/mcp`, crie e instale o plugin. A disponibilidade depende do plano e das permissões da conta.
-- Claude: em **Conectores**, adicione um conector personalizado do tipo **Web** com o mesmo endereço.
-
-> **O modo `--http` do exemplo não tem autenticação.** Qualquer pessoa com o endereço lê o acervo. Não publique dados reais com ele: antes, adicione OAuth e busque no banco com a função `rag_buscar`, chamada com o usuário autenticado.
+**ChatGPT e Claude na web ou no celular**: use o [conector na internet](conector-na-internet.md), com login por pessoa e temas por setor.
 
 O instalador e o conector são testados automaticamente no Windows, no Mac e no Linux, com um cliente MCP. O uso pela interface do ChatGPT e do Claude não é testado.
 

@@ -73,3 +73,7 @@ asyncio.run(asyncio.wait_for(main(), 60))
 """
 subprocess.run([entrada["command"], "-c", cliente, json.dumps(entrada)], check=True)
 print("conector: ok")
+
+# 3. O conector da internet, com login por pessoa, no mesmo Python que o cliente usaria
+subprocess.run([entrada["command"], "-m", "unittest", "test_web"], cwd=RAIZ / "programa", check=True)
+print("conector na internet: ok")

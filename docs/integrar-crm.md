@@ -15,6 +15,7 @@ E se o cliente já tem a própria IA? Em **Configurações → Inteligência art
 
 No painel, abra **Onde usar → CRM ou outro sistema → O sistema pergunta ao painel**, dê um nome e clique em **Gerar chave**. Copie na hora: ela não aparece de novo.
 
+- Se a empresa tem setores, escolha o que o sistema pode ver. Se ele responde a clientes, evite **Todos os temas**.
 - A chave dá acesso a **uma empresa só**. Atende várias? Gere uma em cada.
 - Guarde-a no **servidor** do seu sistema, nunca no navegador ou no aplicativo do cliente.
 - Vazou ou não usa mais? Apague no painel. Para de funcionar na hora.

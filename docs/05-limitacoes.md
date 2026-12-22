@@ -10,15 +10,15 @@
 
 **Dados saem para o provedor do modelo.** O trecho e a pergunta são enviados a ele. Com dado pessoal, sobretudo de saúde, avalie a LGPD: base legal, contrato com o provedor e envio do mínimo necessário. Este repositório não resolve essa parte.
 
-**No painel, a separação depende do computador.** Cada empresa tem senhas e chaves próprias, mas as pastas ficam na mesma máquina, sem criptografia, e não há conta por pessoa. Para hospedar muitos clientes, use o SQL, em que o banco faz a separação.
+**No painel, a separação depende do computador.** Cada empresa tem senhas e chaves próprias, mas as pastas ficam na mesma máquina, sem criptografia: quem usa o computador abre tudo. Para hospedar muitos clientes, use o SQL, em que o banco faz a separação.
 
-**Uma continuação pode não ser entendida.** O tema é escolhido pela última pergunta. "E o prazo?" sozinho não diz o assunto.
+**Uma continuação pode não ser entendida.** No chat do painel, "e o prazo?" continua o tema aberto. Sem IA, ele só mostra a parte do texto que fala disso; não resume nem explica de outro jeito. Pela API, o tema é escolhido pela última pergunta.
 
 **O aprendizado depende de quem confirma.** Se a equipe apontar o tema errado três vezes, ele aprende errado, até alguém avisar que não ajudou ou o gestor desfazer. Só o painel e a API aprendem; a integração por SQL, não. O mesmo vale para a conversa entre temas vizinhos, que existe no painel, na API e no conector.
 
 **Palavra comum traz tema demais.** Uma palavra relacionada como "consulta" aparece em quase toda pergunta. Prefira termos específicos.
 
-**Dentro da empresa, todos leem todos os temas.** A RLS daqui separa empresas, não setores. Para restringir por cargo, acrescente essa regra à política de leitura.
+**O setor depende da etiqueta.** Tema sem etiqueta de setor é de todos, e trocar a etiqueta muda quem o vê. O conector do Claude neste computador mostra todos os temas, porque quem o liga é o gestor. No SQL, a RLS separa empresas, não setores: para restringir por cargo, acrescente essa regra à política de leitura.
 
 **Os números são estimativas.** A redução de 87,5% em tokens vem do trabalho de origem, que a apresenta como estimada, e não foi medida com este código.
 

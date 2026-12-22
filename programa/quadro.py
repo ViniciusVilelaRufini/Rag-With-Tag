@@ -13,7 +13,7 @@ import recorte
 
 COLUNAS = ("fazer", "ia", "fazendo", "feito")
 DIAS_FEITO = 30  # os concluídos há mais tempo saem da tela, mas continuam guardados
-CAMPOS = ("id", "titulo", "descricao", "tags", "responsavel", "prazo", "coluna", "versao", "mudou", "situacao", "resposta", "aviso")
+CAMPOS = ("id", "titulo", "descricao", "tags", "responsavel", "prazo", "coluna", "versao", "mudou", "situacao", "resposta", "aviso", "origem")
 
 
 class Quadro:
@@ -24,7 +24,7 @@ class Quadro:
             db.execute("""create table if not exists tarefas (id integer primary key autoincrement, titulo text, descricao text,
                 tags text, responsavel text, prazo text, coluna text, versao integer default 1, mudou real, ordem real)""")
             existentes = {c[1] for c in db.execute("pragma table_info(tarefas)")}
-            for coluna in ("situacao", "resposta", "aviso"):  # quadros criados antes da coluna da IA
+            for coluna in ("situacao", "resposta", "aviso", "origem"):  # quadros criados antes da coluna da IA
                 if coluna not in existentes:
                     db.execute(f"alter table tarefas add column {coluna} text not null default ''")
 
@@ -66,11 +66,11 @@ class Quadro:
             linha = db.execute("select id, titulo, descricao, tags, versao from tarefas where coluna = 'ia' and situacao = 'pendente' order by mudou, id limit 1").fetchone()
         return {**dict(zip(("id", "titulo", "descricao", "tags", "versao"), linha)), "tags": json.loads(linha[3])} if linha else None
 
-    def responder(self, tarefa, situacao, resposta, aviso):
-        """Só grava se ninguém mexeu no chamado enquanto a IA escrevia."""
+    def responder(self, tarefa, situacao, resposta, aviso, origem=()):
+        """Só grava se ninguém mexeu no chamado enquanto a IA escrevia. origem: as etiquetas de cada tema usado."""
         with closing(self._abrir()) as db, db:
-            db.execute("""update tarefas set situacao = ?, resposta = ?, aviso = ?, versao = versao + 1
-                where id = ? and versao = ? and coluna = 'ia' and situacao = 'pendente'""", (situacao, resposta, aviso, tarefa["id"], tarefa["versao"]))
+            db.execute("""update tarefas set situacao = ?, resposta = ?, aviso = ?, origem = ?, versao = versao + 1
+                where id = ? and versao = ? and coluna = 'ia' and situacao = 'pendente'""", (situacao, resposta, aviso, json.dumps([list(t) for t in origem], ensure_ascii=False), tarefa["id"], tarefa["versao"]))
 
     def refazer(self, identificador):
         with closing(self._abrir()) as db, db:

@@ -20,29 +20,29 @@
 body { margin:0; min-height:100vh; background:var(--papel) radial-gradient(circle at 1px 1px,var(--ponto) 1px,transparent 0) 0 0/22px 22px; color:var(--tinta); font:16px/1.55 var(--corpo) }
 /* topo */
 header { background:var(--papel); border-bottom:1.5px solid var(--tinta) }
-header,main { padding-inline:max(clamp(16px,3.2vw,64px),(100vw - 1800px)/2) }
+header,main { padding-inline:clamp(14px,1.6vw,32px) }
 .faixa { padding:8px 0; display:flex; align-items:center; justify-content:space-between; gap:12px }
 .marca { display:flex; align-items:center; gap:8px; font:600 16px var(--mono); white-space:nowrap }
 .quem { display:flex; align-items:center; gap:4px; min-width:0 }
-#empresa { color:var(--tinta2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#empresa { display:flex; align-items:center; gap:10px; min-width:0; color:var(--tinta2); white-space:nowrap } #empresa span { overflow:hidden; text-overflow:ellipsis } #empresa button { flex:none; max-width:42vw; overflow:hidden; text-overflow:ellipsis; min-height:44px }
 #sair { min-height:44px; padding:0 10px; border:0; background:none; font:500 16px var(--corpo); text-decoration:underline; text-underline-offset:4px }
 #menu { margin-inline:-10px; display:flex; flex-wrap:wrap }
 @media (min-width:1080px) { header { display:flex; align-items:stretch; gap:36px } .faixa { display:contents } .marca { order:1 } #menu { order:2; flex:1; margin:0 } #menu button { min-height:60px } .quem { order:3 } }
 #menu button { min-height:44px; background:none; border:0; border-bottom:4px solid transparent; border-radius:0; color:var(--tinta2); padding:0 10px; font:500 15px var(--mono) }
 #menu button:hover { transform:none; color:var(--tinta) }
 #menu button[aria-current=page] { color:var(--tinta); border-color:var(--laranja) }
-main { padding-block:clamp(18px,2vw,30px) 64px }
+main { padding-block:clamp(16px,1.5vw,24px) 40px }
 .duas { display:grid; gap:0 24px; align-items:start } .duas > * { min-width:0 }
 @media (min-width:1080px) { .duas { grid-template-columns:repeat(2,minmax(0,1fr)) } .lado { display:grid; grid-template-columns:300px minmax(0,1fr); gap:0 24px; align-items:start } .lado > .escolhas { margin-top:16px } }
 main:focus { outline:none }
 /* texto */
 h1 { margin:0 0 8px; font:400 clamp(34px,2.6vw,42px)/1.05 var(--serifa); letter-spacing:-.01em; text-wrap:balance }
 h2 { margin:0 0 4px; font:400 clamp(26px,2.6vw,30px)/1.12 var(--serifa); overflow-wrap:anywhere }
-p { margin:0 0 12px; max-width:68ch; text-wrap:pretty }
+p { margin:0 0 12px; max-width:92ch; text-wrap:pretty }
 a { color:inherit }
 .suave { color:var(--tinta2) }
 .pequeno { font-size:.9rem }
-.texto { white-space:pre-wrap; overflow-wrap:anywhere; max-width:68ch }
+.texto { white-space:pre-wrap; overflow-wrap:anywhere; max-width:92ch }
 ol { padding-left:22px; margin:8px 0 } li { margin:8px 0 }
 pre { background:var(--movel); border:1.5px solid var(--regua); border-radius:6px; padding:12px; margin:10px 0; font:500 .85rem/1.55 var(--mono); white-space:pre-wrap; overflow-wrap:anywhere }
 /* peças */
@@ -88,6 +88,7 @@ summary { cursor:pointer; font-weight:600; min-height:32px }
 .estado.falta { border-color:var(--laranja) } .estado.falta::before { border-color:var(--laranja); background:linear-gradient(90deg,var(--laranja) 50%,transparent 50%) }
 .conversa { border:1.5px solid var(--regua); border-radius:8px; padding:14px 16px; margin:16px 0 } .conversa .rot { margin:0 0 6px; font-weight:600; font-size:.88rem; color:var(--tinta2) } details { margin-top:10px } .conversa > .rot:not(:first-child) { margin-top:16px }
 .testar { border:1.5px dashed var(--azul); border-radius:8px; padding:14px 16px; margin:18px 0 } .testar h3 { margin:0 0 4px } .testar .linha input { flex:1 1 220px; margin:0 }
+.marcar { border:1.5px solid var(--regua); border-radius:8px; padding:10px 16px 14px; margin:16px 0; display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:4px 16px } .marcar legend { font-weight:600; padding:0 6px } .marcar label { margin:0; overflow-wrap:anywhere } .marcar > p { grid-column:1/-1 }
 .veja { border-top:1.5px dashed var(--regua); margin-top:16px; padding-top:12px } .veja h3 { margin:0 }
 .pacote { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:14px 0; border-top:1.5px dashed var(--regua) } .pacote > div { flex:1 1 260px } .pacote p { margin:2px 0 0 }
 /* texto formatado */
@@ -129,7 +130,7 @@ summary { cursor:pointer; font-weight:600; min-height:32px }
 .mudancas { max-height:300px; overflow:auto; margin:10px 0; padding-left:20px }
 /* o quadro */
 .quadro { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; align-items:start; margin-top:18px }
-.coluna { min-height:220px; padding:12px; border:2px solid var(--tinta); border-radius:10px; background:var(--movel) }
+.coluna { min-height:max(220px,calc(100vh - 250px)); padding:12px; border:2px solid var(--tinta); border-radius:10px; background:var(--movel) }
 .coluna.alvo { outline:3px dashed var(--azul); outline-offset:-7px }
 .coluna > h2 { display:flex; justify-content:space-between; align-items:baseline; margin:0 4px 10px } .coluna > h2 span { font:500 15px var(--mono); color:var(--tinta2) }
 .tarefa { margin:0 0 10px; padding:12px 14px; border:1.5px solid var(--tinta); border-radius:6px; background:var(--painel); box-shadow:0 3px 0 var(--sombra); cursor:grab }
@@ -149,49 +150,34 @@ dialog::backdrop { background:rgba(11,13,16,.6) }
 .tarefa .recusa { color:var(--laranja-texto) } .pensando { animation:pensar 1.4s ease-in-out infinite } @keyframes pensar { 50% { opacity:.45 } } @media (prefers-reduced-motion:reduce) { .pensando { animation:none } }
 @media (max-width:1080px) { .quadro { grid-template-columns:repeat(2,minmax(0,1fr)) } }
 @media (max-width:760px) { .quadro { grid-template-columns:1fr } .coluna { min-height:0 } .par { grid-template-columns:1fr } }
-/* a pergunta e as gavetas */
-.duvida { margin:0 0 clamp(14px,1.8vw,22px); font-size:clamp(38px,3.2vw,50px); line-height:1 }
-.duvida label { display:inline; margin:0; font-weight:400 } .duvida em { color:var(--laranja) }
+/* o chat ocupa a tela toda */
+body:has(.chat) { height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden } main:has(.chat) { flex:1; min-height:0; padding:0 }
+.chat { height:100%; display:grid; grid-template-columns:clamp(220px,17vw,320px) minmax(0,1fr) clamp(240px,20vw,380px); position:relative }
+.lateral { min-height:0; overflow:auto; padding:14px; background:var(--movel) } .lateral.conversas { border-right:1.5px solid var(--tinta) } .lateral.armario { border-left:1.5px solid var(--tinta) } .lateral > .principal { width:100%; margin-bottom:12px } .lateral > input { margin:6px 0 12px }
+.lateral .item { display:block; flex:1; width:100%; min-width:0; min-height:42px; padding:7px 10px; border-color:transparent; background:none; text-align:left; font:500 15px/1.35 var(--corpo); overflow-wrap:anywhere } .lateral .item:hover { background:var(--painel); transform:none }
+.conversa-item { display:flex; align-items:center; border:1.5px solid transparent; border-radius:6px; margin-bottom:3px } .conversa-item[aria-current=true] { background:var(--azul-claro); border-color:var(--azul) }
+.conversa-item .item span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden } .conversa-item small { color:var(--tinta2); font-weight:400 } .conversa-item .apagar { min-height:40px; min-width:40px; padding:0 8px; border:0; background:none; color:var(--tinta2); font-size:15px }
+.gaveta { margin:0 0 8px; padding:0; border:1.5px solid var(--tinta); border-radius:6px; background:var(--painel); box-shadow:0 3px 0 var(--sombra) } .gaveta summary { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px; padding:6px 12px } .gaveta .rotulo { min-width:0; font:600 13px var(--mono); display:flex; align-items:center; gap:7px } .gaveta .rotulo span { overflow:hidden; text-overflow:ellipsis }
+.gaveta.usada { border-color:var(--azul); background:var(--azul-claro); box-shadow:0 3px 0 var(--azul) } .gaveta.usada .rotulo { color:var(--azul) } .gaveta[open] { padding-bottom:6px }
+.centro { min-height:0; min-width:0; display:flex; flex-direction:column } .rolo { flex:1; min-height:0; overflow:auto; position:relative; display:flex; flex-direction:column; gap:14px; padding:20px clamp(14px,2vw,36px) } .rolo > * { flex:none }
+.fala { border:1.5px solid var(--tinta); border-radius:12px; padding:14px 18px; overflow-wrap:anywhere } .fala.minha { align-self:flex-end; max-width:min(80%,80ch); background:var(--azul-claro); border-color:var(--azul); border-bottom-right-radius:3px; white-space:pre-wrap }
+.fala.deles { align-self:flex-start; width:fit-content; max-width:96%; background:var(--painel); border-bottom-left-radius:3px } .fala.recusou { border-style:dashed; border-color:var(--laranja) } .fala h2 { font-size:26px } .fala .botoes { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px } .fala .botoes button { min-height:40px; padding:0 12px; font-size:14px } .fala .porque { margin:10px 0 0 }
+.fala.espera { color:var(--tinta2); animation:pensar 1.4s ease-in-out infinite } @media (prefers-reduced-motion:reduce) { .fala.espera { animation:none } }
+.fala .varios { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:8px 28px }
+.vazio { margin:auto; text-align:center; max-width:720px } .vazio h1 { font-size:clamp(38px,3.4vw,56px) } .vazio em { color:var(--laranja) } .vazio p { margin-inline:auto } .vazio .linha { justify-content:center }
+.centro > .campo { flex:none; flex-wrap:nowrap; align-items:flex-end; margin:0 clamp(14px,2vw,36px) 16px } .centro > .campo textarea { flex:1; min-height:48px; max-height:200px; border:0; background:none; resize:none; font-size:17px } .centro > .campo textarea:focus { outline:none }
+.lados { display:none; gap:8px; padding:8px 14px; border-bottom:1.5px dashed var(--regua) } .lados button { min-height:42px; font-size:14px }
+@media (max-width:1079px) { .chat { grid-template-columns:minmax(0,1fr) } .lados { display:flex } .lateral { display:none } .lateral.mostrar { display:block; position:absolute; inset:59px 0 0; z-index:2; border:0 } }
+/* a pergunta */
 .campo { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px; border:1.5px solid var(--tinta); border-radius:10px; background:var(--painel) }
 .campo:focus-within { outline:3px solid var(--azul); outline-offset:3px }
 .campo textarea { flex:999 1 280px; min-width:0; min-height:0; padding:6px 10px; border:0; background:none; font-size:22px; line-height:1.35; resize:none; outline:none }
-.campo button { flex:1 0 160px; min-height:56px; font-size:18px }
-.fios { position:relative; height:40px } .fios svg { display:block; width:100%; height:40px }
-.fios path { fill:none; stroke:var(--tinta2); stroke-width:1.2; stroke-dasharray:7 5; vector-effect:non-scaling-stroke }
-.fios path.ligado { stroke:var(--laranja); stroke-width:2.4 }
-.fios .tronco { display:none; width:4px; margin:auto }
-.fios .xis { position:absolute; left:50%; bottom:-4px; width:26px; height:26px; margin-left:-13px; z-index:3 }
-.fios .xis circle { fill:var(--papel); stroke:var(--laranja); stroke-width:2 } .fios .xis path { stroke:var(--laranja); stroke-width:2.4; stroke-dasharray:none; stroke-linecap:round }
-.gavetas { position:relative; z-index:2; display:flex; flex-wrap:wrap-reverse; gap:12px; padding:12px; border:2px solid var(--tinta); border-radius:10px; background:var(--movel) }
-.vao { position:relative; flex:1 1 150px; min-width:0; height:84px; border-radius:6px; background:var(--vao) }
-.folha { position:absolute; left:12px; right:20px; top:6px; height:40px; border-radius:3px 3px 0 0; background:var(--regua) } .folha + .folha { left:18px; right:12px; top:13px; background:var(--painel) }
-.frente { position:absolute; inset:0; padding:0 8px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; border:1.5px solid var(--tinta); border-radius:6px; background:var(--painel); box-shadow:0 3px 0 var(--sombra); transition:transform .35s cubic-bezier(.3,.7,.3,1) }
 .rotulo { display:flex; align-items:center; gap:7px; max-width:100%; height:32px; padding:0 7px; border:1.5px solid var(--tinta2); border-radius:4px; background:var(--painel); font:600 15px var(--mono) }
 .rotulo span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.puxador { width:40px; height:5px; border-radius:3px; background:var(--tinta2) }
-.aberta .frente { transform:translateY(28px); background:var(--azul-claro); border-color:var(--azul); box-shadow:0 3px 0 var(--azul) }
-.aberta .rotulo { border-color:var(--azul); color:var(--azul) } .aberta .puxador { background:var(--azul) }
-.procurando .frente { animation:olhar 1.5s ease-in-out infinite }
-.procurando .vao:nth-child(2) .frente { animation-delay:.25s } .procurando .vao:nth-child(3) .frente { animation-delay:.5s } .procurando .vao:nth-child(4) .frente { animation-delay:.75s }
-@keyframes olhar { 0%,60%,100% { transform:none } 25% { transform:translateY(12px) } }
-.procurando path.ligado { animation:andar 1.2s linear infinite } @keyframes andar { to { stroke-dashoffset:-24 } }
-.saida { position:relative; z-index:1 }
-.ficha { margin:-4px clamp(8px,1.8vw,24px) 0; padding:46px clamp(16px,2.4vw,32px) 20px; border:1.5px solid var(--tinta); border-radius:0 0 10px 10px; background:var(--painel) }
-.ficha h2 { font-size:clamp(28px,2.8vw,34px) }
-.ficha .texto { margin-top:12px; font-size:18px; line-height:1.55 }
-@media (min-width:1280px) { .ficha.aberta-ao-lado { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:0 36px; align-items:start } .ficha.aberta-ao-lado > .aviso { grid-column:1/-1 } .ficha .ao-lado { padding-left:28px; border-left:1.5px dashed var(--regua) } .ficha .ao-lado > :first-child { margin-top:0; padding-top:0; border-top:0 }
-  .varios { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 36px } .varios > .suave { grid-column:1/-1 } .ficha .varios section + section { margin-top:12px; padding-top:12px } .ficha .varios section:nth-of-type(2) { border-top:0; margin-top:0; padding-top:0 } }
-.ficha section + section { margin-top:24px; padding-top:20px; border-top:1.5px dashed var(--regua) }
-.ficha details .texto { font-size:1rem; margin-top:4px } .ficha details { margin-top:18px } .ficha details h2 { font-size:24px; margin-top:12px }
-.ficha .botoes { display:flex; flex-wrap:wrap; gap:10px; margin-top:20px; padding-top:18px; border-top:1.5px dashed var(--regua) }
-.ficha .porque { margin:16px 0 0 }
-.assuntos { margin-top:0 }
-.dica { margin:24px 0 0; max-width:none; font:italic 26px/1.2 var(--serifa); color:var(--laranja-texto) }
-.espera { margin:24px 0 0; font:32px/1.15 var(--serifa) }
-.negada { margin-top:24px; padding:20px clamp(16px,2.4vw,28px); border:1.5px dashed var(--laranja); border-radius:10px; background:var(--painel) }
-.negada h2 { font-size:clamp(30px,3vw,38px) } .negada p { margin:8px 0 0; color:var(--tinta2); font-size:18px }
-@media (max-width:700px) { .fios .ramos { display:none } .fios .tronco { display:block } .aberta { order:-1 } .rotulo { font-size:13px } #menu button { padding:0 8px; font-size:14px } }
-@media (prefers-reduced-motion:reduce) { .procurando .frente,.procurando path.ligado { animation:none } .frente,button,.botao { transition:none } }
+@media (max-width:700px) { #menu button { padding:0 8px; font-size:14px } }
+@media (prefers-reduced-motion:reduce) { button,.botao { transition:none } }
+.centro > .campo button { flex:none; min-width:120px; min-height:48px }
+.gaveta .rotulo { border:0; background:none; padding:0; height:auto }
 </style>
 </head>
 <body>
@@ -282,12 +268,12 @@ function md(texto, ligar) {
 
 // ----------------------------------------------------------------- telas
 let estado, atual;
-const TELAS = { Perguntar: telaPerguntar, Quadro: telaQuadro, Temas: telaTemas, Aprendizado: telaLacunas, "Onde usar": telaUsar, Configurações: telaConfig };
+const TELAS = { Perguntar: telaPerguntar, Quadro: telaQuadro, Temas: telaTemas, Aprendizado: telaLacunas, "Onde usar": telaUsar, Pessoas: telaPessoas, Configurações: telaConfig };
 
 async function iniciar(destino = "Perguntar") {
   try { estado = await api("estado"); } catch (e) { return $("tela").replaceChildren(aviso(e.message)); }
   document.title = (estado.empresa ? estado.empresa + ": " : "") + "Consulta de procedimentos";
-  $("empresa").textContent = estado.empresa;
+  $("empresa").replaceChildren(el("span", {}, estado.empresa), ...(estado.pessoa ? [el("button", { type: "button", className: "ligacao", title: "Trocar a minha senha", onclick: minhaSenha }, estado.pessoa)] : []));
   if (estado.papel && rascunhos.empresa !== estado.empresa) { rascunhos.clear(); rascunhos.empresa = estado.empresa; }
   $("sair").hidden = !estado.papel; $("menu").hidden = !estado.papel;
   if (!estado.configurado) return telaPrimeira();
@@ -323,90 +309,103 @@ function telaPrimeira() {
   formularioEmpresa("Vamos configurar o painel", "Só precisa fazer isto uma vez.", "Começar");
 }
 function telaEntrar() {
-  const empresa = estado.varias && el("input", { autocomplete: "organization" }), senha = el("input", { type: "password", autocomplete: "current-password" });
+  const empresa = estado.varias && el("input", { autocomplete: "organization" }), usuario = estado.pessoas && el("input", { autocomplete: "username", autocapitalize: "none" }), senha = el("input", { type: "password", autocomplete: "current-password" });
   const botao = el("button", { className: "principal" }, "Entrar"), erro = el("div");
   $("tela").replaceChildren(el("form", { className: "cartao estreito", onsubmit: (e) => {
-    e.preventDefault(); agir(botao, erro, async () => { await api("entrar", { empresa: empresa ? empresa.value : "", senha: senha.value }); await iniciar(); }); } },
-    el("h1", {}, "Entrar"), empresa && campo("Empresa", empresa), campo("Senha", senha, "Use a senha da equipe ou a do gestor."), el("div", { className: "acoes" }, botao), erro));
-  (empresa || senha).focus();
+    e.preventDefault(); agir(botao, erro, async () => { await api("entrar", { empresa: empresa ? empresa.value : "", usuario: usuario ? usuario.value : "", senha: senha.value }); await iniciar(); }); } },
+    el("h1", {}, "Entrar"), empresa && campo("Empresa", empresa), usuario && campo("Usuário", usuario, "Deixe vazio para entrar com a senha geral da equipe ou do gestor."), campo("Senha", senha, usuario ? "" : "Use a senha da equipe ou a do gestor."), el("div", { className: "acoes" }, botao), erro));
+  (empresa || usuario || senha).focus();
+}
+function minhaSenha() {
+  const antiga = el("input", { type: "password", autocomplete: "current-password" }), nova = el("input", { type: "password", autocomplete: "new-password" }), botao = el("button", { className: "principal" }, "Trocar senha"), erro = el("div");
+  atual = ""; for (const b of $("menu").children) b.removeAttribute("aria-current");
+  $("tela").replaceChildren(el("form", { className: "cartao estreito", onsubmit: (e) => { e.preventDefault(); agir(botao, erro, async () => { await api("minha-senha", { atual: antiga.value, nova: nova.value }); antiga.value = nova.value = ""; erro.replaceChildren(aviso("Senha trocada. O Claude e o ChatGPT vão pedir o login de novo.", true)); }); } },
+    el("h1", {}, "Minha senha"), campo("Senha atual", antiga), campo("Senha nova", nova, "Pelo menos 8 caracteres."), el("div", { className: "linha acoes" }, botao, el("button", { type: "button", onclick: () => ir("Perguntar") }, "Voltar")), erro));
+  antiga.focus();
 }
 
-const GAVETAS = innerWidth >= 1500 ? 7 : innerWidth >= 1080 ? 5 : 4;
-function svg(nome, atributos, ...filhos) {
-  const e = document.createElementNS("http://www.w3.org/2000/svg", nome);
-  for (const [k, v] of Object.entries(atributos)) e.setAttribute(k, v);
-  e.append(...filhos); return e;
-}
+// O chat: conversas de um lado, mensagens no meio e as gavetas de etiquetas do outro
 async function telaPerguntar(inicial) {
-  const [{ etiquetas }, { temas }] = await Promise.all([api("etiquetas"), api("titulos")]);
-  const pergunta = el("textarea", { id: "pergunta", rows: 2, maxLength: 2000, placeholder: "Ex.: Aceitam plano de saúde? O que levo?", "data-foco": "" });
-  const botao = el("button", { className: "principal" }, "Perguntar"), fios = el("div", { className: "fios", "aria-hidden": "true" });
-  const gavetas = el("div", { className: "gavetas", role: "group", "aria-label": "Etiquetas da empresa" }), saida = el("div", { className: "saida", "aria-live": "polite" });
-  let vistas = etiquetas.slice(0, GAVETAS);
-  // modo: "" parado, "procurando", "aberta" ou "negada"
-  function desenhar(modo, abertas = []) {
-    if (abertas.length) { // a gaveta que abriu precisa estar à vista, mesmo que não seja das mais usadas
-      const fora = abertas.filter((t) => !vistas.includes(t)), manter = vistas.filter((t) => abertas.includes(t));
-      const novas = fora.slice(0, GAVETAS - manter.length); let trocar = Math.max(0, vistas.length + novas.length - GAVETAS);
-      vistas = [...vistas].reverse().filter((t) => abertas.includes(t) || trocar-- <= 0).reverse().concat(novas);
-    }
-    const aberta = vistas.map((t) => abertas.includes(t)), n = vistas.length, tudo = modo === "procurando";
-    const x = (i) => 9 + 582 * (i + .5) / n, risco = (d, ligado) => svg("path", { d, class: ligado ? "ligado" : "" });
-    const ramos = vistas.map((_, i) => [aberta[i] || tudo, Math.abs(x(i) - 300) < 1 ? "M300 0V40" : `M300 0V18H${x(i)}V40`]).sort((a, b) => a[0] - b[0]);
-    if (modo === "negada") ramos.push([true, "M300 0V40"]);
-    fios.replaceChildren(svg("svg", { class: "ramos", viewBox: "0 0 600 40", preserveAspectRatio: "none" }, ...ramos.map(([on, d]) => risco(d, on))),
-      svg("svg", { class: "tronco", viewBox: "0 0 4 40" }, risco("M2 0V40", modo)));
-    if (modo === "negada") fios.append(svg("svg", { class: "xis", viewBox: "0 0 26 26" }, svg("circle", { cx: 13, cy: 13, r: 12 }), svg("path", { d: "M8.5 8.5l9 9M17.5 8.5l-9 9" })));
-    for (const e of [fios, gavetas]) e.classList.toggle("procurando", tudo);
-    const antes = new Map([...gavetas.children].map((g) => [g.dataset.tag, g]));
-    const novas = vistas.map((t) => antes.get(t) || el("div", { className: "vao", "data-tag": t }, el("i", { className: "folha" }), el("i", { className: "folha" }),
-      el("div", { className: "frente" }, el("span", { className: "rotulo", title: t }, el("span", {}, t)), el("span", { className: "puxador" }))));
-    if (novas.length !== gavetas.children.length || novas.some((g, i) => g !== gavetas.children[i])) { gavetas.replaceChildren(...novas); gavetas.offsetWidth; } // sem isto, a gaveta nova não anima
-    novas.forEach((g, i) => g.classList.toggle("aberta", aberta[i]));
-    fios.hidden = gavetas.hidden = !n;
-  }
-  desenhar("");
-  const vazio = () => saida.replaceChildren(el("p", { className: "dica" }, etiquetas.length ? "A pergunta abre a gaveta certa. Só sai o que a empresa guardou lá dentro."
-    : estado.papel === "gestor" ? "Ainda não há gavetas. Cadastre o primeiro tema para começar." : "Ainda não há temas cadastrados. Avise o gestor."));
-  vazio();
-  let vez = 0;
-  // A lista de assuntos, para quem prefere abrir direto em vez de perguntar
-  const busca = el("input", { type: "search", "aria-label": "Procurar assunto", placeholder: "Procurar assunto" }), lista = el("div");
-  function listar(aberto) {
+  let [{ conversas }, { temas }] = await Promise.all([api("conversas"), api("titulos")]);
+  let conversa = null, vez = 0, abertas = [];
+  const pergunta = el("textarea", { id: "pergunta", rows: 1, maxLength: 2000, placeholder: "Escreva a sua dúvida", "aria-label": "Mensagem", "data-foco": "" });
+  const botao = el("button", { className: "principal" }, "Enviar"), rolo = el("div", { className: "rolo", tabIndex: 0, role: "log", "aria-label": "Mensagens" });
+  const listaConversas = el("div"), busca = el("input", { type: "search", "aria-label": "Procurar assunto", placeholder: "Procurar assunto" }), armario = el("div"), recadoLado = el("div");
+  const fim = () => { const ultima = rolo.lastElementChild; if (!ultima) return; rolo.scrollTop = ultima.offsetHeight > rolo.clientHeight - 90 ? ultima.offsetTop - 60 : rolo.scrollHeight; };
+  // --- gavetas: a etiqueta da resposta abre e mostra os seus temas
+  function guardar() {
     const alvo = simples(busca.value), grupos = new Map();
-    for (const t of temas) { if (alvo && !simples(t.titulo + " " + t.tag).includes(alvo)) continue; const g = (t.pronto ? "1" : "0") + t.tag; grupos.set(g, [...(grupos.get(g) || []), t]); }
-    lista.replaceChildren(...(grupos.size ? [...grupos].sort((a, b) => a[0].localeCompare(b[0])).slice(0, 60).flatMap(([g, itens]) => [el("div", { className: "grupo" }, el("span", { className: "tag" }, g.slice(1))),
-      ...itens.slice(0, 60).map((t) => el("button", { type: "button", className: "item", "aria-current": String(t.arquivo === aberto), onclick: () => abrir(t) }, t.titulo))]) : [el("p", { className: "suave" }, "Nada encontrado.")]));
+    for (const t of temas) { if (alvo && !simples(t.titulo + " " + t.tag).includes(alvo)) continue; for (const tag of new Set([t.tag, ...abertas.filter((x) => t.tags.includes(x))])) { const g = (t.pronto ? "1" : "0") + tag; grupos.set(g, [...(grupos.get(g) || []), t]); } }
+    const ordem = [...grupos].sort((a, b) => abertas.includes(b[0].slice(1)) - abertas.includes(a[0].slice(1)) || a[0].localeCompare(b[0]));
+    armario.replaceChildren(...(ordem.length ? ordem.slice(0, 60).map(([g, itens]) => { const tag = g.slice(1), usada = abertas.includes(tag);
+      return el("details", { className: "gaveta" + (usada ? " usada" : ""), open: usada || !!alvo }, el("summary", {}, el("span", { className: "rotulo" }, el("span", {}, tag)), el("span", { className: "suave pequeno" }, String(itens.length))),
+        itens.slice(0, 60).map((t) => el("button", { type: "button", className: "item", onclick: () => abrirTema(t) }, t.titulo))); }) : [el("p", { className: "suave" }, temas.length ? "Nada encontrado." : "Nenhum tema ainda.")]));
   }
-  async function abrir(t) {
-    const minha = ++vez; listar(t.arquivo); pergunta.value = "";
-    try { const r = await api("abrir", { arquivo: t.arquivo }); if (minha !== vez) return; desenhar("aberta", r.temas[0].tags); saida.replaceChildren(...resposta("", r)); } catch (e) { saida.replaceChildren(aviso(e.message)); }
+  busca.addEventListener("input", guardar);
+  const usar = (tagsUsadas) => { abertas = tagsUsadas; guardar(); };
+  async function abrirTema(t) {
+    fecharLados(); try { const r = await api("abrir", { arquivo: t.arquivo }); usar(r.temas[0].tags); limparVazio(); rolo.append(el("div", { className: "fala deles" }, resposta("", r))); fim(); } catch (e) { rolo.append(aviso(e.message)); }
   }
-  busca.addEventListener("input", () => listar()); listar();
-  async function perguntar() {
+  // --- mensagens
+  const limparVazio = () => rolo.querySelector(".vazio")?.remove();
+  const minha = (texto) => el("div", { className: "fala minha" }, texto);
+  function dela(m) {
+    const caixa = el("div", { className: "fala deles" + (m.situacao === "recusada" ? " recusou" : "") });
+    const mostrar = (r) => { caixa.classList.toggle("recusou", r.situacao === "recusada"); usar([...new Set(r.temas.flatMap((t) => t.tags))]); caixa.replaceChildren(...resposta(m.pergunta, r, mostrar, m.id)); };
+    caixa.append(...resposta(m.pergunta, m, mostrar, m.id)); return caixa;
+  }
+  function vazio() {
+    const exemplos = temas.filter((t) => !t.pronto).concat(temas.filter((t) => t.pronto)).slice(0, 4);
+    rolo.replaceChildren(el("div", { className: "vazio" }, el("h1", {}, "Qual é ", el("em", {}, "a dúvida?")),
+      el("p", {}, temas.length ? "Pergunte e continue a conversa. As respostas saem só do que a empresa cadastrou." : estado.papel === "gestor" ? "Cadastre o primeiro tema para começar." : "Ainda não há temas cadastrados. Avise o gestor."),
+      temas.length ? el("div", { className: "linha" }, exemplos.map((t) => el("button", { type: "button", onclick: () => abrirTema(t) }, t.titulo))) : estado.papel === "gestor" ? el("button", { type: "button", className: "principal", onclick: () => ir("Temas") }, "Cadastrar tema") : null));
+  }
+  // --- conversas
+  function listar() {
+    listaConversas.replaceChildren(...(conversas.length ? conversas.map((c) => {
+      const apagar = el("button", { type: "button", className: "apagar", "aria-label": "Apagar a conversa " + c.titulo, title: "Apagar", onclick: () => { if (!apagar.dataset.certeza) { apagar.dataset.certeza = 1; apagar.textContent = "Apagar?"; return; }
+        agir(apagar, recadoLado, async () => { conversas = (await api("apagar-conversa", { id: c.id })).conversas; if (conversa === c.id) nova(); else listar(); }); } }, "×");
+      return el("div", { className: "conversa-item", "aria-current": String(c.id === conversa) }, el("button", { type: "button", className: "item", onclick: () => abrirConversa(c.id) }, el("span", {}, c.titulo), el("small", {}, quando(c.mudou))), apagar);
+    }) : [el("p", { className: "suave pequeno" }, "As suas conversas ficam aqui. Só você as vê.")]));
+  }
+  function nova() { vez++; conversa = null; botao.disabled = false; usar([]); vazio(); listar(); fecharLados(); pergunta.focus({ preventScroll: true }); }
+  async function abrirConversa(id) {
+    const v = ++vez; recadoLado.replaceChildren();
+    try { const r = await api("abrir-conversa", { id }); if (v !== vez) return; conversa = id; botao.disabled = false; rolo.replaceChildren(...r.mensagens.flatMap((m) => [minha(m.pergunta), dela(m)])); usar([...new Set((r.mensagens.at(-1)?.temas || []).flatMap((t) => t.tags))]); listar(); fecharLados(); fim(); }
+    catch (e) { recadoLado.replaceChildren(aviso(e.message)); }
+  }
+  async function enviar() {
     const texto = pergunta.value.trim(); if (!texto || botao.disabled) return pergunta.focus();
-    const minha = ++vez; listar(); botao.disabled = true; botao.textContent = "Procurando…"; desenhar("procurando");
-    saida.replaceChildren(el("p", { className: "espera" }, "Procurando a etiqueta…"));
+    const v = ++vez, espera = el("div", { className: "fala deles espera", role: "status" }, "Procurando a etiqueta…"); botao.disabled = true; pergunta.value = ""; crescer(); limparVazio();
+    const dita = minha(texto); rolo.append(dita, espera); fim();
     try {
-      const r = await api("perguntar", { pergunta: texto }); if (minha !== vez) return;
-      const mostrar = (r) => { desenhar(r.situacao === "recusada" ? "negada" : "aberta", [...new Set(r.temas.flatMap((t) => t.tags))]); saida.replaceChildren(...resposta(texto, r, mostrar)); };
-      mostrar(r);
-    } catch (e) { desenhar(""); saida.replaceChildren(aviso(e.message)); }
-    finally { botao.disabled = false; botao.textContent = "Perguntar"; }
+      const r = await api("conversar", { conversa, pergunta: texto }); conversas = r.conversas;
+      if (v !== vez) return listar();
+      conversa = r.conversa; listar(); if (r.mensagem.situacao !== "conversa") usar([...new Set(r.mensagem.temas.flatMap((t) => t.tags))]); espera.replaceWith(dela(r.mensagem));
+    } catch (e) { if (v !== vez) return; dita.remove(); espera.replaceWith(aviso(e.message)); pergunta.value = pergunta.value || texto; crescer(); }
+    if (v === vez) { botao.disabled = false; fim(); pergunta.focus({ preventScroll: true }); }
   }
-  pergunta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); perguntar(); } });
-  if (inicial) { pergunta.value = inicial; setTimeout(perguntar); }
-  const mesa = el("div", {}, el("h1", { className: "duvida" }, el("label", { htmlFor: "pergunta" }, "Qual é ", el("em", {}, "a dúvida?"))),
-    el("form", { className: "campo", onsubmit: (e) => { e.preventDefault(); perguntar(); } }, pergunta, botao), fios, gavetas, saida);
-  return [temas.length ? el("div", { className: "caderno assuntos" }, el("nav", { className: "indice", "aria-label": "Assuntos" }, busca, lista), mesa) : mesa];
+  const crescer = () => { pergunta.style.height = "auto"; pergunta.style.height = Math.min(pergunta.scrollHeight + 3, 200) + "px"; };
+  pergunta.addEventListener("input", crescer);
+  pergunta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); enviar(); } });
+  // --- em telas estreitas, os lados abrem por cima
+  const esquerda = el("aside", { className: "lateral conversas", "aria-label": "Conversas" }, el("button", { type: "button", className: "principal", onclick: nova }, "Nova conversa"), recadoLado, listaConversas);
+  const direita = el("aside", { className: "lateral armario", "aria-label": "Assuntos por etiqueta" }, el("h2", {}, "Gavetas"), busca, armario);
+  const fecharLados = () => { for (const l of [esquerda, direita]) l.classList.remove("mostrar"); };
+  const alternar = (lado, outro) => () => { outro.classList.remove("mostrar"); lado.classList.toggle("mostrar"); };
+  vazio(); listar(); guardar();
+  if (inicial) { pergunta.value = inicial; setTimeout(enviar); }
+  return [el("div", { className: "chat" }, esquerda, el("section", { className: "centro", "aria-label": "Conversa" },
+    el("div", { className: "lados" }, el("button", { type: "button", onclick: alternar(esquerda, direita) }, "Conversas"), el("button", { type: "button", onclick: alternar(direita, esquerda) }, "Gavetas")),
+    rolo, el("form", { className: "campo", onsubmit: (e) => { e.preventDefault(); enviar(); } }, pergunta, botao)), direita)];
 }
 function aprendeu(r, lugar, senao) {
   if (r.aprendidas.length) lugar.replaceChildren(aviso(`O sistema aprendeu: ${r.aprendidas.join(", ")}. Da próxima vez, ele encontra este tema sozinho.`, true));
   else if (senao) lugar.replaceChildren(el("p", { className: "suave acoes" }, senao));
 }
 // A pergunta foi recusada, mas a pessoa pode reconhecer o assunto. É daqui que o sistema mais aprende.
-function proximosTemas(pergunta, r, mostrar, titulo = "Era sobre um destes?") {
-  const erro = el("div"), escolher = (botao, arquivo) => agir(botao, erro, async () => mostrar(await api("apontar", { pergunta, arquivo })));
+function proximosTemas(pergunta, r, mostrar, titulo = "Era sobre um destes?", mensagem) {
+  const erro = el("div"), escolher = (botao, arquivo) => agir(botao, erro, async () => mostrar(await api("apontar", { pergunta, arquivo, mensagem })));
   const outro = el("button", { type: "button", className: "ligacao", onclick: () => agir(outro, erro, async () => {
     const { temas } = await api("titulos"), lista = el("select", {}, el("option", { value: "" }, "Escolha o tema certo…"), temas.map((t) => el("option", { value: t.arquivo }, t.titulo))), usar = el("button", { type: "button", onclick: () => lista.value && escolher(usar, lista.value) }, "É este");
     lista.setAttribute("aria-label", "Tema certo"); erro.replaceChildren(el("div", { className: "linha acoes" }, lista, usar)); lista.focus(); }) }, "Outro tema");
@@ -415,26 +414,28 @@ function proximosTemas(pergunta, r, mostrar, titulo = "Era sobre um destes?") {
 }
 // Os temas que têm etiquetas em comum com o da resposta
 const vejaTambem = (lista) => lista?.length ? el("div", { className: "veja" }, el("h3", {}, "Veja também"), lista.map((t) => el("details", {}, el("summary", {}, t.titulo, t.por.length ? el("span", { className: "suave pequeno" }, " por " + t.por.join(", ")) : null), md(t.conteudo)))) : null;
-function resposta(pergunta, r, mostrar) {
-  const gestor = estado.papel === "gestor";
-  const cadastrar = gestor && el("button", { onclick: () => ir("Temas", { pergunta }) }, "Cadastrar um tema para isto");
-  if (r.situacao === "recusada") return [el("div", { className: "negada" }, el("h2", {}, r.resposta),
-    el("p", {}, "Nenhuma gaveta abriu. A pergunta ficou anotada para o gestor."), proximosTemas(pergunta, r, mostrar), cadastrar && el("div", { className: "acoes" }, cadastrar))];
-  const recado = el("div"), procedimento = (t) => el("section", {}, el("h2", {}, t.titulo), md(t.conteudo));
-  const copiarBotao = el("button", { onclick: async () => { try { await copiar(r.prompt); copiarBotao.textContent = "Copiado"; } catch (e) { recado.replaceChildren(aviso(e.message)); } } }, "Copiar para usar no ChatGPT");
-  const ajudou = el("button", { className: "contra", onclick: () => agir(ajudou, recado, async () => { recado.replaceChildren(proximosTemas(pergunta, await api("nao-ajudou", { pergunta }), mostrar, "Qual era o tema certo?")); }).then((erro) => { if (!erro) { ajudou.textContent = "Gestor avisado"; ajudou.disabled = true; } }) }, "Não ajudou");
-  const serviu = !r.apontado && r.temas.length === 1 && el("button", { onclick: () => agir(serviu, recado, async () => aprendeu(await api("ajudou", { pergunta, arquivo: r.temas[0].arquivo }), recado)).then((erro) => { if (!erro) { serviu.textContent = "Obrigado"; serviu.disabled = true; } }) }, "Ajudou");
-  if (r.apontado) aprendeu(r, recado, r.sem_palavras ? "Obrigado. As palavras desta pergunta são comuns demais ou já são de outro tema, então não aprendi com ela. O gestor pode acrescentar uma expressão no tema." : "Obrigado. Quando mais pessoas confirmarem, o sistema aprende a encontrar este tema sozinho.");
-  const varios = r.temas.length > 1;
-  const corpo = r.situacao === "procedimento"
-    ? [el("div", { className: "suave" }, varios ? "Procedimentos usados" : "Procedimento"), ...r.temas.map(procedimento)]
-    : [el("div", { className: "suave" }, "Resposta"), md(r.resposta), r.situacao === "incompleta" ? el("p", { className: "suave acoes" }, "A pergunta ficou anotada para o gestor.") : null,
-      el("details", {}, el("summary", {}, varios ? `Ver os ${r.temas.length} procedimentos usados` : "Ver o procedimento usado"), r.temas.map(procedimento))];
-  const porque = gestor && pergunta && el("p", { className: "suave pequeno porque" }, r.motivos.length ? `Encontrado por: ${r.motivos.join(", ")}. ` : "",
-    `Enviaria cerca de ${n(r.enviados)} tokens; com todos os temas seriam ${n(r.completo)} (estimativa).`);
-  if (!pergunta) return [el("article", { className: "ficha aberta-ao-lado" }, el("div", {}, corpo), el("div", { className: "ao-lado" }, vejaTambem(r.relacionados)))];
-  return [el("article", { className: "ficha aberta-ao-lado" }, r.aviso && aviso(r.aviso), el("div", { className: varios && r.situacao === "procedimento" ? "varios" : "" }, corpo),
-    el("div", { className: "ao-lado" }, el("div", { className: "botoes" }, copiarBotao, serviu, ajudou), recado, vejaTambem(r.relacionados), porque))];
+function resposta(pergunta, r, mostrar, mensagem) {
+  const gestor = estado.papel === "gestor", recado = el("div"), seguindo = r.seguindo;
+  if (r.situacao === "conversa") return [md(r.resposta)];
+  if (r.oculta) return [el("p", { className: "suave" }, "Esta resposta usou um tema de um setor que você não vê mais.")];
+  const cadastrar = gestor && el("button", { type: "button", onclick: () => ir("Temas", { pergunta }) }, "Cadastrar um tema para isto");
+  if (r.situacao === "recusada") return [el("h2", {}, r.resposta), el("p", {}, "Nenhuma gaveta abriu. A pergunta ficou anotada para o gestor."), proximosTemas(pergunta, r, mostrar, undefined, mensagem), cadastrar && el("div", { className: "acoes" }, cadastrar)].filter(Boolean);
+  if (!r.temas.length && !r.resposta) return [el("p", { className: "suave" }, "O tema usado nesta resposta foi apagado.")];
+  const varios = r.temas.length > 1, procedimento = (t) => el("section", {}, el("h2", {}, t.titulo), md(t.conteudo));
+  const copiarBotao = el("button", { type: "button", onclick: async () => { try { await copiar(r.prompt); copiarBotao.textContent = "Copiado"; } catch (e) { recado.replaceChildren(aviso(e.message)); } } }, "Copiar para o ChatGPT");
+  const ajudou = el("button", { type: "button", onclick: () => agir(ajudou, recado, async () => { const outros = await api("nao-ajudou", { pergunta }); recado.replaceChildren(seguindo ? el("p", { className: "suave acoes" }, "O gestor foi avisado.") : proximosTemas(pergunta, outros, mostrar, "Qual era o tema certo?", mensagem)); }).then((erro) => { if (!erro) { ajudou.textContent = "Gestor avisado"; ajudou.disabled = true; } }) }, "Não ajudou");
+  // Uma pergunta solta como "e quanto custa?" não ensina nada: só faz sentido dentro desta conversa
+  const serviu = !r.apontado && !seguindo && r.temas.length === 1 && el("button", { type: "button", onclick: () => agir(serviu, recado, async () => aprendeu(await api("ajudou", { pergunta, arquivo: r.temas[0].arquivo }), recado)).then((erro) => { if (!erro) { serviu.textContent = "Obrigado"; serviu.disabled = true; } }) }, "Ajudou");
+  if (r.apontado && r.aprendidas) aprendeu(r, recado, r.sem_palavras ? "Obrigado. As palavras desta pergunta são comuns demais ou já são de outro tema, então não aprendi com ela. O gestor pode acrescentar uma expressão no tema." : "Obrigado. Quando mais pessoas confirmarem, o sistema aprende a encontrar este tema sozinho.");
+  const usados = r.temas.length ? el("details", {}, el("summary", {}, varios ? `Ver os ${r.temas.length} temas usados` : "Ver o tema: " + r.temas[0].titulo), r.temas.map(procedimento)) : null;
+  const corpo = r.trecho ? [el("p", { className: "suave" }, "Ainda sobre " + r.temas.map((t) => t.titulo).join(" e ") + ":"), md(r.trecho), usados]
+    : r.situacao === "procedimento" ? r.temas.map(procedimento)
+    : [md(r.resposta), r.situacao === "incompleta" ? el("p", { className: "suave acoes" }, "A pergunta ficou anotada para o gestor.") : null, usados];
+  const porque = gestor && pergunta && r.enviados ? el("p", { className: "suave pequeno porque" }, r.motivos.length ? `Encontrado por: ${r.motivos.join(", ")}. ` : "",
+    `Enviaria cerca de ${n(r.enviados)} tokens; com todos os temas seriam ${n(r.completo)} (estimativa).`) : null;
+  const etiquetas = tags([...new Set(r.temas.flatMap((t) => t.tags))]);
+  return [etiquetas, r.aviso && aviso(r.aviso), el("div", { className: varios && r.situacao === "procedimento" && !r.trecho ? "varios" : "" }, corpo),
+    pergunta && el("div", { className: "botoes" }, serviu, ajudou, r.prompt && copiarBotao), recado, vejaTambem(r.relacionados), porque].filter(Boolean);
 }
 
 const COLUNAS = { fazer: "A fazer", ia: "IA responde", fazendo: "Fazendo", feito: "Feito" };
@@ -451,7 +452,7 @@ async function telaQuadro() {
     const pronta = t.coluna === "ia" && ["respondida", "procedimento"].includes(t.situacao), falhou = t.coluna === "ia" && !pronta && t.situacao !== "pendente";
     const passo = (rotulo, acao, classe = "") => { const b = el("button", { type: "button", className: classe, "aria-label": `${rotulo}: ${t.titulo}`, onclick: () => agir(b, recado, acao) }, rotulo); return b; };
     const passos = { fazer: () => [passo("IA responde", () => mover(t.id, "ia")), passo("Começar", () => mover(t.id, "fazendo"))], fazendo: () => [passo("Concluir", () => mover(t.id, "feito"))], feito: () => [passo("Reabrir", () => mover(t.id, "fazendo"))],
-      ia: () => [pronta && passo("Aprovar", async () => receber(await api("aprovar-resposta", { id: t.id, versao: t.versao })), "principal"), falhou && passo("Tentar de novo", async () => receber(await api("refazer-resposta", { id: t.id }))), passo("Passar para a equipe", () => mover(t.id, "fazendo"))] }[t.coluna]().filter(Boolean);
+      ia: () => [pronta && !t.oculta && passo("Aprovar", async () => receber(await api("aprovar-resposta", { id: t.id, versao: t.versao })), "principal"), falhou && passo("Tentar de novo", async () => receber(await api("refazer-resposta", { id: t.id }))), passo("Passar para a equipe", () => mover(t.id, "fazendo"))] }[t.coluna]().filter(Boolean);
     const c = el("article", { className: "tarefa", draggable: true, "data-id": t.id,
       ondragstart: (e) => { levando = t.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.titulo); c.classList.add("arrastando"); },
       ondragend: () => { levando = null; limpar(); c.classList.remove("arrastando"); } },
@@ -459,7 +460,7 @@ async function telaQuadro() {
       t.responsavel || t.prazo ? el("p", { className: "suave" }, t.responsavel, t.responsavel && t.prazo ? " · " : "",
         t.prazo && el("span", { className: t.coluna !== "feito" && t.prazo < hoje() ? "atrasada" : "" }, (t.coluna !== "feito" && t.prazo < hoje() ? "atrasada, era " : "até ") + dia(t.prazo))) : null,
       t.coluna === "ia" && t.situacao === "pendente" ? el("p", { className: "suave pensando" }, "Escrevendo a resposta…") : null,
-      pronta ? el("div", { className: "resposta" }, el("div", { className: "suave pequeno" }, t.situacao === "respondida" ? "Resposta da IA" : "Procedimento, sem IA"), md(t.resposta)) : null, falhou ? el("p", { className: "recusa" }, t.aviso) : null,
+      pronta && !t.oculta ? el("div", { className: "resposta" }, el("div", { className: "suave pequeno" }, t.situacao === "respondida" ? "Resposta da IA" : "Procedimento, sem IA"), md(t.resposta)) : null, falhou ? el("p", { className: "recusa" }, t.aviso) : null, t.oculta ? el("p", { className: "suave pequeno" }, "A resposta usa um tema de outro setor. Só quem é dele, ou o gestor, pode vê-la.") : null,
       el("div", { className: "rodape" }, t.coluna === "ia" ? null : el("span", { className: "suave pequeno" }, t.temas.length ? "Tem procedimento" : "Sem procedimento"), passos));
     return c;
   }
@@ -612,9 +613,11 @@ async function telaTemas(novo) {
 
   function editar(t, valores = {}, motivo) {
     recado.replaceChildren(); aberto = t?.arquivo || null; listar();
+    const quemVe = el("p", { className: "suave pequeno", "aria-live": "polite" }), verQuem = () => { const minhas = etiquetas.value.split(/[,;]/).map((x) => simples(x.trim().replace(/^#/, "")).replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")), donos = dados.setores.filter((s) => s.etiquetas.some((x) => minhas.includes(x.toLowerCase()))); quemVe.textContent = dados.setores.length ? "Quem vê este tema: " + (donos.length ? donos.map((s) => s.nome).join(" e ") + ", além dos gestores." : "todos da empresa.") : ""; };
     const guarda = t?.arquivo || "", antes = Object.keys(valores).length ? {} : rascunhos.get(guarda) || {};
     const v = { titulo: t?.titulo || "", etiquetas: t?.tags.join(", ") || "", palavras: t?.palavras.join(", ") || "", conteudo: t?.conteudo || "", ativo: !t || t.rascunho || t.status === "ATIVO", versao: t?.versao, ...valores, ...antes };
     const titulo = el("input", { value: v.titulo, required: true, maxLength: 150, placeholder: "Ex.: Troca e devolução" }), etiquetas = el("input", { value: v.etiquetas, required: true, placeholder: "Ex.: troca" }), palavras = el("input", { value: v.palavras, placeholder: "Ex.: trocar produto, devolver, dinheiro de volta" });
+    etiquetas.addEventListener("input", verQuem); verQuem();
     const conteudo = el("textarea", { value: v.conteudo, required: true, placeholder: "Escreva como você explicaria para alguém novo na equipe. Inclua prazos, valores e exceções." }), ativo = el("input", { type: "checkbox", checked: v.ativo });
     if (t?.fonte) for (const c of [titulo, etiquetas, conteudo]) c.disabled = true;
     const existentes = [...new Set(dados.temas.flatMap((x) => x.tags))].sort(), previa = el("div", { className: "previa" }), sugestoes = el("div", { className: "sugestoes" });
@@ -660,7 +663,7 @@ async function telaTemas(novo) {
       campo("1. Qual é o assunto?", titulo, "Um tema para cada dúvida. Vira o título."),
       el("div", { className: "edicao" }, el("div", {}, campo("2. O que responder?", conteudo).slice(0, 1), t?.fonte ? null : barra, conteudo, sugestoes), el("div", {}, el("div", { className: "rot" }, "Como vai aparecer"), previa)),
       campo("3. Etiqueta", etiquetas, "O assunto, em uma ou duas palavras. Temas com a mesma etiqueta conversam entre si. Use mais de uma, separadas por vírgula." + (existentes.length ? " Já usadas: " + existentes.slice(0, 20).join(", ") : "")),
-      campo("4. De que outros jeitos perguntam?", palavras, "Palavras que o cliente usa. É assim que a pergunta encontra o tema."),
+      quemVe, campo("4. De que outros jeitos perguntam?", palavras, "Palavras que o cliente usa. É assim que a pergunta encontra o tema."),
       testador(() => ({ ...lidos(), arquivo: t?.arquivo }), (p) => { palavras.value = [palavras.value.trim().replace(/,$/, ""), p].filter(Boolean).join(", "); mudou(); }, valores.pergunta || ""),
       el("label", {}, ativo, "Ativo (pode ser usado nas respostas)"),
       el("div", { className: "linha acoes" }, botao, el("button", { type: "button", onclick: cancelar }, "Cancelar"), apagar), erro));
@@ -820,19 +823,22 @@ async function telaUsar() {
       return [el("h2", {}, "Claude neste computador"), estadoClaude, passosClaude, botoes, saida,
         c.local ? null : aviso("Para ligar ou desligar, use o computador onde o programa está instalado."),
         el("p", { className: "suave pequeno acoes" }, "O Claude recebe só o tema da pergunta. Os temas ficam nesta pasta:"), codigo(c.pasta)]; }],
-    chatgpt: ["ChatGPT", "Você sobe os temas em um Projeto.", () => [el("h2", {}, "Usar em um Projeto do ChatGPT"),
+    web: ["Claude ou ChatGPT na internet", "Cada pessoa entra com o usuário dela.", () => blocoWeb(botaoCopiar)],
+    chatgpt: ["ChatGPT, sem conector", "Você sobe os temas em um Projeto.", () => [el("h2", {}, "Usar em um Projeto do ChatGPT"),
       el("ol", {}, passo("Baixe os temas. ", el("a", { className: "botao", href: "/api/acervo.md" }, "Baixar todos os temas")), passo("No ChatGPT, crie um Projeto e envie o arquivo para ele."), passo("Cole estas instruções nas configurações do Projeto. ", botaoCopiar("Copiar instruções", c.instrucoes)), passo("Mudou um tema? Baixe e envie o arquivo de novo.")),
       el("div", { className: "aviso" }, "No Projeto, o ChatGPT pode ver todos os temas, e a etiqueta serve só de orientação. Use um Projeto por empresa. Para enviar só o trecho certo, pergunte aqui no painel e use “Copiar para usar no ChatGPT”.")]],
     api: ["API, neste painel", "A equipe pergunta aqui no navegador.", () => [el("h2", {}, "Usar com uma chave de API"),
       el("p", {}, c.ia.modelo ? `Já está ligado ao modelo ${c.ia.modelo}. É só perguntar.` : "Ligue a OpenAI, o Claude, o Gemini ou o Ollama, e a resposta vem redigida. Sem isso, o painel mostra o procedimento, sem custo."),
       el("div", { className: "linha acoes" }, el("button", { className: "principal", onclick: () => ir(c.ia.modelo ? "Perguntar" : "Configurações") }, c.ia.modelo ? "Ir para as perguntas" : "Ligar uma IA"))]],
     sistema: ["CRM ou outro sistema", "Pela nossa API ou pela API dele.", () => {
+      const ve = el("select", {}, el("option", { value: "tudo" }, "Todos os temas"), el("option", { value: "" }, "Só os temas que não são de um setor"), c.setores.map((s) => el("option", { value: s.id }, "Os de todos e os do setor " + s.nome)));
+      const nomeSetor = (k) => k.setores === null ? "vê todos os temas" : k.setores.length ? "setor " + k.setores.map((x) => c.setores.find((s) => s.id === x)?.nome).join(", ") : "só os temas de todos";
       const nome = el("input", { maxLength: 80, placeholder: "Ex.: CRM da recepção" }), saida = el("div"), lista = el("div");
-      const mostrar = () => lista.replaceChildren(...c.chaves.map((k) => { const b = el("button", { type: "button", "aria-label": "Apagar a chave " + k.nome, onclick: () => agir(b, saida, async () => { Object.assign(c, await api("apagar-chave", { id: k.id })); mostrar(); }) }, "Apagar"); return el("p", { className: "linha" }, el("b", {}, k.nome), el("span", { className: "suave pequeno" }, "criada em " + k.criada), b); }));
+      const mostrar = () => lista.replaceChildren(...c.chaves.map((k) => { const b = el("button", { type: "button", "aria-label": "Apagar a chave " + k.nome, onclick: () => agir(b, saida, async () => { Object.assign(c, await api("apagar-chave", { id: k.id })); mostrar(); }) }, "Apagar"); return el("p", { className: "linha" }, el("b", {}, k.nome), el("span", { className: "suave pequeno" }, "criada em " + k.criada + (c.setores.length ? " · " + nomeSetor(k) : "")), b); }));
       const botao = el("button", { className: "principal" }, "Gerar chave"); mostrar();
       const fornecer = () => [el("h2", {}, "O sistema pergunta ao painel"), el("p", {}, "Gere uma chave para cada sistema. Ela só dá acesso a esta empresa."),
-        el("form", { onsubmit: (e) => { e.preventDefault(); agir(botao, saida, async () => { const r = await api("chave", { nome: nome.value }); Object.assign(c, r); mostrar(); nome.value = "";
-          saida.replaceChildren(aviso("Copie agora. Por segurança, a chave não aparece de novo.", true), codigo(r.chave), botaoCopiar("Copiar chave", r.chave)); }); } }, campo("Para qual sistema?", nome), el("div", { className: "acoes" }, botao)), saida, lista,
+        el("form", { onsubmit: (e) => { e.preventDefault(); agir(botao, saida, async () => { const r = await api("chave", { nome: nome.value, setores: ve.value === "tudo" ? null : ve.value ? [ve.value] : [] }); Object.assign(c, r); mostrar(); nome.value = "";
+          saida.replaceChildren(aviso("Copie agora. Por segurança, a chave não aparece de novo.", true), codigo(r.chave), botaoCopiar("Copiar chave", r.chave)); }); } }, campo("Para qual sistema?", nome), c.setores.length ? campo("O que ele pode ver?", ve, "Se o sistema responde a clientes, escolha com cuidado: ele mostra a eles tudo o que puder ver.") : null, el("div", { className: "acoes" }, botao)), saida, lista,
         el("h2", { className: "acoes" }, "Se o sistema já usa a OpenAI"), el("p", {}, "Troque só o endereço e a chave. A economia passa a valer sem mudar o código."), codigo(`Endereço (base URL): ${base}\nChave: rag_...\nModelo: rag-with-tag`),
         c.ia.modelo ? null : el("p", { className: "suave pequeno" }, "Sem uma IA ligada em Configurações, a resposta é o próprio procedimento."),
         el("h2", { className: "acoes" }, "Se o sistema faz chamadas HTTP"), codigo(`curl ${base}/perguntar \\\n  -H "Authorization: Bearer rag_..." \\\n  -H "Content-Type: application/json" \\\n  -d '{"pergunta": "Aceitam plano de saúde?"}'`),
@@ -844,6 +850,86 @@ async function telaUsar() {
   };
   const opcoes = Object.entries(caminhos).map(([id, [titulo, texto, montar]]) => el("label", {}, el("input", { type: "radio", name: "onde", value: id, onchange: () => passos.replaceChildren(el("section", { className: "cartao" }, ...montar().filter(Boolean))) }), titulo, el("small", {}, texto)));
   return [el("h1", {}, "Onde você vai usar?"), el("p", { className: "suave" }, "Pode usar em mais de um lugar. Os temas são os mesmos em todos."), el("div", { className: "lado" }, el("fieldset", { className: "escolhas", "aria-label": "Onde você vai usar" }, opcoes), passos)];
+}
+
+// O conector com login, para o Claude e o ChatGPT na web e no celular
+function blocoWeb(botaoCopiar) {
+  const estadoWeb = el("div", { "aria-live": "polite" }), saida = el("div"), resto = el("div"); let desenhado = "";
+  function mostrar(r) {
+    const marca = JSON.stringify(r); if (marca === desenhado) return; desenhado = marca;
+    const [cor, nome, texto] = r.ligado ? ["sim", "Ligado", "As pessoas cadastradas podem entrar pelo Claude e pelo ChatGPT."] : r.ligando ? ["falta", "Ligando…", "Na primeira vez pode levar um minuto."] : ["", "Desligado", "Ninguém de fora alcança os temas."];
+    estadoWeb.replaceChildren(el("div", { className: "estado " + cor }, el("div", {}, el("strong", {}, nome), el("p", {}, texto))), ...(r.erro ? [aviso(r.erro)] : []));
+    if (r.ligando) return resto.replaceChildren();
+    if (r.ligado) {
+      const desligar = el("button", { type: "button", onclick: () => agir(desligar, saida, async () => mostrar(await api("web-desligar", {}))) }, "Desligar"); desligar.disabled = !r.local;
+      return resto.replaceChildren(el("h3", {}, "Endereço do conector"), el("pre", { tabIndex: 0 }, r.endereco), botaoCopiar("Copiar endereço", r.endereco),
+        r.proprio ? "" : aviso("Este endereço é provisório: muda toda vez que você liga. Serve para testar. Para o dia a dia, use um endereço próprio."),
+        el("h3", { className: "acoes" }, "No Claude"), el("ol", {}, el("li", {}, "Abra as configurações, depois Conectores, e adicione um conector personalizado."), el("li", {}, "Cole o endereço e clique em Conectar."), el("li", {}, "Na página que abrir, entre com o seu usuário e senha daqui.")),
+        el("h3", {}, "No ChatGPT"), el("ol", {}, el("li", {}, "Nas configurações, crie um conector ou aplicativo com servidor MCP. Pode ser preciso ligar o modo de desenvolvedor, e nem todo plano tem."), el("li", {}, "Cole o endereço, escolha OAuth e entre com o seu usuário e senha daqui.")),
+        el("div", { className: "acoes" }, desligar));
+    }
+    const endereco = el("input", { type: "url", value: r.proprio, placeholder: "https://rag.suaempresa.com" }), botao = el("button", { className: "principal", disabled: !r.local || !r.pessoas }, "Ligar na internet");
+    resto.replaceChildren(el("form", { onsubmit: (e) => { e.preventDefault(); agir(botao, saida, async () => mostrar(await api("web-ligar", { endereco: endereco.value }))); } },
+      r.pessoas ? "" : el("div", { className: "aviso" }, "Primeiro, cadastre quem vai usar. A senha geral não vale na internet. ", el("button", { type: "button", className: "ligacao", onclick: () => ir("Pessoas") }, "Ir para Pessoas")),
+      el("p", {}, "Ao ligar, este computador passa a ter um endereço na internet que só aceita o login das pessoas cadastradas. O painel continua fora dele. O computador precisa ficar ligado e com esta janela aberta."),
+      el("details", {}, el("summary", {}, "Antes de ligar pela primeira vez"), el("p", {}, "O endereço vem da Cloudflare, pelo programa gratuito cloudflared. No Windows, abra o Terminal e cole:"), el("pre", { tabIndex: 0 }, "winget install --id Cloudflare.cloudflared"), el("p", { className: "suave pequeno" }, "Depois feche e abra este painel.")),
+      campo("Endereço próprio, se tiver", endereco, `Deixe vazio para testar com um endereço provisório. O próprio não muda, e precisa apontar para a porta ${r.porta} deste computador. O guia docs/conector-na-internet.md mostra como.`),
+      el("div", { className: "acoes" }, botao)));
+  }
+  const olhar = async () => { try { mostrar(await api("web")); } catch (e) { if (!desenhado) estadoWeb.replaceChildren(aviso(e.message)); } };
+  olhar(); const relogio = setInterval(() => { if (!estadoWeb.isConnected) return clearInterval(relogio); if (!document.hidden) olhar(); }, 2000);
+  return [el("h2", {}, "Claude ou ChatGPT na internet"), el("p", {}, "Funciona no navegador e no celular. Cada pessoa recebe só os temas do setor dela, e você corta o acesso em Pessoas."), estadoWeb, saida, resto,
+    estado.local ? null : aviso("Para ligar ou desligar, use o computador onde o programa está instalado.")];
+}
+
+// Quem entra, e o que cada um vê
+async function telaPessoas() {
+  let dados = await api("pessoas");
+  const setores = el("div"), gente = el("div"), recado = el("div", { "aria-live": "polite" });
+  const temas = (x) => x === 1 ? "1 tema" : `${n(x)} temas`;
+  const certeza = (botao, pergunta, acao) => () => { if (!botao.dataset.certeza) { botao.dataset.certeza = 1; botao.textContent = pergunta; return; } agir(botao, recado, acao); };
+  function mostrar(texto) {
+    recado.replaceChildren(...(texto ? [aviso(texto, true)] : []));
+    setores.replaceChildren(el("section", { className: "cartao" }, el("h2", {}, "Setores"),
+      el("p", { className: "suave" }, "O setor é dono de algumas etiquetas. Os temas com elas só aparecem para as pessoas do setor e para os gestores."),
+      dados.setores.map((s) => el("div", { className: "pacote" }, el("div", {}, el("strong", {}, s.nome), tags(s.etiquetas), el("p", { className: "suave pequeno" }, temas(dados.temas_por_setor[s.id]))), el("button", { type: "button", "aria-label": "Mudar o setor " + s.nome, onclick: () => editarSetor(s) }, "Mudar"))),
+      el("div", { className: "pacote" }, el("div", {}, el("strong", {}, "De todos"), el("p", { className: "suave pequeno" }, `${temas(dados.de_todos)} sem etiqueta de setor. Qualquer pessoa da empresa vê.`))),
+      el("div", { className: "acoes" }, el("button", { type: "button", onclick: () => editarSetor() }, "Criar setor"))));
+    gente.replaceChildren(el("section", { className: "cartao" }, el("h2", {}, "Pessoas"),
+      el("p", { className: "suave" }, "Cada uma entra com o próprio usuário e senha, aqui e no Claude ou ChatGPT."),
+      dados.pessoas.map((p) => el("div", { className: "pacote" + (p.ativo ? "" : " inativo") }, el("div", {}, el("strong", {}, p.nome), el("p", { className: "suave pequeno" }, `${p.usuario} · ${p.papel === "gestor" ? "gestor, vê tudo" : p.setores.map((x) => dados.setores.find((s) => s.id === x)?.nome).join(", ") || "só os temas de todos"}${p.ativo ? "" : " · sem acesso"}`)),
+        el("button", { type: "button", "aria-label": "Mudar " + p.nome, onclick: () => editarPessoa(p) }, "Mudar"))),
+      el("div", { className: "acoes" }, el("button", { type: "button", className: "principal", onclick: () => editarPessoa() }, "Cadastrar pessoa")),
+      dados.tem_equipe && dados.setores.length ? el("p", { className: "suave pequeno acoes" }, "A senha geral da equipe continua valendo e mostra só os temas de todos.") : null));
+  }
+  function editarSetor(s) {
+    const nome = el("input", { value: s?.nome || "", maxLength: 60, placeholder: "Ex.: Financeiro" }), outra = el("input", { placeholder: "Ex.: folha, boletos" }), botao = el("button", { className: "principal" }, "Salvar setor"), erro = el("div");
+    const marcas = dados.etiquetas.concat((s?.etiquetas || []).filter((x) => !dados.etiquetas.some((y) => y.tag === x)).map((tag) => ({ tag, temas: 0 }))).map((x) => [x.tag, el("input", { type: "checkbox", checked: !!s?.etiquetas.includes(x.tag) }), x.temas]);
+    const apagar = s && el("button", { type: "button", className: "contra" }, "Apagar setor");
+    if (s) apagar.addEventListener("click", certeza(apagar, `Os temas dele ficam visíveis a todos. Apagar?`, async () => { dados = await api("apagar-setor", { id: s.id }); mostrar(`Setor apagado. Os temas de ${s.nome} agora são de todos.`); }));
+    setores.replaceChildren(el("form", { className: "cartao", onsubmit: (e) => { e.preventDefault(); agir(botao, erro, async () => {
+        const lista = marcas.filter((m) => m[1].checked).map((m) => m[0]); dados = await api("setor", { id: s?.id, nome: nome.value, etiquetas: [...lista, outra.value].filter(Boolean).join(", ") }); mostrar("Setor salvo. Já vale para as próximas perguntas."); }); } },
+      el("h2", {}, s ? "Mudar setor" : "Novo setor"), campo("Nome do setor", nome),
+      el("fieldset", { className: "marcar" }, el("legend", {}, "Quais etiquetas são deste setor?"), marcas.map(([tag, caixa, quantos]) => el("label", {}, caixa, tag, el("span", { className: "suave pequeno" }, ` ${temas(quantos)}`)))),
+      campo("Outra etiqueta, que ainda não existe", outra), el("p", { className: "suave pequeno" }, "Um tema com etiquetas de dois setores aparece para os dois."),
+      el("div", { className: "linha acoes" }, botao, el("button", { type: "button", onclick: () => mostrar() }, "Cancelar"), apagar), erro));
+    nome.focus();
+  }
+  function editarPessoa(p) {
+    const nome = el("input", { value: p?.nome || "", maxLength: 80 }), usuario = el("input", { value: p?.usuario || "", maxLength: 60, autocomplete: "off", autocapitalize: "none", placeholder: "Ex.: ana.silva ou o e-mail" }), senha = el("input", { type: "password", autocomplete: "new-password", placeholder: p ? "Preencha só para trocar" : "" });
+    const papel = el("select", {}, el("option", { value: "equipe" }, "Equipe: pergunta e usa o quadro"), el("option", { value: "gestor" }, "Gestor: vê tudo e muda tudo")); papel.value = p?.papel || "equipe";
+    const ativo = el("input", { type: "checkbox", checked: p ? p.ativo : true }), marcas = dados.setores.map((s) => [s.id, el("input", { type: "checkbox", checked: !!p?.setores.includes(s.id) }), s.nome]);
+    const quais = el("fieldset", { className: "marcar" }, el("legend", {}, "De quais setores?"), marcas.length ? marcas.map(([, caixa, x]) => el("label", {}, caixa, x)) : el("p", { className: "suave pequeno" }, "Ainda não há setores. Sem eles, todos veem todos os temas.")), ajustar = () => { quais.hidden = papel.value === "gestor"; }; papel.addEventListener("change", ajustar); ajustar();
+    const botao = el("button", { className: "principal" }, p ? "Salvar" : "Cadastrar"), erro = el("div"), apagar = p && el("button", { type: "button", className: "contra" }, "Apagar");
+    if (p) apagar.addEventListener("click", certeza(apagar, "Clique de novo para apagar", async () => { dados = await api("apagar-pessoa", { id: p.id }); mostrar(`${p.nome} não entra mais.`); }));
+    gente.replaceChildren(el("form", { className: "cartao", onsubmit: (e) => { e.preventDefault(); agir(botao, erro, async () => {
+        dados = await api("pessoa", { id: p?.id, nome: nome.value, usuario: usuario.value, senha: senha.value, papel: papel.value, ativo: ativo.checked, setores: marcas.filter((m) => m[1].checked).map((m) => m[0]) }); mostrar(p ? "Salvo. Já está valendo." : `${nome.value} já pode entrar. Passe a senha para a pessoa e peça que troque, clicando no próprio nome no alto do painel.`); }); } },
+      el("h2", {}, p ? "Mudar pessoa" : "Nova pessoa"), campo("Nome", nome), campo("Usuário", usuario), campo("Senha", senha, "Pelo menos 8 caracteres. Trocar a senha desconecta a pessoa de todos os lugares."), campo("O que ela faz?", papel), quais,
+      p ? el("label", {}, ativo, "Pode entrar") : null, el("div", { className: "linha acoes" }, botao, el("button", { type: "button", onclick: () => mostrar() }, "Cancelar"), apagar), erro));
+    nome.focus();
+  }
+  mostrar();
+  return [el("h1", {}, "Pessoas"), el("p", { className: "suave" }, "Quem entra no painel e quais temas cada um vê."), recado, el("div", { className: "duas" }, gente, setores)];
 }
 
 // O painel lê os temas na API do cliente
@@ -950,10 +1036,10 @@ async function telaConfig() {
     el("form", { className: "cartao", onsubmit: (e) => { e.preventDefault(); agir(salvarG, erroG, async () => {
         const r = await api("geral", { empresa: empresa.value, ramo: ramo.value, rede: rede.checked, senha_equipe: equipe.value, senha_gestor: gestor.value });
         if (r.reiniciando) await new Promise((ok) => setTimeout(ok, 1500));
-        $("empresa").textContent = estado.empresa = r.empresa; const trocou = gestor.value; equipe.value = gestor.value = "";
+        estado.empresa = r.empresa; $("empresa").firstChild.textContent = r.empresa; const trocou = gestor.value; equipe.value = gestor.value = "";
         if (trocou) return iniciar();
         erroG.replaceChildren(aviso("Salvo.", true), r.rede ? comoAcessar() : ""); }); } },
-      el("h2", {}, "Empresa e acesso"), campo("Nome da empresa", empresa), campo("Ramo da empresa", ramo), campo("Senha da equipe", equipe, "Quem entra com ela só pode perguntar. Pelo menos 8 caracteres."), campo("Nova senha do gestor", gestor),
+      el("h2", {}, "Empresa e acesso"), campo("Nome da empresa", empresa), campo("Ramo da empresa", ramo), campo("Senha geral da equipe", equipe, "Uma só para todos. Quem entra com ela pergunta e usa o quadro, e vê os temas que não são de um setor. Para separar por setor, cadastre cada um em Pessoas."), campo("Nova senha do gestor", gestor),
       el("label", {}, rede, "Permitir acesso de outros computadores da rede", el("small", {}, "Use só na rede da empresa, nunca em Wi-Fi público. O computador do programa precisa ficar ligado. O Windows pode pedir permissão: escolha redes privadas. " + (c.local ? "Vale para todas as empresas." : "Só pode ser mudado no computador do programa."))),
       c.rede ? comoAcessar() : null, el("div", { className: "acoes" }, salvarG), erroG)), el("div", {},
     el("section", { className: "cartao" }, el("h2", {}, "Inteligência artificial"), el("p", { className: "suave" }, "Opcional. A pergunta e o trecho usado são enviados ao serviço escolhido, que cobra pelo uso. No Ollama, tudo fica neste computador."), blocoIA),

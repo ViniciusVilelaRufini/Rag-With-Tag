@@ -1190,5 +1190,167 @@ class Instalador(unittest.TestCase):
             self.assertEqual(arquivo.read_text(encoding="utf-8"), "{quebrado")
 
 
+class PessoasESetores(ComPainel):
+    def setUp(self):
+        super().setUp()
+        self.empresa = e = self.criar()
+        for t in e.temas()["temas"]:
+            e.apagar_tema(t)
+        for titulo, tag, texto in (("Horário", "atendimento", "Aberto às 8h."), ("Salários", "folha", "SEGREDO do pagamento."), ("Portão", "portaria", "Código na recepção.")):
+            self.assertEqual(self.salvar(titulo=titulo, etiquetas=tag, palavras="", conteudo=texto)[0], 200)
+        self.rh = self.pedir("/api/setor", {"nome": "RH", "etiquetas": "folha"})[1]["setores"][0]["id"]
+        self.gestor = self.cookie
+
+    def pessoa(self, usuario, setores=(), **k):
+        codigo, r = self.pedir("/api/pessoa", {"nome": usuario, "usuario": usuario, "senha": "senha-boa-1", "setores": list(setores), **k})
+        self.assertEqual(codigo, 200, r)
+        return next(p for p in r["pessoas"] if p["usuario"] == usuario)
+
+    def entrar(self, usuario, senha="senha-boa-1"):
+        self.cookie = ""
+        return self.pedir("/api/entrar", {"usuario": usuario, "senha": senha})[0]
+
+    def test_nenhuma_rota_da_equipe_mostra_o_outro_setor(self):
+        arquivo = next(t["arquivo"] for t in self.empresa.temas()["temas"] if t["titulo"] == "Salários")
+        self.pedir("/api/tarefa", {"titulo": "Conferir SEGREDO", "etiquetas": "folha"})
+        self.pedir("/api/tarefa", {"titulo": "Dúvida sobre salários", "coluna": "ia"})
+        for _ in range(50):
+            r = self.empresa.ver_quadro()["tarefas"]
+            if all(t["situacao"] != "pendente" for t in r):
+                break
+            time.sleep(.05)
+        self.assertIn("SEGREDO", str(r))
+        preso, aberto = (next(t for t in r if x in t["titulo"]) for x in ("Conferir", "Dúvida"))
+        self.pessoa("bia")
+        self.assertEqual(self.entrar("bia"), 200)
+        conversa = self.pedir("/api/conversar", {"pergunta": "salários"})[1]["conversa"]
+        corpos = {"/api/perguntar": {"pergunta": "salários"}, "/api/conversar": {"pergunta": "folha salários", "conversa": conversa}, "/api/abrir-conversa": {"id": conversa},
+                  "/api/apontar": {"pergunta": "pagamento", "arquivo": arquivo}, "/api/ajudou": {"pergunta": "pagamento", "arquivo": arquivo}, "/api/abrir": {"arquivo": arquivo},
+                  "/api/nao-ajudou": {"pergunta": "salários"}, "/api/mover": {"id": preso["id"], "coluna": "feito"}, "/api/tarefa": {"titulo": "x", "etiquetas": "folha"},
+                  "/api/refazer-resposta": {"id": preso["id"]}, "/api/aprovar-resposta": {"id": aberto["id"], "versao": aberto["versao"]}}
+        for (metodo, rota), (papel, _) in painel.ROTAS.items():
+            if papel == "equipe":  # rota nova da equipe entra aqui sozinha
+                codigo, r = self.pedir(rota, None if metodo == "GET" else corpos.get(rota, {}))
+                for proibido in ("SEGREDO", "FOLHA", "Salários"):
+                    self.assertNotIn(proibido, json.dumps(r, ensure_ascii=False).replace("folha salários", ""), rota)
+        self.assertEqual(self.empresa.quadro.ler(preso["id"])["coluna"], "fazer")
+        self.assertEqual(self.empresa.quadro.ler(aberto["id"])["coluna"], "ia")
+        self.assertIn("tema de outro setor", str(self.empresa.lacunas()))
+
+    def test_quem_e_do_setor_ve(self):
+        self.pessoa("ana", [self.rh])
+        self.entrar("ana")
+        self.assertIn("SEGREDO", str(self.pedir("/api/perguntar", {"pergunta": "salários"})[1]))
+        self.assertEqual(self.pedir("/api/temas")[0], 403)
+
+    def test_senha_geral_da_equipe_so_ve_o_de_todos(self):
+        self.pedir("/api/geral", {"senha_equipe": "equipe-123"})
+        self.assertEqual(self.entrar("", "equipe-123"), 200)
+        self.assertNotIn("SEGREDO", str(self.pedir("/api/perguntar", {"pergunta": "salários"})[1]))
+        self.assertIn("8h", str(self.pedir("/api/perguntar", {"pergunta": "horário"})[1]))
+
+    def test_mudancas_valem_na_hora(self):
+        p = self.pessoa("ana", [self.rh])
+        self.entrar("ana")
+        self.empresa.salvar_pessoa({**p, "setores": []})
+        self.assertNotIn("SEGREDO", str(self.pedir("/api/perguntar", {"pergunta": "salários"})[1]))
+        self.empresa.salvar_pessoa({**p, "ativo": False})
+        self.assertEqual(self.pedir("/api/etiquetas")[0], 401)
+        self.assertEqual(self.entrar("ana"), 401)
+
+    def test_trocar_a_propria_senha(self):
+        self.pessoa("ana")
+        self.entrar("ana")
+        self.assertEqual(self.pedir("/api/minha-senha", {"atual": "errada", "nova": "senha-nova-2"})[0], 401)
+        self.assertEqual(self.pedir("/api/minha-senha", {"atual": "senha-boa-1", "nova": ""})[0], 400)
+        self.assertEqual(self.pedir("/api/minha-senha", {"atual": "senha-boa-1", "nova": "senha-nova-2"})[0], 200)
+        self.assertEqual(self.pedir("/api/etiquetas")[0], 200)
+        self.assertEqual(self.entrar("ana"), 401)
+        self.assertEqual(self.entrar("ana", "senha-nova-2"), 200)
+
+    def test_chave_presa_a_um_setor(self):
+        livre, presa = (self.pedir("/api/chave", {"nome": "crm", "setores": s})[1]["chave"] for s in (None, []))
+        self.assertIn("SEGREDO", str(self.api("perguntar", {"pergunta": "salários"}, livre)))
+        for rota in ("perguntar", "recortar"):
+            for corpo in ({"pergunta": "salários"}, {"pergunta": "x", "tags": ["folha"]}):
+                self.assertNotIn("SEGREDO", str(self.api(rota, corpo, presa)))
+        self.assertEqual(self.api("retorno", {"pergunta": "x", "ajudou": True, "tema": "Salários"}, presa)[0], 404)
+
+    def test_etiqueta_renomeada_continua_presa(self):
+        conteudo = planilha.escrever([("Temas", [20, 20, 40], [["Título", "Etiquetas", "Texto"], ["Horário", "atendimento", "Aberto às 8h."]]), ("Etiquetas", [20, 10, 20], [["Etiqueta", "Temas", "Novo nome"], ["FOLHA", "1", "pagamentos"]])])
+        self.empresa.importar(conteudo)
+        self.assertNotIn("Salários", str(self.empresa.titulos(())))
+        self.assertIn("Salários", str(self.empresa.titulos((self.rh,))))
+
+    def test_setor_e_pessoa_conferidos(self):
+        self.pessoa("ana")
+        for corpo in ({"nome": "", "usuario": "x1", "senha": "senha-boa-1"}, {"nome": "X", "usuario": "com espaço", "senha": "senha-boa-1"},
+                      {"nome": "X", "usuario": "ANA", "senha": "senha-boa-1"}, {"nome": "X", "usuario": "novo", "senha": "curta"}):
+            self.assertEqual(self.pedir("/api/pessoa", corpo)[0], 400, corpo)
+        self.assertEqual(self.pedir("/api/setor", {"nome": "rh", "etiquetas": "x"})[0], 400)
+        self.assertNotIn("senha", str(self.pedir("/api/pessoas")[1]["pessoas"]))
+
+    # ------------------------------------------------------- conversas
+    def test_conversa_continua_e_e_so_de_quem_escreveu(self):
+        self.salvar(titulo="Tag do carro", etiquetas="portaria", palavras="tag", conteudo="Peça na portaria.\n\n## Prazo\n\nO prazo de entrega é de 3 dias.\n\n## Valor\n\nCusta 20 reais.")
+        self.pessoa("ana")
+        self.pessoa("bia")
+        self.entrar("ana")
+        r = self.pedir("/api/conversar", {"pergunta": "bom dia"})[1]
+        self.assertEqual(r["mensagem"]["situacao"], "conversa")
+        c = r["conversa"]
+        self.assertIn("portaria", str(self.pedir("/api/conversar", {"conversa": c, "pergunta": "perdi a tag"})[1]["mensagem"]["temas"]))
+        r = self.pedir("/api/conversar", {"conversa": c, "pergunta": "qual o prazo?"})[1]
+        self.assertTrue(r["mensagem"]["seguindo"])
+        self.assertIn("3 dias", r["mensagem"]["trecho"])
+        self.assertNotIn("20 reais", r["mensagem"]["trecho"])
+        self.assertEqual(r["conversas"][0]["titulo"], "perdi a tag")
+        self.assertEqual(self.pedir("/api/conversar", {"conversa": c, "pergunta": "quem descobriu o Brasil?"})[1]["mensagem"]["situacao"], "recusada")
+        lida = self.pedir("/api/abrir-conversa", {"id": c})[1]["mensagens"]
+        self.assertEqual(len(lida), 4)
+        self.assertIn("3 dias", lida[2]["trecho"])
+        ana = self.cookie
+        self.entrar("bia")
+        self.assertEqual(self.pedir("/api/conversas")[1]["conversas"], [])
+        for rota, corpo in (("abrir-conversa", {"id": c}), ("conversar", {"conversa": c, "pergunta": "oi"})):
+            self.assertEqual(self.pedir("/api/" + rota, corpo)[0], 404)
+        self.pedir("/api/apagar-conversa", {"id": c})
+        self.cookie = ana
+        self.assertEqual(len(self.pedir("/api/conversas")[1]["conversas"]), 1)
+        self.assertEqual(self.pedir("/api/apagar-conversa", {"id": c})[1]["conversas"], [])
+
+    def test_continuacao_nao_pula_para_tema_parecido(self):
+        self.empresa.mudar_pacote({"pacote": "lgpd", "ligado": True})
+        self.salvar(titulo="Documentos para convênio", etiquetas="convenio", palavras="plano de saúde", conteudo="Para exames, levar carteirinha, documento com foto e pedido médico.")
+        c = self.pedir("/api/conversar", {"pergunta": "Aceitam plano de saúde?"})[1]["conversa"]
+        r = self.pedir("/api/conversar", {"conversa": c, "pergunta": "e quais documentos eu levo?"})[1]["mensagem"]
+        self.assertEqual([t["titulo"] for t in r["temas"]], ["Documentos para convênio"])
+        r = self.pedir("/api/conversar", {"conversa": c, "pergunta": "vazaram os dados dos clientes, e agora?"})[1]["mensagem"]
+        self.assertIn("Vazamento ou perda de dados", [t["titulo"] for t in r["temas"]])
+
+    def test_conversa_com_ia_leva_o_que_foi_dito(self):
+        self.empresa.config["ia"], pedidos = {"provedor": "openai", "modelo": "m"}, []
+
+        def ia(config, prompt, anteriores=()):
+            pedidos.append((prompt, anteriores))
+            return "Abre às 8h." if len(pedidos) == 1 else "Às oito da manhã."
+        with mock.patch.object(painel.modelos, "completar", ia):
+            c = self.pedir("/api/conversar", {"pergunta": "horário de atendimento"})[1]["conversa"]
+            r = self.pedir("/api/conversar", {"conversa": c, "pergunta": "resuma em uma frase"})[1]["mensagem"]
+        self.assertEqual((r["resposta"], r["seguindo"], len(pedidos)), ("Às oito da manhã.", True, 2))
+        self.assertIn("Aberto às 8h.", pedidos[1][0])
+        self.assertIn({"role": "assistant", "content": "Abre às 8h."}, pedidos[1][1])
+
+    def test_conversa_antiga_some_com_o_acesso(self):
+        p = self.pessoa("ana", [self.rh])
+        self.entrar("ana")
+        self.empresa.config["ia"] = {"provedor": "openai", "modelo": "m"}
+        with mock.patch.object(painel.modelos, "completar", lambda *a, **k: "O SEGREDO é dia 5."):
+            c = self.pedir("/api/conversar", {"pergunta": "folha de salários"})[1]["conversa"]
+        self.assertIn("SEGREDO", str(self.pedir("/api/abrir-conversa", {"id": c})[1]))
+        self.empresa.salvar_pessoa({**p, "setores": []})
+        self.assertNotIn("SEGREDO", str(self.pedir("/api/abrir-conversa", {"id": c})[1]))
+
+
 if __name__ == "__main__":
     unittest.main()

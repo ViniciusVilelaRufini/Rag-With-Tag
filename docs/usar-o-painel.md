@@ -3,7 +3,7 @@
 ## Primeira semana
 
 1. Cadastre os 10 assuntos que a equipe mais pergunta. Já tem uma lista? Em **Temas → Planilha**, baixe o modelo, preencha no Excel e importe.
-2. Em **Configurações**, crie a senha da equipe e marque **Permitir acesso de outros computadores da rede**. O painel mostra o endereço para abrir nos outros computadores.
+2. Em **Pessoas**, cadastre a equipe. Em **Configurações**, marque **Permitir acesso de outros computadores da rede**. O painel mostra o endereço para abrir nos outros computadores.
 3. Uma vez por semana, abra **Aprendizado** e crie os temas que faltam. A pergunta sai da lista quando o tema passa a respondê-la.
 
 ## Os primeiros temas
@@ -30,9 +30,32 @@ O caderno já vem com dois conjuntos, e cada tema mostra a fonte:
 
 Empresas criadas em versões antigas recebem os temas prontos ao abrir o painel, e os exemplos que vinham junto saem sozinhos. O que você editou fica.
 
-## Perguntar ou abrir direto
+## Conversar
 
-Em **Perguntar**, escreva a dúvida ou escolha um assunto na lista ao lado. Abrir pela lista não conta como pergunta e não ensina nada ao sistema.
+**Perguntar** é um chat. Escreva a dúvida e continue: "e qual o prazo?" segue no mesmo tema; citar outro assunto muda de tema.
+
+- **À esquerda, as conversas.** Ficam guardadas até você apagar, no máximo 200, e só você as vê. Quem entra com a senha geral da equipe tem a conversa só enquanto está dentro.
+- **À direita, as gavetas.** Cada etiqueta é uma gaveta. A da resposta abre sozinha; você também pode abrir um tema direto, sem perguntar. Isso não ensina nada ao sistema.
+- **Com IA**, dá para pedir resumo, explicação de outro jeito ou um texto pronto para enviar. Cada mensagem leva as anteriores, então conversas longas gastam mais. **Sem IA**, a continuação mostra a parte do tema que fala do que você perguntou.
+- Fora do que a empresa cadastrou, a resposta continua sendo a recusa.
+
+## Pessoas e setores
+
+Em **Pessoas**, cada um ganha usuário, senha e um papel: equipe ou gestor.
+
+O **setor** é dono de algumas etiquetas. O tema com uma delas só aparece para quem é do setor e para os gestores. Vale nas perguntas, nas gavetas, no quadro e no [Claude ou ChatGPT na internet](conector-na-internet.md).
+
+| Tema | Quem vê |
+|---|---|
+| Sem etiqueta de setor | Todos |
+| Com etiqueta de um setor | O setor e os gestores |
+| Com etiquetas de dois setores | Os dois e os gestores |
+
+- Ao escrever um tema, o painel mostra **Quem vê este tema**.
+- Pergunta sobre um tema de outro setor é recusada como qualquer outra. O gestor a encontra em **Aprendizado**, marcada como "tema de outro setor".
+- Apagar um setor deixa os temas dele abertos a todos. O painel avisa antes.
+- A pessoa troca a própria senha clicando no nome dela, no alto.
+- Ao gerar uma chave para outro sistema, escolha o que ele pode ver.
 
 ## Como escrever um bom tema
 
@@ -113,7 +136,7 @@ Com **3 confirmações** para o mesmo tema, as palavras da pergunta viram palavr
 - **Se aprendeu errado:** com 1 aviso de **Não ajudou** do gestor, ou 2 da equipe, a palavra aprendida sozinha é retirada e não volta. O gestor também pode clicar em **Desfazer**.
 - **O que nunca muda sozinho:** o texto dos temas e as palavras que uma pessoa escreveu.
 - **Na dúvida, não aprende:** se a palavra é comum demais ("hora", "sábado"), aparece em muitos temas, já indica outro tema, ou se as pessoas apontaram temas diferentes, a decisão fica com o gestor.
-- **Repetir o clique não adianta:** cada acesso ao painel conta uma vez. Como a senha da equipe é uma só, quem sair e entrar de novo conta outra vez.
+- **Repetir o clique não adianta:** cada pessoa cadastrada conta uma vez. Com a senha geral da equipe, quem sair e entrar de novo conta outra vez.
 - **Prefere decidir tudo?** Desmarque **Aprender sozinho** em **Aprendizado**. As confirmações viram sugestões.
 
 ## Quadro de tarefas
@@ -145,7 +168,7 @@ Arraste um chamado para ela, ou clique em **IA responde** no cartão. A resposta
 - **Atualização:** o que os outros mudam aparece em até 10 segundos.
 - **Concluídas:** saem da tela depois de 30 dias, mas continuam guardadas em `dados/<empresa>/quadro.db`.
 
-Como a equipe usa uma senha só, o quadro não registra quem moveu cada cartão. **Quem faz** é um texto livre. Evite escrever dados pessoais de clientes nas tarefas: na coluna **IA responde**, o texto do chamado vai para o serviço de IA.
+O quadro não registra quem moveu cada cartão. **Quem faz** é um texto livre. Evite escrever dados pessoais de clientes nas tarefas: na coluna **IA responde**, o texto do chamado vai para o serviço de IA.
 
 ## Quem pode o quê
 
@@ -154,8 +177,9 @@ Como a equipe usa uma senha só, o quadro não registra quem moveu cada cartão.
 | Perguntar e avisar que não ajudou | Sim | Sim |
 | Criar, editar e mover tarefas, aprovar respostas da IA | Sim | Sim |
 | Apagar tarefas | Sim | Não |
-| Temas, planilha, aprendizado, chaves e configurações | Sim | Não |
-| Cadastrar empresa e liberar a rede | Só no computador do programa | Não |
+| Ver temas de um setor | Todos | Só do próprio setor |
+| Pessoas, setores, temas, planilha, aprendizado, chaves e configurações | Sim | Não |
+| Cadastrar empresa, liberar a rede e ligar o conector na internet | Só no computador do programa | Não |
 
 ## Ligar uma IA (opcional)
 
@@ -185,6 +209,6 @@ Com IA, se nenhuma palavra bater, ela escolhe a etiqueta vendo só a lista de et
 
 - O acesso pela rede usa HTTP, sem criptografia. Use só na rede da empresa, nunca em Wi-Fi público, e **não** libere a porta 8765 na internet. Para um CRM na nuvem, veja [este guia](integrar-crm.md).
 - As senhas não são guardadas em texto. A chave de API fica em `dados/<empresa>/config.json`, neste computador: quem usa o computador pode ler esse arquivo.
-- O texto da pergunta só é gravado quando ela fica sem resposta, e é apagado depois de 90 dias. Oriente a equipe a não escrever nome ou documento de clientes nas perguntas.
+- As perguntas ficam nas conversas de quem as fez, em `dados/<empresa>/conversas.db`, até a pessoa apagar. As que ficam sem resposta também vão para o gestor, por 90 dias. Oriente a equipe a não escrever nome ou documento de clientes nas perguntas.
 
 [← Início](../README.md)

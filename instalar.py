@@ -98,23 +98,10 @@ def escolher_empresa(pedida):
     sys.exit(f"Escolha a empresa com --empresa. Disponíveis: {', '.join(existentes)}")
 
 
-def main():
-    opcoes = argparse.ArgumentParser(description="Liga uma empresa ao Claude Desktop.")
-    opcoes.add_argument("--empresa", help="nome da pasta em empresas/")
-    opcoes.add_argument("--remover", action="store_true")
-    args = opcoes.parse_args()
-    empresa = args.empresa if args.remover and args.empresa else escolher_empresa(args.empresa)
-    nome = f"rag-{empresa}"
-
-    if args.remover:
-        feitas = [p for p in pastas_do_claude() if alterar_configuracao(p, nome, None)]
-        print("Removido do Claude Desktop. Reinicie o aplicativo." if feitas else "Nada a remover no Claude Desktop.")
-        print(f"No Claude Code, rode: claude mcp remove {nome}")
-        return
-
+def preparar():
+    """O Python só desta pasta, com as dependências do conector."""
     if sys.version_info < (3, 10):
         sys.exit("Precisa de Python 3.10 ou mais novo: https://www.python.org/downloads/")
-
     if not PYTHON.exists() or subprocess.run([str(PYTHON), "-c", "import mcp.server"], capture_output=True).returncode:
         print("Instalando dependências (só dentro desta pasta)...", flush=True)
         venv.create(AMBIENTE, with_pip=True)
@@ -124,6 +111,25 @@ def main():
             check=True,
         )
 
+
+def main():
+    opcoes = argparse.ArgumentParser(description="Liga uma empresa ao Claude Desktop.")
+    opcoes.add_argument("--empresa", help="nome da pasta em empresas/")
+    opcoes.add_argument("--remover", action="store_true")
+    opcoes.add_argument("--preparar", action="store_true", help="só instala as dependências")
+    args = opcoes.parse_args()
+    if args.preparar:
+        return preparar()
+    empresa = args.empresa if args.remover and args.empresa else escolher_empresa(args.empresa)
+    nome = f"rag-{empresa}"
+
+    if args.remover:
+        feitas = [p for p in pastas_do_claude() if alterar_configuracao(p, nome, None)]
+        print("Removido do Claude Desktop. Reinicie o aplicativo." if feitas else "Nada a remover no Claude Desktop.")
+        print(f"No Claude Code, rode: claude mcp remove {nome}")
+        return
+
+    preparar()
     entrada = {"command": str(PYTHON), "args": [str(RAIZ / "programa" / "servidor_mcp.py"), empresa]}
     pastas = pastas_do_claude()
     for pasta in pastas:

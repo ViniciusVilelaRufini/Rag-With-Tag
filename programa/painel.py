@@ -28,6 +28,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))  # onde está o ins
 import fontes  # noqa: E402
 import instalar  # noqa: E402
 import modelos  # noqa: E402
+import pessoas  # noqa: E402
 import recorte  # noqa: E402
 from empresas import SESSAO, Central, Recusado, uma_linha  # noqa: E402
 
@@ -51,6 +52,80 @@ def enderecos_na_rede():
         except OSError:
             pass
     return sorted(a for a in achados if not a.startswith(("127.", "0.")))
+
+
+class ConectorWeb:
+    """Liga e desliga o servidor_web.py. Ele fecha junto com o painel."""
+
+    def __init__(self):
+        self.trava, self.processo, self.ligando, self.cancelar, self.endereco, self.erro = threading.Lock(), None, False, False, "", ""
+
+    def situacao(self):
+        with self.trava:
+            if self.endereco and self.processo.poll() is not None:
+                self.endereco, self.erro = "", "O conector parou. Ligue de novo."
+            return {"ligado": bool(self.endereco), "ligando": self.ligando, "endereco": self.endereco, "erro": self.erro}
+
+    def ligar(self, proprio, porta):
+        with self.trava:
+            if self.ligando or self.endereco:
+                return
+            self.ligando, self.erro, self.cancelar = True, "", False
+        threading.Thread(target=self._abrir, args=(proprio, porta), daemon=True).start()
+
+    def _abrir(self, proprio, porta):
+        endereco = erro = ""
+        processo = None
+        try:
+            with TRAVA_INSTALADOR:
+                r = subprocess.run([sys.executable, str(recorte.RAIZ / "instalar.py"), "--preparar"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                   timeout=600, stdin=subprocess.DEVNULL, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+            if r.returncode:
+                raise RuntimeError((r.stderr or r.stdout).strip()[-600:])
+            processo = subprocess.Popen([str(instalar.PYTHON), str(recorte.RAIZ / "programa" / "servidor_web.py"), "--filho", "--porta", str(porta),
+                                         *(["--endereco", proprio] if proprio else ["--tunel"])],
+                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
+                                        env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+            ultimas = []
+
+            def ler_erros():
+                for linha in processo.stderr:
+                    ultimas[:] = (ultimas + [linha.strip()])[-6:]
+            leitor = threading.Thread(target=ler_erros, daemon=True)
+            leitor.start()
+            linha = processo.stdout.readline().strip()
+            if linha.startswith("PRONTO "):
+                endereco = linha[7:]
+            else:
+                processo.wait(10)
+                leitor.join(2)
+                erro = "\n".join(ultimas) or "O conector não abriu."
+        except Exception as falha:  # noqa: BLE001 - qualquer falha vira recado na tela
+            erro = f"Não consegui ligar: {falha}"
+        with self.trava:
+            self.ligando, self.erro = False, erro
+            self.processo, self.endereco = (processo, endereco) if endereco and not self.cancelar else (None, "")
+            sobrou = processo if not self.endereco else None
+        if sobrou and sobrou.poll() is None:  # desligaram enquanto abria
+            self._fechar(sobrou)
+
+    def desligar(self):
+        with self.trava:
+            self.cancelar = True
+            processo, self.processo, self.endereco, self.erro = self.processo, None, "", ""
+        if processo and processo.poll() is None:
+            self._fechar(processo)
+
+    @staticmethod
+    def _fechar(processo):
+        processo.stdin.close()
+        try:
+            processo.wait(8)
+        except subprocess.TimeoutExpired:
+            processo.kill()
+
+
+CONECTOR_WEB = ConectorWeb()
 
 
 class Pedido(BaseHTTPRequestHandler):
@@ -143,19 +218,19 @@ class Pedido(BaseHTTPRequestHandler):
     def atender_api(self, metodo, caminho):
         corpo = self.ler_corpo() if metodo == "POST" else b""
         tipo, _, chave = (self.headers.get("Authorization") or "").partition(" ")
-        empresa = self.server.central.por_chave(chave.strip()) if tipo.lower() == "bearer" else None
+        empresa, self.escopo = self.server.central.por_chave(chave.strip()) if tipo.lower() == "bearer" else (None, ())
         if not empresa:
             raise Recusado(401, "Chave ausente ou inválida. Envie o cabeçalho: Authorization: Bearer rag_...")
         if (metodo, caminho) == ("GET", "/v1/models"):
             return self.enviar(200, {"object": "list", "data": [{"id": "rag-with-tag", "object": "model", "created": 0, "owned_by": "rag-with-tag"}]})
         if (metodo, caminho) == ("POST", "/v1/perguntar"):
             d = self.ler_json(corpo)
-            r = empresa.perguntar(d.get("pergunta"), d.get("tags"))
+            r = empresa.perguntar(d.get("pergunta"), d.get("tags"), escopo=self.escopo)
             return self.enviar(200, {"situacao": r["situacao"], "resposta": texto_da_resposta(r), "temas": r["temas"], "motivos": r["motivos"], "relacionados": [t["titulo"] for t in r["relacionados"]],
                                      "aviso": r["aviso"], "tokens": {"enviados": r["enviados"], "acervo_completo": r["completo"]}})
         if (metodo, caminho) == ("POST", "/v1/recortar"):
             d = self.ler_json(corpo)
-            r = empresa.perguntar(d.get("pergunta"), d.get("tags"), com_ia=False)
+            r = empresa.perguntar(d.get("pergunta"), d.get("tags"), com_ia=False, escopo=self.escopo)
             achou = r["situacao"] != "recusada"
             return self.enviar(200, {"situacao": "encontrada" if achou else "recusada", "prompt": r["prompt"], "resposta": "" if achou else r["resposta"],
                                      "temas": r["temas"], "motivos": r["motivos"], "tokens": {"enviados": r["enviados"], "acervo_completo": r["completo"]}})
@@ -165,8 +240,7 @@ class Pedido(BaseHTTPRequestHandler):
             return self.conversa(empresa, self.ler_json(corpo))
         raise Recusado(404, "Endereço não encontrado. Use /v1/perguntar, /v1/recortar ou /v1/chat/completions.")
 
-    @staticmethod
-    def retorno(empresa, d):
+    def retorno(self, empresa, d):
         """O outro sistema conta se a resposta serviu. É assim que o uso pelo CRM também ensina."""
         if not isinstance(d.get("ajudou"), bool) or not isinstance(d.get("pergunta"), str):
             raise Recusado(400, "Envie 'pergunta' (texto) e 'ajudou' (true ou false).")
@@ -174,12 +248,12 @@ class Pedido(BaseHTTPRequestHandler):
         origem = str(d.get("usuario") or f"{time.strftime('%Y-%m-%d')} {recorte.radicais(d['pergunta'])}")
         quem = "api:" + hashlib.sha256(origem.encode()).hexdigest()[:16]
         if not d["ajudou"]:
-            empresa.nao_ajudou(d["pergunta"], quem)
+            empresa.nao_ajudou(d["pergunta"], quem, escopo=self.escopo)
             return {"ok": True, "aprendidas": []}
-        tema = next((t for t in recorte.ativos(recorte.carregar(empresa.pasta)) if recorte.mesmo_titulo(t["titulo"], str(d.get("tema") or ""))), None)
+        tema = next((t for t in recorte.ativos(empresa.visiveis(self.escopo)) if recorte.mesmo_titulo(t["titulo"], str(d.get("tema") or ""))), None)
         if not tema:
             raise Recusado(404, "Informe em 'tema' o título de um tema ativo.")
-        return {"ok": True, "aprendidas": empresa.confirmar(d["pergunta"][:2000], tema["arquivo"], quem)}
+        return {"ok": True, "aprendidas": empresa.confirmar(d["pergunta"][:2000], tema["arquivo"], quem, escopo=self.escopo)}
 
     def conversa(self, empresa, d):
         """Compatível com a API da OpenAI: o sistema só troca o endereço e a chave."""
@@ -195,7 +269,7 @@ class Pedido(BaseHTTPRequestHandler):
             raise Recusado(400, "A última mensagem precisa ser do usuário (role: user), em texto.")
         sistema = [m for m in mensagens if m["role"] == "system"]
         antes = [m for m in mensagens[:-1] if m["role"] != "system"][-10:]
-        r = empresa.perguntar(mensagens[-1]["content"], anteriores=sistema + antes)
+        r = empresa.perguntar(mensagens[-1]["content"], anteriores=sistema + antes, escopo=self.escopo)
         texto, agora = texto_da_resposta(r), int(time.time())
         base = {"id": f"chatcmpl-{secrets.token_hex(12)}", "created": agora, "model": "rag-with-tag"}
         if d.get("stream"):
@@ -227,7 +301,7 @@ class Pedido(BaseHTTPRequestHandler):
             raise Recusado(404, "Não encontrado.")
         if metodo == "POST" and self.headers.get("X-Painel") != "1":  # outro site não consegue enviar este cabeçalho
             raise Recusado(403, "Pedido recusado.")
-        self.empresa, self.papel = self.server.central.sessao(self.cookie())
+        self.empresa, self.papel, self.pessoa = self.server.central.sessao(self.cookie())
         if exigido and not self.papel:
             raise Recusado(401, "Entre com a senha.")
         if exigido == "gestor" and self.papel != "gestor":
@@ -241,7 +315,8 @@ class Pedido(BaseHTTPRequestHandler):
 
     def r_estado(self, _):
         central = self.server.central
-        return {"programa": "rag-with-tag", "versao": VERSAO, "configurado": bool(central.empresas), "varias": len(central.empresas) > 1, "papel": self.papel,
+        return {"programa": "rag-with-tag", "versao": VERSAO, "configurado": bool(central.empresas), "varias": len(central.empresas) > 1, "papel": self.papel, "pessoa": self.pessoa["nome"] if self.pessoa else "",
+                "pessoas": any(e.config["pessoas"] for e in central.empresas.values()),
                 "empresa": self.empresa.config["empresa"] if self.empresa else "", "local": self.neste_computador}
 
     def r_encerrar(self, _):
@@ -266,17 +341,17 @@ class Pedido(BaseHTTPRequestHandler):
         self._sessao(central.abrir_sessao(nova, "gestor"))
 
     def r_entrar(self, d):
-        self._sessao(self.server.central.entrar(d.get("empresa"), str(d.get("senha") or ""), self.client_address[0]))
+        self._sessao(self.server.central.entrar(d.get("empresa"), str(d.get("senha") or ""), self.client_address[0], str(d.get("usuario") or "")))
 
     def r_sair(self, _):
         self.server.central.sessoes.pop(self.cookie(), None)
         self.enviar(200, {"ok": True}, extras=[("Set-Cookie", "rag_sessao=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")])
 
     def r_perguntar(self, d):
-        return self.empresa.perguntar(d.get("pergunta"), quem=self.quem)
+        return self.empresa.perguntar(d.get("pergunta"), quem=self.quem, escopo=self.alcance)
 
     def r_nao_ajudou(self, d):
-        return self.empresa.nao_ajudou(d.get("pergunta"), self.quem, self.papel == "gestor")
+        return self.empresa.nao_ajudou(d.get("pergunta"), self.quem, self.papel == "gestor", self.alcance)
 
     def r_resolver(self, d):
         self.empresa.historico.resolver(str(d.get("chave") or ""))
@@ -297,11 +372,35 @@ class Pedido(BaseHTTPRequestHandler):
 
     @property
     def quem(self):
-        """Identifica esta sessão para um voto não contar duas vezes, sem dizer quem é a pessoa."""
-        return hashlib.sha256(self.cookie().encode()).hexdigest()[:16]
+        """Identifica a pessoa, ou a sessão de quem usa a senha geral, para um voto não contar duas vezes."""
+        return hashlib.sha256((f"pessoa {self.pessoa['id']}" if self.pessoa else self.cookie()).encode()).hexdigest()[:16]
+
+    @property
+    def alcance(self):
+        """O que esta pessoa enxerga. Quem entra com a senha geral da equipe só vê o que é de todos."""
+        return pessoas.escopo_de(self.pessoa) if self.pessoa else pessoas.TUDO if self.papel == "gestor" else ()
+
+    @property
+    def dono(self):
+        """De quem são as conversas. A senha geral da equipe é de várias pessoas: a conversa fica só na sessão."""
+        return f"pessoa:{self.pessoa['id']}" if self.pessoa else "gestor" if self.papel == "gestor" else f"sessao:{self.quem}"
+
+    def r_apontar(self, d):
+        r = self.empresa.apontar(d.get("pergunta"), d.get("arquivo"), self.quem, self.papel == "gestor", self.alcance)
+        if isinstance(d.get("mensagem"), int):
+            self.empresa.conversas.trocar(self.dono, d["mensagem"], r)
+        return r
+
+    def r_minha_senha(self, d):
+        if not self.pessoa:
+            raise Recusado(400, "Quem entra com a senha geral pede ao gestor para trocar.")
+        # passa pelo mesmo limite de tentativas da entrada
+        self.server.central.conferir(self.empresa.config["empresa"], str(d.get("atual") or ""), self.client_address[0], self.pessoa["usuario"])
+        self.empresa.salvar_pessoa({**self.pessoa, "senha": str(d.get("nova") or "") or "-"})
+        self._sessao(self.server.central.abrir_sessao(self.empresa, self.papel, pessoas.por_id(self.empresa.config, self.pessoa["id"])))
 
     def r_ajudou(self, d):
-        return {"aprendidas": self.empresa.confirmar(str(d.get("pergunta") or "")[:2000], d.get("arquivo"), self.quem, self.papel == "gestor")}
+        return {"aprendidas": self.empresa.confirmar(str(d.get("pergunta") or "")[:2000], d.get("arquivo"), self.quem, self.papel == "gestor", self.alcance)}
 
     def r_aprender(self, d):
         with self.empresa.trava:
@@ -327,7 +426,7 @@ class Pedido(BaseHTTPRequestHandler):
         return self.r_config()
 
     def r_chave(self, d):
-        return {"chave": self.empresa.criar_chave(d.get("nome")), **self.r_config()}
+        return {"chave": self.empresa.criar_chave(d.get("nome"), d.get("setores") if isinstance(d.get("setores"), list) else None), **self.r_config()}
 
     def r_apagar_chave(self, d):
         self.empresa.apagar_chave(d.get("id"))
@@ -377,6 +476,28 @@ class Pedido(BaseHTTPRequestHandler):
                     raise Recusado(500, str(erro)) from None
         return self.r_claude(None)
 
+    def r_web(self, _):
+        return {**CONECTOR_WEB.situacao(), "proprio": self.server.central.geral.get("endereco_web", ""), "porta": self.server.server_port + 2, "local": self.neste_computador,
+                "pessoas": sum(p["ativo"] for p in self.empresa.config["pessoas"])}
+
+    def r_web_ligar(self, d):
+        self.exigir_este_computador("Ligue o conector na internet")
+        proprio, central = str(d.get("endereco") or "").strip().rstrip("/"), self.server.central
+        if proprio and not re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d+)?", proprio):
+            raise Recusado(400, "O endereço precisa ser só https:// e o nome, como https://rag.empresa.com")
+        if not any(p["ativo"] for p in self.empresa.config["pessoas"]):
+            raise Recusado(400, "Cadastre pelo menos uma pessoa em Pessoas. A senha geral não vale na internet.")
+        with central.trava:
+            central.geral["endereco_web"] = proprio
+            central.salvar_geral()
+        CONECTOR_WEB.ligar(proprio, self.server.server_port + 2)
+        return self.r_web(None)
+
+    def r_web_desligar(self, _):
+        self.exigir_este_computador("Desligue o conector")
+        CONECTOR_WEB.desligar()
+        return self.r_web(None)
+
     def r_geral(self, d):
         central, empresa = self.server.central, self.empresa
         gestor, equipe = d.get("senha_gestor") or None, d.get("senha_equipe") or None
@@ -411,14 +532,20 @@ ROTAS = {
     ("POST", "/api/entrar"): (None, Pedido.r_entrar),
     ("POST", "/api/sair"): (None, Pedido.r_sair),
     ("POST", "/api/perguntar"): ("equipe", Pedido.r_perguntar),
-    ("GET", "/api/etiquetas"): ("equipe", lambda p, _: p.empresa.etiquetas()),
-    ("GET", "/api/quadro"): ("equipe", lambda p, _: p.empresa.ver_quadro()),
-    ("POST", "/api/tarefa"): ("equipe", lambda p, d: p.empresa.salvar_tarefa(d)),
-    ("POST", "/api/mover"): ("equipe", lambda p, d: p.empresa.mover_tarefa(d)),
-    ("POST", "/api/refazer-resposta"): ("equipe", lambda p, d: p.empresa.refazer_resposta(d)),
-    ("POST", "/api/aprovar-resposta"): ("equipe", lambda p, d: p.empresa.aprovar_resposta(d, p.quem)),
+    ("GET", "/api/etiquetas"): ("equipe", lambda p, _: p.empresa.etiquetas(p.alcance)),
+    ("GET", "/api/quadro"): ("equipe", lambda p, _: p.empresa.ver_quadro(p.alcance)),
+    ("POST", "/api/tarefa"): ("equipe", lambda p, d: p.empresa.salvar_tarefa(d, p.alcance)),
+    ("POST", "/api/mover"): ("equipe", lambda p, d: p.empresa.mover_tarefa(d, p.alcance)),
+    ("POST", "/api/refazer-resposta"): ("equipe", lambda p, d: p.empresa.refazer_resposta(d, p.alcance)),
+    ("POST", "/api/aprovar-resposta"): ("equipe", lambda p, d: p.empresa.aprovar_resposta(d, p.quem, p.alcance)),
     ("POST", "/api/apagar-tarefa"): ("gestor", lambda p, d: p.empresa.apagar_tarefa(d)),
     ("POST", "/api/nao-ajudou"): ("equipe", Pedido.r_nao_ajudou),
+    ("POST", "/api/minha-senha"): ("equipe", Pedido.r_minha_senha),
+    ("GET", "/api/pessoas"): ("gestor", lambda p, _: p.empresa.ver_pessoas()),
+    ("POST", "/api/pessoa"): ("gestor", lambda p, d: p.empresa.salvar_pessoa(d)),
+    ("POST", "/api/apagar-pessoa"): ("gestor", lambda p, d: p.empresa.apagar_pessoa(d)),
+    ("POST", "/api/setor"): ("gestor", lambda p, d: p.empresa.salvar_setor(d)),
+    ("POST", "/api/apagar-setor"): ("gestor", lambda p, d: p.empresa.apagar_setor(d)),
     ("GET", "/api/temas"): ("gestor", lambda p, _: p.empresa.temas()),
     ("POST", "/api/temas"): ("gestor", lambda p, d: p.empresa.salvar_tema(d)),
     ("POST", "/api/sugestoes"): ("gestor", lambda p, d: p.empresa.sugerir(d)),
@@ -428,9 +555,13 @@ ROTAS = {
     ("POST", "/api/versoes"): ("gestor", lambda p, d: p.empresa.versoes(d)),
     ("POST", "/api/apagar"): ("gestor", lambda p, d: p.empresa.apagar_tema(d)),
     ("POST", "/api/ajudou"): ("equipe", Pedido.r_ajudou),
-    ("POST", "/api/apontar"): ("equipe", lambda p, d: p.empresa.apontar(d.get("pergunta"), d.get("arquivo"), p.quem, p.papel == "gestor")),
-    ("GET", "/api/titulos"): ("equipe", lambda p, _: p.empresa.titulos()),
-    ("POST", "/api/abrir"): ("equipe", lambda p, d: p.empresa.abrir(d.get("arquivo"))),
+    ("POST", "/api/apontar"): ("equipe", Pedido.r_apontar),
+    ("GET", "/api/conversas"): ("equipe", lambda p, _: {"conversas": p.empresa.conversas.listar(p.dono)}),
+    ("POST", "/api/conversar"): ("equipe", lambda p, d: p.empresa.conversar(d, p.dono, p.quem, p.alcance)),
+    ("POST", "/api/abrir-conversa"): ("equipe", lambda p, d: p.empresa.abrir_conversa(d, p.dono, p.alcance)),
+    ("POST", "/api/apagar-conversa"): ("equipe", lambda p, d: p.empresa.apagar_conversa(d, p.dono)),
+    ("GET", "/api/titulos"): ("equipe", lambda p, _: p.empresa.titulos(p.alcance)),
+    ("POST", "/api/abrir"): ("equipe", lambda p, d: p.empresa.abrir(d.get("arquivo"), p.alcance)),
     ("POST", "/api/conversam"): ("gestor", lambda p, d: p.empresa.conversam_com(d)),
     ("POST", "/api/ensinar"): ("gestor", lambda p, d: p.empresa.ensinar(d)),
     ("POST", "/api/esquecer"): ("gestor", Pedido.r_esquecer),
@@ -454,6 +585,9 @@ ROTAS = {
     ("GET", "/api/claude"): ("gestor", Pedido.r_claude),
     ("POST", "/api/ligar-claude"): ("gestor", Pedido.r_ligar_claude),
     ("POST", "/api/desligar-claude"): ("gestor", Pedido.r_desligar_claude),
+    ("GET", "/api/web"): ("gestor", Pedido.r_web),
+    ("POST", "/api/web-ligar"): ("gestor", Pedido.r_web_ligar),
+    ("POST", "/api/web-desligar"): ("gestor", Pedido.r_web_desligar),
     ("POST", "/api/geral"): ("gestor", Pedido.r_geral),
 }
 
@@ -598,6 +732,7 @@ def main():
         finally:
             servidor.server_close()
         if not servidor.reiniciar:
+            CONECTOR_WEB.desligar()
             return
 
 

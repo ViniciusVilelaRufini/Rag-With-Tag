@@ -372,6 +372,38 @@ def achar(acervo, pergunta):
 
 
 # ----------------------------------------------------------------- ligações entre temas
+DE_PERGUNTA = frozenset(radicais("qual quais quanto quantos quando como onde quem isso isto esse essa este esta dele dela eles elas aqui ali "
+                                 "tambem preciso posso pode podem quero queria saber fica ficar ser estar voce voces ainda entao mais menos outro outra fazer faz faco leva levo levar").split())
+
+
+def _assuntos(texto):
+    """Como conceitos(), mas aceita palavras comuns, como prazo e valor: com o tema já escolhido, elas bastam."""
+    return {CONCEITO.get(raiz(p), raiz(p)) for p in radicais(texto).split() if len(p) >= 3 and p not in LIGA and p not in DE_PERGUNTA}
+
+
+def cobre(temas, pergunta):
+    """Os temas já abertos falam de tudo o que foi perguntado agora?"""
+    alvo = _assuntos(pergunta)
+    return bool(alvo) and any(alvo <= _assuntos(f"{t['titulo']} {t['conteudo']}") for t in temas)
+
+
+def trecho(temas, pergunta):
+    """Sem IA, a continuação da conversa: as partes dos temas já abertos que falam do que a pessoa perguntou agora.
+    Vazio se elas não cobrem ao menos metade dos assuntos da pergunta."""
+    alvo, partes = _assuntos(pergunta), []
+    for t in temas:
+        titulo = ""
+        for bloco in re.split(r"\n\s*\n|\n(?=#)", sem_ligacoes(t["conteudo"]).strip()):
+            if bloco.lstrip().startswith("#") and "\n" not in bloco.strip():
+                titulo = bloco.strip()  # título sozinho: acompanha a parte de baixo
+                continue
+            inteiro = f"{titulo}\n{bloco}".strip()
+            partes.append((len(alvo & _assuntos(inteiro)), inteiro))
+            titulo = ""
+    melhor = max((nota for nota, _ in partes), default=0)
+    return "\n\n".join([x for nota, x in partes if nota == melhor][:3]) if melhor and melhor * 2 >= len(alvo) else ""
+
+
 def relacionados(acervo, temas, limite=3):
     """Os temas que conversam com estes: [(tema, etiquetas em comum)], do mais próximo para o mais distante.
 

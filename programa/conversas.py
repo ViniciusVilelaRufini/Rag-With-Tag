@@ -1,0 +1,98 @@
+"""As conversas de cada pessoa com o sistema. Ficam no computador da empresa, e só o dono delas as vê.
+
+Guardam a pergunta, o texto da IA e quais temas foram usados, nunca uma cópia do tema: ao reabrir a conversa,
+o tema aparece como está hoje, e some se a pessoa perdeu o acesso ao setor.
+"""
+import json
+import re
+import sqlite3
+import time
+from contextlib import closing
+from pathlib import Path
+
+import recorte
+
+MAXIMO = 200          # conversas guardadas por pessoa; as mais antigas saem
+DIAS_SEM_DONO = 2     # quem entra com a senha geral da equipe só tem a conversa enquanto a sessão dura
+
+CORTESIAS = {
+    "Oi! Sobre qual assunto da empresa você quer saber?": r"(oi+|ola|opa|e ai|bom dia|boa tarde|boa noite|hello|hi)( (tudo bem|tudo bom|td bem|pessoal|gente|tudo certo))?|tudo (bem|bom)",
+    "De nada! Se precisar de outra coisa, é só perguntar.": r"(muito )?(obrigad[oa]|brigad[oa]|valeu|vlw|obg)( (muito|demais|pela ajuda))?",
+    "Certo. Se precisar de outra coisa, é só perguntar.": r"ok|okay|certo|entendi|beleza|blz|perfeito|show|otimo|tchau|ate mais|ate logo|ok obrigad[oa]",
+}
+
+
+def cortesia(texto):
+    """A resposta para um cumprimento ou agradecimento, que não é pergunta nem vira lacuna."""
+    limpo = re.sub(r"[^a-z ]+", " ", recorte.sem_acento(texto).lower())
+    limpo = " ".join(limpo.split())
+    return next((resposta for resposta, padrao in CORTESIAS.items() if re.fullmatch(padrao, limpo)), "")
+
+
+class Conversas:
+    def __init__(self, caminho):
+        self.caminho = Path(caminho)
+        self.caminho.parent.mkdir(parents=True, exist_ok=True)
+        with closing(self._abrir()) as db, db:
+            db.execute("create table if not exists conversas (id integer primary key autoincrement, dono text, titulo text, mudou real)")
+            db.execute("""create table if not exists mensagens (id integer primary key autoincrement, conversa integer, pergunta text, situacao text,
+                resposta text, temas text, dados text, quando real)""")
+            db.execute("create index if not exists da_conversa on mensagens (conversa)")
+
+    def _abrir(self):
+        return sqlite3.connect(self.caminho, timeout=10)
+
+    @staticmethod
+    def _apagar(db, condicao, valores):
+        db.execute(f"delete from mensagens where conversa in (select id from conversas where {condicao})", valores)
+        db.execute(f"delete from conversas where {condicao}", valores)
+
+    def listar(self, dono):
+        with closing(self._abrir()) as db:
+            return [dict(zip(("id", "titulo", "mudou"), x)) for x in db.execute("select id, titulo, mudou from conversas where dono = ? order by mudou desc", (dono,))]
+
+    def existe(self, dono, conversa):
+        with closing(self._abrir()) as db:
+            return db.execute("select 1 from conversas where id = ? and dono = ?", (conversa, dono)).fetchone() is not None
+
+    def ler(self, dono, conversa, ultimas=100):
+        with closing(self._abrir()) as db:
+            linhas = db.execute("""select m.id, m.pergunta, m.situacao, m.resposta, m.temas, m.dados, m.quando from mensagens m join conversas c on c.id = m.conversa
+                where c.id = ? and c.dono = ? order by m.id desc limit ?""", (conversa, dono, ultimas)).fetchall()
+        return [{**json.loads(x[5]), "id": x[0], "pergunta": x[1], "situacao": x[2], "resposta": x[3], "guardados": json.loads(x[4]), "quando": x[6]} for x in reversed(linhas)]
+
+    def anotar(self, dono, conversa, pergunta, r):
+        """Guarda a mensagem, criando a conversa se for a primeira. Devolve (conversa, mensagem)."""
+        agora = time.time()
+        with closing(self._abrir()) as db, db:
+            if conversa is None:
+                conversa = db.execute("insert into conversas (dono, titulo, mudou) values (?, ?, ?)", (dono, " ".join(pergunta.split())[:80], agora)).lastrowid
+                self._apagar(db, "dono = ? and id not in (select id from conversas where dono = ? order by mudou desc limit ?)", (dono, dono, MAXIMO))
+                self._apagar(db, "dono like 'sessao:%' and mudou < ?", (agora - DIAS_SEM_DONO * 86400,))
+            elif r["situacao"] != "conversa":  # começou com "bom dia": o nome passa a ser a primeira pergunta
+                db.execute("""update conversas set titulo = ? where id = ? and not exists (select 1 from mensagens where conversa = conversas.id and situacao <> 'conversa')""",
+                           (" ".join(pergunta.split())[:80], conversa))
+            db.execute("update conversas set mudou = ? where id = ?", (agora, conversa))
+            mensagem = db.execute("insert into mensagens (conversa, pergunta, situacao, resposta, temas, dados, quando) values (?, ?, ?, ?, ?, ?, ?)",
+                                  (conversa, pergunta, *self._valores(r), agora)).lastrowid
+        return conversa, mensagem
+
+    def trocar(self, dono, mensagem, r):
+        """A pessoa mostrou qual era o tema certo: a mensagem passa a mostrar essa resposta."""
+        with closing(self._abrir()) as db, db:
+            db.execute("update mensagens set situacao = ?, resposta = ?, temas = ?, dados = ? where id = ? and conversa in (select id from conversas where dono = ?)",
+                       (*self._valores(r), mensagem, dono))
+
+    @staticmethod
+    def _valores(r):
+        dados = {k: r[k] for k in ("motivos", "enviados", "completo", "seguindo", "apontado") if r.get(k)}
+        temas = [{"arquivo": t["arquivo"], "tags": t["tags"]} for t in r["temas"]]
+        return r["situacao"], r["resposta"], json.dumps(temas, ensure_ascii=False), json.dumps(dados, ensure_ascii=False)
+
+    def apagar(self, dono, conversa):
+        with closing(self._abrir()) as db, db:
+            self._apagar(db, "id = ? and dono = ?", (conversa, dono))
+
+    def apagar_de(self, dono):
+        with closing(self._abrir()) as db, db:
+            self._apagar(db, "dono = ?", (dono,))

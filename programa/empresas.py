@@ -22,8 +22,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import aprendizado
+import conversas
 import fontes
 import modelos
+import pessoas
 import planilha
 import recorte
 import sugestoes
@@ -77,6 +79,13 @@ def uma_linha(texto, maximo=80):
     return " ".join(str(texto or "").split())[:maximo]
 
 
+def exigir(par):
+    """(valor, erro) vira o valor ou uma recusa."""
+    if par[1]:
+        raise Recusado(400, par[1])
+    return par[0]
+
+
 class Empresa:
     def __init__(self, slug, temas, dados):
         self.slug, self.pasta, self.dados = slug, Path(temas), Path(dados)
@@ -84,11 +93,12 @@ class Empresa:
         self.historico = Historico(self.dados / "historico.db")
         self.aprendizado = aprendizado.Aprendizado(self.dados / "aprendizado.db")
         self.quadro = Quadro(self.dados / "quadro.db")
+        self.conversas = conversas.Conversas(self.dados / "conversas.db")
         self.arquivo_config = self.dados / "config.json"
         self.trava = threading.RLock()
         self.respondendo = threading.Lock()
         self.achados = (None, {})  # procedimento de cada cartão, enquanto nem o tema nem o cartão mudam
-        self.config = {"empresa": slug, "ramo": "", "senhas": {}, "ia": {}, "chaves": [], "fontes": [], "aprender": True}
+        self.config = {"empresa": slug, "ramo": "", "senhas": {}, "ia": {}, "chaves": [], "fontes": [], "aprender": True, "pessoas": [], "setores": []}
         if self.arquivo_config.exists():
             self.config.update(json.loads(self.arquivo_config.read_text(encoding="utf-8")))
 
@@ -109,15 +119,65 @@ class Empresa:
         novas.update({nome: resumir_senha(senha) for nome, senha in pedidas.items() if senha is not None})
         self.config["senhas"] = novas
 
+    # ------------------------------------------------- pessoas e setores
+    def visiveis(self, escopo=pessoas.TUDO):
+        """Os temas que a pessoa pode ver. Tudo o que a equipe consulta passa por aqui."""
+        return pessoas.filtrar(self.config, escopo, recorte.carregar(self.pasta))
+
+    def ver_pessoas(self):
+        acervo = recorte.ativos(recorte.carregar(self.pasta))
+        dono = pessoas.donos(self.config)
+        contagem = Counter(tag for t in acervo for tag in t["tags"])
+        return {**pessoas.ver(self.config), "etiquetas": [{"tag": tag, "temas": n} for tag, n in sorted(contagem.items())],
+                "temas_por_setor": {s["id"]: sum(bool(set(s["etiquetas"]) & set(t["tags"])) for t in acervo) for s in self.config["setores"]},
+                "de_todos": sum(not any(tag in dono for tag in t["tags"]) for t in acervo), "tem_equipe": "equipe" in self.config["senhas"]}
+
+    def salvar_pessoa(self, d):
+        with self.trava:
+            nova = exigir(pessoas.montar_pessoa(self.config, d, resumir_senha))
+            if any(nova["id"] == p["id"] for p in self.config["pessoas"]):
+                self.config["pessoas"] = [nova if p["id"] == nova["id"] else p for p in self.config["pessoas"]]
+            else:
+                self.config["pessoas"] = self.config["pessoas"] + [nova]
+            self.salvar_config()
+        return self.ver_pessoas()
+
+    def apagar_pessoa(self, d):
+        self.conversas.apagar_de(f"pessoa:{d.get('id')}")
+        with self.trava:
+            self.config["pessoas"] = [p for p in self.config["pessoas"] if p["id"] != d.get("id")]
+            self.salvar_config()
+        return self.ver_pessoas()
+
+    def salvar_setor(self, d):
+        with self.trava:
+            novo = exigir(pessoas.montar_setor(self.config, d))
+            antigos = self.config["setores"]
+            self.config["setores"] = [novo if s["id"] == novo["id"] else s for s in antigos] if d.get("id") else antigos + [novo]
+            self.salvar_config()
+        return self.ver_pessoas()
+
+    def apagar_setor(self, d):
+        """As etiquetas do setor voltam a ser de todos. A tela avisa antes."""
+        with self.trava:
+            self.config["setores"] = [s for s in self.config["setores"] if s["id"] != d.get("id")]
+            for p in self.config["pessoas"]:
+                p["setores"] = [s for s in p["setores"] if s != d.get("id")]
+            for c in self.config["chaves"]:  # a chave continua presa: sem o setor, só vê o que é de todos
+                if c.get("setores") is not None:
+                    c["setores"] = [s for s in c["setores"] if s != d.get("id")]
+            self.salvar_config()
+        return self.ver_pessoas()
+
     # -------------------------------------------- chaves para outros sistemas
-    def criar_chave(self, nome):
+    def criar_chave(self, nome, setores=None):
         nome = uma_linha(nome)
         if not nome:
             raise Recusado(400, "Dê um nome para a chave, como o do sistema que vai usá-la.")
         chave = f"rag_{secrets.token_urlsafe(32)}"
         with self.trava:
             self.config["chaves"].append({"id": secrets.token_hex(4), "nome": nome, "resumo": resumir_chave(chave),
-                                          "criada": time.strftime("%d/%m/%Y")})
+                                          "setores": None if setores is None else [s["id"] for s in self.config["setores"] if s["id"] in setores], "criada": time.strftime("%d/%m/%Y")})
             self.salvar_config()
         return chave
 
@@ -127,19 +187,22 @@ class Empresa:
             self.salvar_config()
 
     # --------------------------------------------------------- perguntas
-    def perguntar(self, pergunta, tags=None, com_ia=True, anteriores=(), quem=""):
+    def perguntar(self, pergunta, tags=None, com_ia=True, anteriores=(), quem="", escopo=pessoas.TUDO, seguir=()):
         pergunta = str(pergunta or "").strip()
         if not pergunta or len(pergunta) > 2000:
             raise Recusado(400, "Escreva uma pergunta de até 2.000 caracteres.")
         if tags is not None and not (isinstance(tags, list) and all(isinstance(t, str) for t in tags)):
             raise Recusado(400, "'tags' precisa ser uma lista de textos.")
-        acervo, aviso, ia = recorte.carregar(self.pasta), "", self.config["ia"]
+        acervo, aviso, ia = self.visiveis(escopo), "", self.config["ia"]
         modelo = None
         if com_ia and ia.get("modelo"):
             def modelo(prompt):  # a conversa anterior só acompanha a resposta, não a escolha da etiqueta
                 return modelos.completar(ia, prompt, anteriores if "<material>" in prompt else ())
+        continuacao, gasto = None, 0
         try:
-            r = recorte.responder(acervo, pergunta, modelo, tags)
+            if seguir and tags is None and not recorte.encontrar(acervo, pergunta):
+                continuacao, gasto = self._continuar(acervo, pergunta, modelo, seguir)
+            r = continuacao or recorte.responder(acervo, pergunta, modelo, tags)
         except modelos.ErroDoModelo as erro:
             aviso = f"A IA não respondeu: {erro} Mostrando o procedimento."
             r = recorte.responder(acervo, pergunta, None, tags)
@@ -147,15 +210,79 @@ class Empresa:
                 raise Recusado(502, f"A IA não respondeu, e nenhuma palavra da pergunta bate com um tema. {erro}") from None
         boa = r["situacao"] in ("respondida", "procedimento")
         completo = tokens(recorte.montar_prompt(pergunta, recorte.ativos(acervo)))
-        enviados = tokens(r["prompt"]) + tokens(r.pop("antes", ""))
+        enviados = tokens(r["prompt"]) + tokens(r.pop("antes", "")) + gasto
         self.historico.registrar(boa, enviados, completo)
         if not boa:
-            self.historico.lacuna(pergunta, "sem tema" if r["situacao"] == "recusada" else "tema incompleto")
+            motivo = "sem tema" if r["situacao"] == "recusada" else "tema incompleto"
+            if motivo == "sem tema" and escopo is not pessoas.TUDO and recorte.achar(self.visiveis(), pergunta):
+                motivo = "tema de outro setor"  # só o gestor fica sabendo; a pessoa vê a recusa comum
+            self.historico.lacuna(pergunta, motivo)
         temas = [self._mostrar(t) for t in r["temas"]]
-        if quem and tags is None and r["situacao"] == "respondida" and len(temas) == 1 and not recorte.encontrar(acervo, pergunta):
-            self.confirmar(pergunta, temas[0]["arquivo"], quem)  # a IA achou o tema: da próxima vez, talvez nem precise dela
+        if quem and tags is None and not continuacao and r["situacao"] == "respondida" and len(temas) == 1 and not recorte.encontrar(acervo, pergunta):
+            self.confirmar(pergunta, temas[0]["arquivo"], quem, escopo=escopo)  # a IA achou o tema: da próxima vez, talvez nem precise dela
         proximos = [] if temas else [{"titulo": t["titulo"], "arquivo": t["arquivo"]} for t in aprendizado.proximos(acervo, pergunta)]
         return {**r, "proximos": proximos, "relacionados": self._conversam(acervo, r["temas"]), "temas": temas, "aviso": aviso, "enviados": enviados, "completo": completo}
+
+    def _continuar(self, acervo, pergunta, modelo, seguir):
+        """A pergunta não cita outro tema: talvez continue o assunto. (resposta ou None, tokens gastos na tentativa)."""
+        temas = [t for t in recorte.ativos(acervo) if t["arquivo"] in seguir][:recorte.LIMITE]
+        if not temas:
+            return None, 0
+        if not modelo:
+            # Nenhuma palavra cadastrada apareceu. Se o tema aberto não cobre a pergunta e outro se parece mais com ela, a conversa mudou
+            if not recorte.cobre(temas, pergunta) and any(t not in temas for t, _ in recorte.achar(acervo, pergunta)) or not (parte := recorte.trecho(temas, pergunta)):
+                return None, 0
+            return {"situacao": "procedimento", "resposta": "", "temas": temas, "motivos": [], "prompt": recorte.montar_prompt(pergunta, temas), "seguindo": True, "trecho": parte}, 0
+        r = recorte.responder(temas, pergunta, modelo, [tag for t in temas for tag in t["tags"]])
+        return ({**r, "seguindo": True}, 0) if r["situacao"] == "respondida" else (None, tokens(r["prompt"]))
+
+    # --------------------------------------------------------- conversas
+    CONVERSA = ("Isto é uma conversa. A pessoa pode continuar o assunto: pedir um resumo, uma explicação de outro jeito ou um texto "
+                "pronto para enviar a alguém. Atenda usando só o material da última mensagem. As respostas anteriores servem de contexto.")
+
+    def conversar(self, d, dono, quem, escopo=pessoas.TUDO):
+        """Uma mensagem no chat. O que foi dito antes vai junto, e a etiqueta continua decidindo o material."""
+        pergunta, conversa = str(d.get("pergunta") or "").strip(), d.get("conversa")
+        if conversa is not None and not (isinstance(conversa, int) and self.conversas.existe(dono, conversa)):
+            raise Recusado(404, "Esta conversa não existe mais.")
+        antes = self._ler_conversa(conversa, dono, escopo, 8) if conversa is not None else []
+        if texto := conversas.cortesia(pergunta):
+            r = {"situacao": "conversa", "resposta": texto, "temas": [], "motivos": []}
+        else:
+            historia = [{"role": "system", "content": self.CONVERSA}]
+            for m in antes:
+                dito = m["resposta"] or ("Mostrei o procedimento: " + "; ".join(t["titulo"] for t in m["temas"]) if m["temas"] else "")
+                if dito:
+                    historia += [{"role": "user", "content": m["pergunta"][:2000]}, {"role": "assistant", "content": dito[:3000]}]
+            ultimos = next((m["temas"] for m in reversed(antes) if m["temas"]), [])
+            r = self.perguntar(pergunta, anteriores=historia, quem=quem, escopo=escopo, seguir=[t["arquivo"] for t in ultimos])
+        conversa, mensagem = self.conversas.anotar(dono, conversa, pergunta, r)
+        return {"conversa": conversa, "mensagem": {**r, "id": mensagem, "pergunta": pergunta, "quando": time.time()}, "conversas": self.conversas.listar(dono)}
+
+    def _ler_conversa(self, conversa, dono, escopo, ultimas=100):
+        acervo, lidas = recorte.carregar(self.pasta), []
+        por_arquivo = {t["arquivo"]: t for t in acervo}
+        for m in self.conversas.ler(dono, conversa, ultimas):
+            guardados = m.pop("guardados")
+            # Vale a etiqueta de hoje; se o tema foi apagado, a do dia da resposta
+            m["oculta"] = not all(pessoas.enxerga(self.config, escopo, (por_arquivo.get(g["arquivo"]) or g)["tags"]) for g in guardados)
+            temas = [] if m["oculta"] else [por_arquivo[g["arquivo"]] for g in guardados if g["arquivo"] in por_arquivo]
+            if m["oculta"]:
+                m["resposta"] = ""
+            if m.get("seguindo") and m["situacao"] == "procedimento":
+                m["trecho"] = recorte.trecho(temas, m["pergunta"])
+            lidas.append({**m, "motivos": m.get("motivos", []), "aviso": "", "proximos": [], "relacionados": self._conversam(pessoas.filtrar(self.config, escopo, acervo), temas),
+                          "prompt": recorte.montar_prompt(m["pergunta"], temas) if temas else "", "temas": [self._mostrar(t) for t in temas]})
+        return lidas
+
+    def abrir_conversa(self, d, dono, escopo=pessoas.TUDO):
+        if not isinstance(d.get("id"), int) or not self.conversas.existe(dono, d["id"]):
+            raise Recusado(404, "Esta conversa não existe mais.")
+        return {"conversa": d["id"], "mensagens": self._ler_conversa(d["id"], dono, escopo)}
+
+    def apagar_conversa(self, d, dono):
+        self.conversas.apagar(dono, d.get("id") if isinstance(d.get("id"), int) else 0)
+        return {"conversas": self.conversas.listar(dono)}
 
     @staticmethod
     def _mostrar(tema):
@@ -189,7 +316,7 @@ class Empresa:
             marca = self._marca_do_padrao(t)
             t["pacote"], t["original"] = PACOTES.get(marca[0], "") if marca else "", self._original(t)
             t.pop("extras")
-        return {"temas": temas, "problemas": problemas, "ramo": self.config["ramo"], "tem_ia": bool(self.config["ia"].get("modelo")),
+        return {"temas": temas, "problemas": problemas, "setores": self.config["setores"], "ramo": self.config["ramo"], "tem_ia": bool(self.config["ia"].get("modelo")),
                 "pacotes": [{"id": p, "nome": n, "ligado": p in self.config["padroes"], "total": len(list((PADROES / n).glob("*.md")))} for p, n in PACOTES.items()]}
 
     @staticmethod
@@ -512,6 +639,9 @@ class Empresa:
                       "mudam": [{"titulo": a["titulo"], "campos": [nome for k, nome in (("titulo", "título"), ("tags", "etiquetas"), ("palavras", "palavras"), ("conteudo", "texto"), ("status", "status")) if a[k] != t[k]]}
                                 for a, t in mudam]}
             if gravar_mesmo:
+                if trocas:  # o setor acompanha a etiqueta renomeada; senão os temas dele ficariam abertos a todos
+                    self.config["setores"] = [{**s, "etiquetas": list(dict.fromkeys(s["etiquetas"] + trocar(s["etiquetas"])))} for s in self.config["setores"]]
+                    self.salvar_config()
                 for atual, tema in [(None, t) for t in novos] + mudam:
                     self.salvar_tema({"titulo": tema["titulo"], "etiquetas": ", ".join(tema["tags"]), "palavras": ", ".join(tema["palavras"]), "conteudo": tema["conteudo"],
                                       "status": tema["status"], **({"arquivo": atual["arquivo"], "versao": self._versao_agora(atual)} if atual else {})})
@@ -522,8 +652,8 @@ class Empresa:
         return next((t["versao"] for t in recorte.carregar(self.pasta) if t["arquivo"] == tema["arquivo"]), "")
 
     # ------------------------------------------------------ aprendizado
-    def _tema_ativo(self, arquivo):
-        acervo = recorte.carregar(self.pasta)
+    def _tema_ativo(self, arquivo, escopo=pessoas.TUDO):
+        acervo = self.visiveis(escopo)
         tema = next((t for t in recorte.ativos(acervo) if t["arquivo"] == arquivo), None)
         if not tema:
             raise Recusado(404, "Este tema não está mais ativo.")
@@ -534,11 +664,12 @@ class Empresa:
         for termo, palavra in palavras.items():
             self.aprendizado.marcar(tema["arquivo"], termo, palavra, origem, "ativa")
 
-    def confirmar(self, pergunta, arquivo, quem, gestor=False):
+    def confirmar(self, pergunta, arquivo, quem, gestor=False, escopo=pessoas.TUDO):
         """Alguém confirmou que este tema responde à pergunta. Devolve as palavras aprendidas agora.
         A palavra do gestor basta; da equipe e dos outros sistemas, são precisas VOTOS confirmações."""
         with self.trava:
-            acervo, tema = self._tema_ativo(arquivo)
+            _, tema = self._tema_ativo(arquivo, escopo)
+            acervo = self.visiveis()  # o que se aprende não pode confundir com os temas dos outros setores
             if any(t["arquivo"] == arquivo for t, _ in recorte.encontrar(acervo, pergunta)):
                 return []  # a pergunta já encontra este tema pelas palavras: nada a aprender
             prontas = {}
@@ -554,20 +685,20 @@ class Empresa:
         fora = aprendizado.ja_indicam(acervo, tema) | aprendizado.espalhados(acervo)
         return {termo: p for termo, p in aprendizado.palavras_da(pergunta).items() if termo not in fora and not self.aprendizado.estado(tema["arquivo"], termo)[0]}
 
-    def apontar(self, pergunta, arquivo, quem, gestor=False):
+    def apontar(self, pergunta, arquivo, quem, gestor=False, escopo=pessoas.TUDO):
         """A pergunta foi recusada, ou trouxe o tema errado, e a pessoa mostrou qual era o certo: responde e aprende."""
         pergunta = str(pergunta or "")[:2000]
-        aprendidas = self.confirmar(pergunta, arquivo, quem, gestor)
-        acervo, tema = self._tema_ativo(arquivo)
-        sem_palavras = not aprendidas and not self._aprendiveis(acervo, tema, pergunta)
+        aprendidas = self.confirmar(pergunta, arquivo, quem, gestor, escopo)
+        acervo, tema = self._tema_ativo(arquivo, escopo)
+        sem_palavras = not aprendidas and not self._aprendiveis(self.visiveis(), tema, pergunta)
         prompt = recorte.montar_prompt(pergunta, [tema])
         return {"situacao": "procedimento", "resposta": "", "motivos": [], "aviso": "", "prompt": prompt, "enviados": tokens(prompt), "apontado": True, "aprendidas": aprendidas, "sem_palavras": sem_palavras,
                 "completo": tokens(recorte.montar_prompt(pergunta, recorte.ativos(acervo))),
                 "relacionados": self._conversam(acervo, [tema]), "temas": [self._mostrar(tema)]}
 
-    def abrir(self, arquivo):
+    def abrir(self, arquivo, escopo=pessoas.TUDO):
         """Alguém escolheu o tema na lista, sem perguntar: mostra o texto e os vizinhos. Não ensina nada."""
-        acervo, tema = self._tema_ativo(arquivo)
+        acervo, tema = self._tema_ativo(arquivo, escopo)
         return {"situacao": "procedimento", "resposta": "", "motivos": [], "aviso": "", "temas": [self._mostrar(tema)], "relacionados": self._conversam(acervo, [tema])}
 
     def conversam_com(self, d):
@@ -575,19 +706,19 @@ class Empresa:
         return {"temas": [{"titulo": t["titulo"], "arquivo": t["arquivo"], "por": comuns} for t, comuns in
                           recorte.relacionados(acervo, [t for t in acervo if t["arquivo"] == d.get("arquivo")], 8)]}
 
-    def titulos(self):
-        return {"temas": sorted(({"titulo": t["titulo"], "arquivo": t["arquivo"], "tag": t["tags"][0], "pronto": bool(self._marca_do_padrao(t))} for t in recorte.ativos(recorte.carregar(self.pasta))), key=lambda t: recorte.sem_acento(t["titulo"]).lower())}
+    def titulos(self, escopo=pessoas.TUDO):
+        return {"temas": sorted(({"titulo": t["titulo"], "arquivo": t["arquivo"], "tag": t["tags"][0], "tags": t["tags"], "pronto": bool(self._marca_do_padrao(t))} for t in recorte.ativos(self.visiveis(escopo))), key=lambda t: recorte.sem_acento(t["titulo"]).lower())}
 
-    def nao_ajudou(self, pergunta, quem, gestor=False):
+    def nao_ajudou(self, pergunta, quem, gestor=False, escopo=pessoas.TUDO):
         """Anota para o gestor e, se foi uma palavra aprendida sozinha que trouxe o tema errado, esquece."""
         pergunta = str(pergunta or "")[:2000]
         self.historico.lacuna(pergunta, "não ajudou")
-        acervo = recorte.carregar(self.pasta)
+        acervo = self.visiveis(escopo)
         errados = [t for t, _ in recorte.achar(acervo, pergunta)]
         candidatos = aprendizado.proximos(acervo, pergunta) + [t for t, _ in recorte.relacionados(acervo, errados)] if errados else aprendizado.proximos(acervo, pergunta)
         proximos = list({t["arquivo"]: {"titulo": t["titulo"], "arquivo": t["arquivo"]} for t in candidatos if t not in errados}.values())[:4]
         with self.trava:
-            for tema, motivos in recorte.encontrar(recorte.carregar(self.pasta), pergunta):
+            for tema, motivos in recorte.encontrar(self.visiveis(escopo), pergunta):
                 for termo in {recorte.radicais(m) for m in motivos}:
                     if self.aprendizado.estado(tema["arquivo"], termo) == ("ativa", "sozinho") and self.aprendizado.contrariar(quem, tema["arquivo"], termo) >= (1 if gestor else aprendizado.CONTRAS):
                         self.esquecer(tema["arquivo"], termo, "desfeita")
@@ -626,7 +757,21 @@ class Empresa:
                 "sugestoes": [titulo(x) for x in votos if x["tema"] in temas and not tem(x)]}
 
     # ----------------------------------------------------------- quadro
-    def ver_quadro(self):
+    def _ve_resposta(self, escopo, tarefa, temas):
+        """A resposta da IA repete o texto do tema: quem não vê o tema não pode lê-la no cartão."""
+        if escopo is pessoas.TUDO or not tarefa["resposta"] or not self.config["setores"]:
+            return True
+        origem = json.loads(tarefa["origem"] or "[]") or [t["tags"] for t in temas]
+        return bool(origem) and all(pessoas.enxerga(self.config, escopo, tags) for tags in origem)
+
+    def _cartao(self, d, escopo):
+        """O cartão, se a pessoa pode vê-lo. Para quem não pode, ele não existe."""
+        tarefa = self.quadro.ler(d.get("id"))
+        if not tarefa or not pessoas.enxerga(self.config, escopo, tarefa["tags"]):
+            raise Recusado(404, "Este cartão não existe mais.")
+        return tarefa
+
+    def ver_quadro(self, escopo=pessoas.TUDO):
         acervo = recorte.carregar(self.pasta)
         tarefas, antigas = self.quadro.listar()
         marca, lembrados = hash(tuple((t["arquivo"], t["versao"]) for t in acervo)), {}
@@ -634,12 +779,18 @@ class Empresa:
         for t in tarefas:
             chave = (t["id"], t["versao"])
             temas = lembrados[chave] = antes[chave] if chave in antes else procedimentos(acervo, t)
+            t["oculta"] = not self._ve_resposta(escopo, t, temas)
+            if t["oculta"]:
+                t["resposta"] = ""
+            t.pop("origem")
+            temas = pessoas.filtrar(self.config, escopo, temas)
             t["temas"] = [{"titulo": x["titulo"], "tags": x["tags"], "conteudo": recorte.sem_ligacoes(x["conteudo"])} for x in temas]
             t["etiquetas"] = t["tags"] or list(dict.fromkeys(tag for x in temas for tag in x["tags"]))
         self.achados = (marca, lembrados)
-        return {"tarefas": tarefas, "antigas": antigas, "etiquetas": recorte.etiquetas(acervo), "tem_ia": bool(self.config["ia"].get("modelo"))}
+        tarefas = [t for t in tarefas if pessoas.enxerga(self.config, escopo, t["tags"])]
+        return {"tarefas": tarefas, "antigas": antigas, "etiquetas": recorte.etiquetas(pessoas.filtrar(self.config, escopo, acervo)), "tem_ia": bool(self.config["ia"].get("modelo"))}
 
-    def salvar_tarefa(self, d):
+    def salvar_tarefa(self, d, escopo=pessoas.TUDO):
         dados = {
             "titulo": uma_linha(d.get("titulo"), 150), "descricao": str(d.get("descricao") or "").replace("\r\n", "\n").strip()[:4000],
             "responsavel": uma_linha(d.get("responsavel"), 60), "prazo": str(d.get("prazo") or ""),
@@ -653,22 +804,26 @@ class Empresa:
                 date.fromisoformat(dados["prazo"])
             except ValueError:
                 raise Recusado(400, "Confira a data do prazo.") from None
-        if isinstance(d.get("resposta"), str):
+        if not pessoas.enxerga(self.config, escopo, dados["tags"]):
+            raise Recusado(403, "Estas etiquetas são de outro setor. Use uma do seu, ou deixe sem etiqueta para o cartão ficar visível a todos.")
+        antes = self._cartao(d, escopo) if d.get("id") else None
+        if isinstance(d.get("resposta"), str) and antes and self._ve_resposta(escopo, antes, procedimentos(self.visiveis(), antes)):
             dados["resposta"] = d["resposta"].strip()[:8000]
         if not d.get("id"):
             self.quadro.criar(dados)
         elif not self.quadro.editar(d["id"], d.get("versao"), dados):
             raise Recusado(409, "Este cartão foi alterado ou apagado por outra pessoa agora há pouco. Copie o seu texto, feche e abra o cartão de novo.")
         self.chamar_ia()
-        return self.ver_quadro()
+        return self.ver_quadro(escopo)
 
-    def mover_tarefa(self, d):
+    def mover_tarefa(self, d, escopo=pessoas.TUDO):
         if d.get("coluna") not in COLUNAS:
             raise Recusado(400, "Coluna desconhecida.")
+        self._cartao(d, escopo)
         if not self.quadro.mover(d.get("id"), d["coluna"], d.get("antes")):
             raise Recusado(404, "Este cartão já foi apagado.")
         self.chamar_ia()
-        return self.ver_quadro()
+        return self.ver_quadro(escopo)
 
     # ------------------------------------------- a IA responde os chamados
     def chamar_ia(self):
@@ -694,7 +849,7 @@ class Empresa:
         self.chamar_ia()  # um chamado pode ter chegado bem na hora em que a fila acabou
 
     def _responder_chamado(self, tarefa):
-        """(situação, resposta, aviso). A IA recebe só os procedimentos que valem para o chamado."""
+        """(situação, resposta, aviso, etiquetas dos temas usados). A IA recebe só os procedimentos que valem para o chamado."""
         acervo, ia = recorte.carregar(self.pasta), self.config["ia"]
         texto = f"{tarefa['titulo']}\n{tarefa['descricao']}".strip()[:4000]
         modelo = (lambda prompt: modelos.completar(ia, prompt)) if ia.get("modelo") else None
@@ -708,34 +863,38 @@ class Empresa:
         if not boa:
             self.historico.lacuna(tarefa["titulo"], "sem tema" if r["situacao"] == "recusada" else "tema incompleto")
             return r["situacao"], "", "Nenhum tema do caderno cobre este chamado." if r["situacao"] == "recusada" else "O tema encontrado não responde a este chamado."
+        origem = [t["tags"] for t in r["temas"]]
         if r["situacao"] == "procedimento":
-            return "procedimento", "\n\n".join(f"{t['titulo']}\n{recorte.sem_ligacoes(t['conteudo'])}" for t in r["temas"]), ""
-        return "respondida", r["resposta"], ""
+            return "procedimento", "\n\n".join(f"{t['titulo']}\n{recorte.sem_ligacoes(t['conteudo'])}" for t in r["temas"]), "", origem
+        return "respondida", r["resposta"], "", origem
 
-    def refazer_resposta(self, d):
+    def refazer_resposta(self, d, escopo=pessoas.TUDO):
+        self._cartao(d, escopo)
         if not self.quadro.refazer(d.get("id")):
             raise Recusado(404, "Este cartão não está mais na coluna da IA.")
         self.chamar_ia()
-        return self.ver_quadro()
+        return self.ver_quadro(escopo)
 
-    def aprovar_resposta(self, d, quem):
+    def aprovar_resposta(self, d, quem, escopo=pessoas.TUDO):
         """Uma pessoa conferiu: o chamado termina, e a confirmação também ensina o sistema."""
-        tarefa = self.quadro.ler(d.get("id"))
-        if not tarefa or tarefa["coluna"] != "ia" or tarefa["situacao"] not in ("respondida", "procedimento") or tarefa["versao"] != d.get("versao"):
+        tarefa = self._cartao(d, escopo)
+        if tarefa["coluna"] != "ia" or tarefa["situacao"] not in ("respondida", "procedimento") or tarefa["versao"] != d.get("versao"):
             raise Recusado(409, "Este chamado mudou agora há pouco. Confira a resposta de novo.")
+        temas = procedimentos(self.visiveis(), tarefa)
+        if not self._ve_resposta(escopo, tarefa, temas):
+            raise Recusado(403, "Esta resposta usa um tema de outro setor. Só quem é dele, ou o gestor, pode aprovar.")
         self.quadro.mover(tarefa["id"], "feito")
-        temas = procedimentos(recorte.carregar(self.pasta), tarefa)
-        if len(temas) == 1:
-            self.confirmar(tarefa["titulo"], temas[0]["arquivo"], quem)
-        return self.ver_quadro()
+        if len(temas) == 1 and pessoas.filtrar(self.config, escopo, temas):
+            self.confirmar(tarefa["titulo"], temas[0]["arquivo"], quem, escopo=escopo)
+        return self.ver_quadro(escopo)
 
     def apagar_tarefa(self, d):
         self.quadro.apagar(d.get("id"))
         return self.ver_quadro()
 
-    def etiquetas(self):
+    def etiquetas(self, escopo=pessoas.TUDO):
         """Da mais usada para a menos usada."""
-        contagem = Counter(tag for t in recorte.ativos(recorte.carregar(self.pasta)) for tag in t["tags"])
+        contagem = Counter(tag for t in recorte.ativos(self.visiveis(escopo)) for tag in t["tags"])
         return {"etiquetas": [tag for tag, _ in contagem.most_common()]}
 
     # ------------------------------------------- temas vindos da API do cliente
@@ -876,8 +1035,8 @@ class Empresa:
     def ver_config(self):
         ia = self.config["ia"]
         return {
-            "empresa": self.config["empresa"], "ramo": self.config["ramo"], "tem_equipe": "equipe" in self.config["senhas"], "pasta": str(self.pasta.resolve()),
-            "chaves": [{k: c[k] for k in ("id", "nome", "criada")} for c in self.config["chaves"]],
+            "empresa": self.config["empresa"], "ramo": self.config["ramo"], "setores": self.config["setores"], "tem_equipe": "equipe" in self.config["senhas"], "pasta": str(self.pasta.resolve()),
+            "chaves": [{**{k: c[k] for k in ("id", "nome", "criada")}, "setores": c.get("setores")} for c in self.config["chaves"]],
             "fontes": [{**{k: f.get(k, "") for k in ("id", "nome", "endereco", "auth", "cabecalho", "campos", "etiqueta", "intervalo", "ultima",
                                                      "total", "ignorados", "aviso", "erro")}, "tem_chave": bool(f.get("chave"))} for f in self.config["fontes"]],
             "ia": {**{k: ia.get(k, "") for k in ("provedor", "modelo", "endereco")}, "tem_chave": bool(ia.get("chave")), "testada": ia.get("testada", 0)},
@@ -967,37 +1126,58 @@ class Central:
                     raise Recusado(429, "Muitas tentativas. Espere um minuto e tente de novo.")
                 self.falhas[alvo] = recentes + [agora]  # conta antes de conferir: tentativas paralelas não escapam
 
-    def entrar(self, nome, senha, origem):
+    def entrar(self, nome, senha, origem, usuario="", conta=None):
+        empresa, papel, pessoa = self.conferir(nome, senha, origem, usuario, conta)
+        return self.abrir_sessao(empresa, papel, pessoa)
+
+    def conferir(self, nome, senha, origem, usuario="", conta=None, so_pessoas=False):
+        """(empresa, papel, pessoa). Sem usuário, vale a senha geral do gestor ou da equipe."""
         empresa = next(iter(self.empresas.values())) if len(self.empresas) == 1 else self.achar(nome)
-        self._contar(origem, empresa.slug if empresa else "")
+        self._contar(origem, conta or (empresa.slug if empresa else ""))
         if not empresa:
             confere_senha(senha, SENHA_FALSA)  # mesmo tempo de resposta: não revela quais empresas existem
-            raise Recusado(401, "Empresa ou senha incorreta.")
-        for papel, guardada in empresa.config["senhas"].items():
-            if confere_senha(senha, guardada):
-                with self.trava:
-                    self.falhas.pop(origem, None)
-                return self.abrir_sessao(empresa, papel)
-        raise Recusado(401, "Senha incorreta." if len(self.empresas) == 1 else "Empresa ou senha incorreta.")
+            raise Recusado(401, "Empresa, usuário ou senha incorretos.")
+        achado = None
+        if usuario or so_pessoas:
+            pessoa = pessoas.achar(empresa.config, usuario)
+            certa = confere_senha(senha, pessoa["senha"] if pessoa else SENHA_FALSA)
+            if certa and pessoa and pessoa["ativo"]:
+                achado = (empresa, pessoa["papel"], pessoa)
+        else:
+            papel = next((papel for papel, guardada in empresa.config["senhas"].items() if confere_senha(senha, guardada)), None)
+            achado = papel and (empresa, papel, None)
+        if not achado:
+            raise Recusado(401, "Usuário ou senha incorretos." if len(self.empresas) == 1 else "Empresa, usuário ou senha incorretos.")
+        with self.trava:
+            self.falhas.pop(origem, None)
+        return achado
 
-    def abrir_sessao(self, empresa, papel):
+    def abrir_sessao(self, empresa, papel, pessoa=None):
         agora, chave = time.time(), secrets.token_urlsafe(32)
         with self.trava:
             self.sessoes = {k: s for k, s in self.sessoes.items() if s[2] > agora}
-            self.sessoes[chave] = (empresa, papel, agora + SESSAO)
+            self.sessoes[chave] = (empresa, papel, agora + SESSAO, pessoa and pessoa["id"], pessoa and pessoa["marca"])
         return chave
 
     def encerrar(self, empresa, papel):
         with self.trava:
-            self.sessoes = {k: s for k, s in self.sessoes.items() if s[:2] != (empresa, papel)}
+            self.sessoes = {k: s for k, s in self.sessoes.items() if s[:2] != (empresa, papel) or s[3]}
 
     def sessao(self, chave):
-        empresa, papel, validade = self.sessoes.get(chave, (None, None, 0))
-        return (empresa, papel) if validade > time.time() else (None, None)
+        """(empresa, papel, pessoa). O cadastro é relido a cada pedido: tirar o acesso vale na hora."""
+        empresa, papel, validade, identificador, marca = self.sessoes.get(chave, (None, None, 0, None, None))
+        if validade <= time.time():
+            return None, None, None
+        if not identificador:
+            return empresa, papel, None
+        pessoa = pessoas.por_id(empresa.config, identificador)
+        return (empresa, pessoa["papel"], pessoa) if pessoa and pessoa["ativo"] and pessoa["marca"] == marca else (None, None, None)
 
     def por_chave(self, chave):
+        """(empresa, escopo) da chave. Chave sem setores escolhidos vê todos os temas."""
         resumo = resumir_chave(chave)
         for empresa in list(self.empresas.values()):
-            if any(hmac.compare_digest(c["resumo"], resumo) for c in empresa.config["chaves"]):
-                return empresa
-        return None
+            for c in empresa.config["chaves"]:
+                if hmac.compare_digest(c["resumo"], resumo):
+                    return empresa, pessoas.TUDO if c.get("setores") is None else tuple(c["setores"])
+        return None, ()
