@@ -1,6 +1,6 @@
 ---
 tags: [LGPD]
-palavras: [consentimento do cliente, consentimento para usar dados, aceitar receber promoções, descadastrar, parar de receber mensagens, sair da lista de e-mails]
+palavras: [consentimento do cliente, consentimento para usar dados, aceitar receber promoções, descadastrar, parar de receber mensagens, sair da lista de e-mails, mandar promoção, receber propaganda, mensagem de promoção, promoção no whatsapp, autorização para enviar mensagem]
 status: ativo
 ---
 

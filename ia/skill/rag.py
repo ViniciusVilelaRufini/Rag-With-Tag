@@ -34,7 +34,7 @@ def carregar(prontos):
         if (TEMAS / conjunto).is_dir():
             temas, erros = recorte.ler_pasta(TEMAS / conjunto)
             # a pasta no nome distingue dois arquivos iguais em conjuntos diferentes
-            acervo += [{**t, "arquivo": f"{conjunto}/{t['arquivo']}"} for t in temas]
+            acervo += [{**t, "arquivo": f"{conjunto}/{t['arquivo']}", "extras": t["extras"] + ([] if conjunto == "empresa" else ["padrao: skill"])} for t in temas]
             defeitos += erros
     return acervo, defeitos
 
@@ -65,7 +65,7 @@ def achar(acervo, nome):
 
 
 def perguntar(acervo, texto):
-    achados = recorte.encontrar(acervo, texto) or recorte.encontrar_pelo_titulo(acervo, texto)
+    achados = recorte.achar(acervo, texto)
     if not achados:
         return "NENHUM TEMA ENCONTRADO PELAS PALAVRAS. Gavetas que existem:\n" + gavetas(acervo)
     temas = [t for t, _ in achados]

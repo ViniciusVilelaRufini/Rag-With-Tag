@@ -14,18 +14,8 @@ import recorte
 VOTOS = 3   # confirmações de momentos diferentes antes de aprender sozinho
 CONTRAS = 2  # "não ajudou" antes de esquecer
 DIAS = 90
-# Palavras comuns em perguntas que não dizem o assunto, além das genéricas dos títulos
-COMUNS = recorte.GENERICAS | frozenset(recorte.radicais(
-    "aceita aceitam acontece agora ainda alguem alguma aqui assim ate bom boa cade chegou colocar conseguir consigo consegue coisa comigo corre "
-    "deve devo deixar dizer disso dessa desse deste desta dele dela deu disse ela ele eles elas entao enviar era essa esse esta estava este estou estao "
-    "existe falar falta faz faco ficar fica ficou foi funciona gente gostaria hoje amanha ontem houve havia ir la levar leva levo mandar mandou manda minha meu "
-    "meus minhas nada nao nem ninguem nossa numa num obrigado oi ola olha opcao passar pegar pegou perto pois porem podemos podem precisamos precisam "
-    "queria queremos receber saber seja sempre ser seria sim somente sou sao tal tambem tarde dia noite bem tem temos ter teria tinha tipo toda "
-    "hora horas semana mes ano segunda terca quarta quinta sexta sabado domingo minuto cara pede pedir pediu pedindo peco chega chegam chegar chegando avisou avisar avisa liga ligar ligou ligado "
-    "desliga precisa preciso volta voltou voltar lado fora dentro presa preso passa passam passou coloca coloque coloquei usem usa uso usam numero numeros novo nova mesmo mesma mesmos "
-    "atende atendem trabalha trabalham abre abrir abriu abrem fecha fechar acha acho achar outro outra outros outras depois antes muito muita pouco pessoa pessoas problema ajuda ajudar "
-    "aparece apareceu quebrou parou para pararam certo errado errada mudou mudar mostra tentei tento tentar nunca quase todo toda todos todas sozinho aqui rapido veio vieram "
-    "trazer tudo uma vai vao vem ver vez vezes vocês voces fala faria faz fazem funcionam serve servem senhor senhora ").split())
+COMUNS = recorte.COMUNS
+
 
 
 class Aprendizado:

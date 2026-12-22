@@ -30,9 +30,10 @@ Quem trabalha é o índice por empresa: o banco vai direto às linhas dela e tes
 Ninguém precisa digitá-las. Em ordem:
 
 1. **Palavras da pergunta.** Cada tema tem etiquetas e *palavras relacionadas* ("plano de saúde", "carteirinha"). Se uma aparece na pergunta, o tema entra. Acento, maiúscula e plural não importam. É imediato, sem custo, e o motivo é visível. Um tema que só repete parte dos motivos de outro fica de fora: em "o que a LGPD diz sobre vazamento de dados", entra só o do vazamento.
-2. **Título do tema, se nada bater e não houver IA.** "Como faço a troca?" encontra "Troca de produto". Palavras genéricas, como "prazo" e "regra", não contam. Entre os títulos, só entra o que tem mais palavras em comum. Os temas prontos ficam fora deste passo, para não ocupar o lugar de um assunto da empresa.
-3. **IA, se houver uma ligada e nada bater.** Ela recebe a lista de etiquetas e títulos e escolhe. Só vale etiqueta que exista na lista, e o texto dos procedimentos não é enviado nessa etapa. Isso vale para o painel e o conector; a integração para sistemas próprios usa os passos 1 e 2.
-4. **Nada?** O painel mostra os temas mais parecidos, e a escolha da pessoa [ensina o sistema](usar-o-painel.md#o-sistema-aprende-com-o-uso). A pergunta é recusada e anotada para o gestor cadastrar o tema.
+2. **Sentido aproximado, sem IA.** Se nenhuma palavra bater, o sistema compara variações ("vazaram", "vazamento") e sinônimos comuns ("deletar", "apagar"). Exige pelo menos dois indícios, para "vazamento no teto" não cair em vazamento de dados. Existe no painel, na API e na skill; a versão em SQL não tem este passo.
+3. **Título do tema, se nada bater e não houver IA.** "Como faço a troca?" encontra "Troca de produto". Palavras genéricas, como "prazo" e "regra", não contam. Entre os títulos, só entra o que tem mais palavras em comum. Os temas prontos ficam fora deste passo, para não ocupar o lugar de um assunto da empresa.
+4. **IA, se houver uma ligada.** Se as palavras do passo 1 não baterem, ela entra no lugar dos passos 2 e 3. Ela recebe a lista de etiquetas e títulos e escolhe. Só vale etiqueta que exista na lista, e o texto dos procedimentos não é enviado nessa etapa. Isso vale para o painel e o conector; a integração para sistemas próprios usa os passos 1 e 3.
+5. **Nada?** O painel mostra os temas mais parecidos, e a escolha da pessoa [ensina o sistema](usar-o-painel.md#o-sistema-aprende-com-o-uso). A pergunta é recusada e anotada para o gestor cadastrar o tema.
 
 Se o seu sistema já tem um campo de categoria, você pode enviar as etiquetas direto.
 

@@ -2,6 +2,7 @@
 import functools
 import hashlib
 import json
+import math
 import os
 import re
 import time
@@ -213,7 +214,7 @@ def buscar(acervo, tags):
     return [t for t in ativos(acervo) if pedidas & set(t["tags"])][:LIMITE]
 
 
-def encontrar(acervo, pergunta):
+def encontrar(acervo, pergunta, limite=LIMITE):
     """Descobre os temas pela pergunta, comparando com etiquetas e palavras relacionadas.
 
     Devolve [(tema, motivos)], primeiro os que têm mais palavras em comum. Não usa IA: o motivo é sempre visível.
@@ -229,7 +230,7 @@ def encontrar(acervo, pergunta):
     # Um tema que só repete parte dos motivos de outro não acrescenta nada: em "o que a LGPD diz sobre
     # vazamento", o tema do vazamento basta, sem os outros que só têm "LGPD"
     chaves = [{radicais(m) for m in ms} for _, ms in achados]
-    return [a for a, k in zip(achados, chaves) if not any(k < outra for outra in chaves)][:LIMITE]
+    return [a for a, k in zip(achados, chaves) if not any(k < outra for outra in chaves)][:limite]
 
 
 # Palavras que aparecem em muitos títulos e não dizem o assunto. A mesma lista está em sql/instalar.sql.
@@ -253,6 +254,121 @@ def encontrar_pelo_titulo(acervo, pergunta):
              if not any(x.startswith("padrao:") for x in tema.get("extras", ()))]
     maior = max((len(c) for _, c in comuns), default=0)
     return [(tema, c) for tema, c in comuns if maior and len(c) == maior][:LIMITE]
+
+
+# Palavras comuns em perguntas que não dizem o assunto, além das genéricas dos títulos
+COMUNS = GENERICAS | frozenset(radicais(
+    "aceita aceitam acontece agora ainda alguem alguma aqui assim ate bom boa cade chegou colocar conseguir consigo consegue coisa comigo corre "
+    "deve devo deixar dizer disso dessa desse deste desta dele dela deu disse ela ele eles elas entao enviar era essa esse esta estava este estou estao "
+    "existe falar falta faz faco ficar fica ficou foi funciona gente gostaria hoje amanha ontem houve havia ir la levar leva levo mandar mandou manda minha meu "
+    "meus minhas nada nao nem ninguem nossa numa num obrigado oi ola olha opcao passar pegar pegou perto pois porem podemos podem precisamos precisam "
+    "queria queremos receber saber seja sempre ser seria sim somente sou sao tal tambem tarde dia noite bem tem temos ter teria tinha tipo toda "
+    "hora horas semana mes ano segunda terca quarta quinta sexta sabado domingo minuto cara pede pedir pediu pedindo peco chega chegam chegar chegando avisou avisar avisa liga ligar ligou ligado "
+    "desliga precisa preciso volta voltou voltar lado fora dentro presa preso passa passam passou coloca coloque coloquei usem usa uso usam numero numeros novo nova mesmo mesma mesmos "
+    "atende atendem trabalha trabalham abre abrir abriu abrem fecha fechar acha acho achar outro outra outros outras depois antes muito muita pouco pessoa pessoas problema ajuda ajudar "
+    "aparece apareceu quebrou parou para pararam certo errado errada mudou mudar mostra tentei tento tentar nunca quase todo toda todos todas sozinho aqui rapido veio vieram "
+    "trazer tudo uma vai vao vem ver vez vezes vocês voces fala faria faz fazem funcionam serve servem senhor senhora ").split())
+
+
+# ----------------------------------------------------------------- sentido aproximado, sem IA
+# Jeitos diferentes de dizer a mesma coisa. Cada linha é um assunto; as palavras valem com qualquer final.
+SINONIMOS = """
+apagar deletar excluir eliminar remover exclusao eliminacao remocao
+invadir hackear hacker invasao
+roubar furtar roubo furto perder perda sumir extraviar
+vazar vazamento expor exposicao
+celular telefone smartphone aparelho
+notebook computador laptop
+promocao propaganda oferta anuncio marketing publicidade divulgacao
+whatsapp zap wpp
+mensagem sms
+atualizar corrigir alterar correcao atualizacao retificar
+autorizacao autorizar consentimento consentir permissao permitir
+crianca menor aluno filho adolescente bebe
+foto imagem video
+publicar postar divulgar
+documento contrato ficha papel arquivo
+descartar jogar destruir lixo triturar
+guardar armazenar manter reter
+multa punicao penalidade sancao punir multar
+funcionario empregado colaborador
+carro veiculo automovel moto
+preco valor custo custar
+cancelar desistir cancelamento
+errado engano equivocado
+dado informacao
+devolver devolucao reembolso reembolsar estorno estornar
+entrega entregar entregador motoboy
+pagar pagamento pagto
+senha login
+quebrar quebrado defeito estragar estragado
+marcar agendar agendamento reservar reserva
+"""
+FINAIS = sorted("amentos amento imentos imento acoes acao icoes icao ariam eriam iriam aria eria iria assem essem issem asse esse isse aram eram iram ando endo indo ados adas idos idas "
+                "ado ada ido ida ava avam ou eu iu ar er ir ei am em ue uem a e o i".split(), key=len, reverse=True)
+
+
+@functools.lru_cache(maxsize=20000)
+def raiz(palavra):
+    """O começo da palavra que não muda: vazaram, vazar e vazamento viram "vaz"."""
+    for fim in FINAIS:
+        if palavra.endswith(fim) and len(palavra) - len(fim) >= (3 if len(fim) > 1 else 4):
+            palavra = palavra[:-len(fim)]
+            break
+    return palavra
+
+
+LIGA = frozenset("com das dos mas nas nos por que sem seu sob sua uns pra pro nem tem sao vou vai".split())  # palavras curtas sem assunto
+CONCEITO = {raiz(p): "=" + linha.split()[0] for linha in SINONIMOS.strip().splitlines() for p in radicais(linha).split()}
+
+
+@functools.lru_cache(maxsize=5000)
+def conceitos(texto):
+    """{conceito: palavra}, sem o que é comum demais para indicar um assunto."""
+    achados = {}
+    for p in radicais(texto).replace("simple nacional", "simplesnacional").split():  # um nome só, não dois indícios
+        if len(p) >= 3 and p not in LIGA and (p not in COMUNS or raiz(p) in CONCEITO) and not p.isdigit():
+            achados.setdefault(CONCEITO.get(raiz(p), raiz(p)), p)
+    return achados
+
+
+def notas(acervo, pergunta):
+    """[(nota, tema, palavras da pergunta)] dos temas ativos que têm ao menos dois indícios. Palavra rara vale mais,
+    e a que está no título ou nas palavras relacionadas vale mais que a do texto."""
+    vivos, alvo = ativos(acervo), conceitos(pergunta)
+    fortes = [set(conceitos(" ".join([t["titulo"], *t["palavras"], *(x.replace("_", " ") for x in t["tags"])]))) for t in vivos]
+    fracos = [set(conceitos(sem_ligacoes(t["conteudo"]))) for t in vivos]
+    peso = {}
+    for c in alvo:
+        em = sum(c in a or c in b for a, b in zip(fortes, fracos))
+        peso[c] = math.log(1 + len(vivos) / em) if em else 0
+    achados = []
+    for t, a, b in zip(vivos, fortes, fracos):
+        comuns = [c for c in alvo if c in a or c in b]
+        if len(comuns) >= 2 and any(c in a for c in comuns):
+            achados.append((sum(peso[c] * (1 if c in a else .4) for c in comuns), t, [alvo[c] for c in comuns]))
+    return sorted(achados, key=lambda x: -x[0])
+
+
+MINIMO = 2.4  # medido em programa/avaliar.py
+
+
+def aproximar(acervo, pergunta):
+    """Quando as palavras exatas não batem: temas que falam do mesmo assunto com outras palavras."""
+    achados = notas(acervo, pergunta)
+    return [(t, ms) for nota, t, ms in achados if nota >= MINIMO and nota >= .8 * achados[0][0]][:3]
+
+
+def achar(acervo, pergunta):
+    """Tudo o que dá para descobrir sem IA: palavras exatas, sentido aproximado e, por fim, o título."""
+    exatos = encontrar(acervo, pergunta, None)
+    if len(exatos) > 1 and len({frozenset(ms) for _, ms in exatos}) == 1:
+        # Todos empatados pela mesma palavra, como "LGPD": o resto da pergunta desempata
+        dentro = {t["arquivo"]: nota for nota, t, _ in notas([t for t, _ in exatos], pergunta)}
+        if dentro:
+            maior = max(dentro.values())
+            exatos = [(t, ms) for t, ms in exatos if dentro.get(t["arquivo"], 0) >= .8 * maior]
+    return exatos[:LIMITE] or aproximar(acervo, pergunta) or encontrar_pelo_titulo(acervo, pergunta)
 
 
 # ----------------------------------------------------------------- ligações entre temas
@@ -347,7 +463,7 @@ def responder(acervo, pergunta, chamar_modelo=None, tags=None):
     if tags is not None:
         temas = buscar(acervo, tags)
     else:
-        achados = encontrar(acervo, pergunta) or ([] if chamar_modelo else encontrar_pelo_titulo(acervo, pergunta))
+        achados = encontrar(acervo, pergunta) if chamar_modelo else achar(acervo, pergunta)
         temas = [t for t, _ in achados]
         motivos = list(dict.fromkeys(m for _, ms in achados for m in ms))
         if not temas and chamar_modelo and etiquetas(acervo):

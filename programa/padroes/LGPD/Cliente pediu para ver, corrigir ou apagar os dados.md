@@ -1,6 +1,6 @@
 ---
 tags: [LGPD]
-palavras: [direitos do titular, apagar meus dados, excluir meus dados, excluir meu cadastro, quais dados vocês têm, corrigir meu cadastro, cópia dos meus dados, portabilidade dos dados]
+palavras: [direitos do titular, apagar meus dados, excluir meus dados, excluir meu cadastro, quais dados vocês têm, corrigir meu cadastro, cópia dos meus dados, portabilidade dos dados, remover minhas informações, informações guardadas sobre mim, o que vocês têm sobre mim, deletar o cadastro, atualizar meus dados]
 status: ativo
 ---
 

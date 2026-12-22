@@ -1,6 +1,6 @@
 ---
 tags: [LGPD]
-palavras: [passar dados por telefone, dados no whatsapp, compartilhar senha, senha compartilhada, mandar documento do cliente, planilha com clientes]
+palavras: [passar dados por telefone, dados no whatsapp, compartilhar senha, senha compartilhada, mandar documento do cliente, planilha com clientes, mesma senha, emprestar a senha]
 status: ativo
 ---
 

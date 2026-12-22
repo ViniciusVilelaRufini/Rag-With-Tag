@@ -2,7 +2,7 @@
 
 **A qualidade depende de quem etiqueta.** Procedimento mal escrito gera resposta ruim. Etiqueta errada ou tema esquecido como inativo gera recusa indevida.
 
-**Etiqueta não entende sinônimo.** Maiúsculas e acentos não importam (`Convênio` e `CONVENIO` são iguais), mas "plano de saúde" só encontra `CONVENIO` se estiver nas palavras relacionadas ou no título do tema, ou com uma IA ligada.
+**Sem IA, a busca conhece poucos sinônimos.** Ela reconhece variações da mesma palavra e uma lista curta de sinônimos comuns. "Plano de saúde" só encontra `CONVENIO` se estiver nas palavras relacionadas ou no título do tema, ou com uma IA ligada. Na [medição](../README.md#quanto-economiza), 6 de 20 perguntas de prova ainda não chegaram ao tema certo.
 
 **O modelo ainda pode errar.** O recorte reduz a chance de invenção, mas o modelo pode interpretar mal o trecho que recebeu. Em áreas sensíveis, mantenha uma pessoa revisando.
 

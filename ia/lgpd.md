@@ -2,7 +2,7 @@
 
 ## Cliente pediu para ver, corrigir ou apagar os dados
 Etiquetas: LGPD
-Palavras: direitos do titular, apagar meus dados, excluir meus dados, excluir meu cadastro, quais dados vocês têm, corrigir meu cadastro, cópia dos meus dados, portabilidade dos dados
+Palavras: direitos do titular, apagar meus dados, excluir meus dados, excluir meu cadastro, quais dados vocês têm, corrigir meu cadastro, cópia dos meus dados, portabilidade dos dados, remover minhas informações, informações guardadas sobre mim, o que vocês têm sobre mim, deletar o cadastro, atualizar meus dados
 Status: ATIVO
 
 O cliente tem direito de saber se a empresa tem dados dele, ver, corrigir, pedir a exclusão, saber com quem foram compartilhados e retirar o consentimento.
@@ -21,7 +21,7 @@ O cliente tem direito de saber se a empresa tem dados dele, ver, corrigir, pedir
 
 ## Consentimento do cliente
 Etiquetas: LGPD
-Palavras: consentimento do cliente, consentimento para usar dados, aceitar receber promoções, descadastrar, parar de receber mensagens, sair da lista de e-mails
+Palavras: consentimento do cliente, consentimento para usar dados, aceitar receber promoções, descadastrar, parar de receber mensagens, sair da lista de e-mails, mandar promoção, receber propaganda, mensagem de promoção, promoção no whatsapp, autorização para enviar mensagem
 Status: ATIVO
 
 Quando o motivo do uso for o consentimento:
@@ -39,7 +39,7 @@ Nem tudo precisa de consentimento. Emitir nota fiscal, por exemplo, é obrigaç�
 
 ## Cuidados com dados no dia a dia
 Etiquetas: LGPD
-Palavras: passar dados por telefone, dados no whatsapp, compartilhar senha, senha compartilhada, mandar documento do cliente, planilha com clientes
+Palavras: passar dados por telefone, dados no whatsapp, compartilhar senha, senha compartilhada, mandar documento do cliente, planilha com clientes, mesma senha, emprestar a senha
 Status: ATIVO
 
 - **Não passe dados de um cliente para outra pessoa**, nem para parente, sem confirmar quem é e se pode.
@@ -154,7 +154,7 @@ Guarde o dado só enquanto ele tiver utilidade ou a lei obrigar. Depois, apague 
 
 ## Quando a empresa pode usar dados pessoais
 Etiquetas: LGPD
-Palavras: base legal, bases legais, posso usar os dados, pode pedir cpf, legítimo interesse, guardar cadastro
+Palavras: base legal, bases legais, posso usar os dados, pode pedir cpf, legítimo interesse, guardar cadastro, pedir cpf, cpf no cadastro, preciso pedir o cpf
 Status: ATIVO
 
 Todo uso de dado pessoal precisa de um motivo previsto em lei. Os mais comuns em uma empresa:

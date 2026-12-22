@@ -1,6 +1,6 @@
 ---
 tags: [LGPD]
-palavras: [base legal, bases legais, posso usar os dados, pode pedir cpf, legítimo interesse, guardar cadastro]
+palavras: [base legal, bases legais, posso usar os dados, pode pedir cpf, legítimo interesse, guardar cadastro, pedir cpf, cpf no cadastro, preciso pedir o cpf]
 status: ativo
 ---
 

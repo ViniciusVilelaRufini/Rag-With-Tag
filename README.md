@@ -163,6 +163,18 @@ Para entender melhor: [conceito](docs/01-conceito.md), [funcionamento](docs/02-c
 
 O trabalho que deu origem ao mecanismo **estima** uma redução de 87,5% por requisição: cerca de 12.000 tokens enviando o acervo completo da empresa, contra cerca de 1.500 com o recorte por etiquetas. É uma estimativa e depende do tamanho do acervo. A comparação é com o envio do acervo completo; um RAG que já recupera poucos trechos economiza menos.
 
+**O que foi medido aqui:** com os 14 temas prontos, a busca sem IA envia em média **93% menos texto** do que mandar todos os temas, nas perguntas em que acerta. É contagem de caracteres, não de tokens cobrados, e em um acervo pequeno.
+
+A mesma medição confere os acertos, com perguntas escritas do jeito que um cliente falaria:
+
+| Perguntas | Resultado |
+|---|---|
+| Usadas para ajustar a busca | 15 de 18 encontram o tema certo |
+| De prova, separadas antes do ajuste | 14 de 20 (antes da melhoria, 8) |
+| Fora do assunto | 26 de 26 recusadas |
+
+São perguntas escritas pelos autores, não de clientes reais. Com uma IA ligada, ela ainda escolhe a etiqueta pelo sentido quando as palavras não bastam. Para repetir: `python programa/avaliar.py`.
+
 ## Origem
 
 Mecanismo proposto no Trabalho de Conclusão de Curso *O Paradigma do Kanban Semântico: otimização de performance operacional através do Mecanismo Kanban IA com contextualização autônoma via LLMs e controle de acesso por TAGS (RLS)*, de Vinicius Vilela Rufini, orientado pelo Prof. Dr. João Marcelo Rondina. Ciência da Computação, Universidade Paulista (UNIP), 2026.

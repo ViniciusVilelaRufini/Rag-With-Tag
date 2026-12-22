@@ -20,6 +20,7 @@ from unittest import mock
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(RAIZ), str(RAIZ / "programa")]
 import instalar  # noqa: E402
+import avaliar  # noqa: E402
 import empresas  # noqa: E402
 import fontes  # noqa: E402
 import gerar_ia  # noqa: E402
@@ -1027,6 +1028,20 @@ class TemasPadrao(ComPainel):
         atual = next(t for t in self.pedir("/api/temas")[1]["temas"] if t["titulo"] == lei["titulo"])
         self.assertTrue(atual["conteudo"].endswith("Trecho novo.") and atual["original"])
 
+    def test_palavras_novas_do_pacote_chegam_e_a_retirada_nao_volta(self):
+        dpo = lambda: next(t for t in self.pedir("/api/temas")[1]["temas"] if "Encarregado" in t["titulo"])  # noqa: E731
+        t = dpo()
+        self.pedir("/api/temas", {**t, "etiquetas": "LGPD", "palavras": ", ".join(p for p in t["palavras"] if p != "dpo") + ", minha palavra"})
+        self.empresa.preparar_padroes()
+        self.assertNotIn("dpo", dpo()["palavras"])
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copytree(empresas.PADROES, d, dirs_exist_ok=True)
+            arquivo = Path(d, "LGPD", "Encarregado de dados (DPO).md")
+            arquivo.write_text(arquivo.read_text(encoding="utf-8").replace("palavras: [", "palavras: [guardião dos dados, "), encoding="utf-8")
+            with mock.patch.object(empresas, "PADROES", Path(d)):
+                self.empresa.preparar_padroes()
+        self.assertTrue({"guardião dos dados", "minha palavra"} <= set(dpo()["palavras"]))
+
     def test_empresa_antiga_perde_so_os_exemplos_intocados(self):
         for exemplo in (RAIZ / "exemplo").glob("*.md"):
             shutil.copyfile(exemplo, self.empresa.pasta / exemplo.name)
@@ -1038,6 +1053,23 @@ class TemasPadrao(ComPainel):
         reaberta = Central(self.dir).achar("Sorriso")
         self.assertEqual([t["titulo"] for t in reaberta.temas()["temas"] if not t["pacote"]], ["Remarcação"])
         self.assertEqual(len(reaberta.temas()["temas"]), 15)
+
+
+class BuscaSemIA(unittest.TestCase):
+    def test_nao_piora(self):
+        """Os números do README. Se a busca melhorar, aumente aqui e lá."""
+        placar, erros, economia = avaliar.medir()
+        self.assertGreaterEqual(placar["ajuste"][0], 15, erros)
+        self.assertGreaterEqual(placar["prova"][0], 14, erros)
+        self.assertGreaterEqual(placar["fora"][0], 26, erros)
+        self.assertGreater(economia, .9)
+
+    def test_raiz_e_sinonimos(self):
+        for grupo in (("vazaram", "vazar", "vazamento"), ("deletar", "delete", "apagar", "excluir"), ("propaganda", "promoção")):
+            self.assertEqual(len({tuple(recorte.conceitos(p)) for p in grupo}), 1, grupo)
+
+    def test_um_indicio_so_nao_basta(self):
+        self.assertEqual(recorte.aproximar(avaliar.ACERVO, "vazamento no teto"), [])
 
 
 class SoComOLink(unittest.TestCase):

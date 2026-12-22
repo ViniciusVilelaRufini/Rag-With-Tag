@@ -359,11 +359,15 @@ class Empresa:
 
     def _por_pacote(self, pacote, repor=False):
         presentes = {m[2]: t for t in recorte.carregar(self.pasta) if (m := self._marca_do_padrao(t)) and m[0] == pacote}
-        vistos = set(self.config.get("padroes_vistos", []))
+        vistos, antes = set(self.config.get("padroes_vistos", [])), dict(self.config.get("padroes_palavras", {}))
+        palavras = dict(antes)
         for tema in recorte.carregar(PADROES / PACOTES[pacote]):
             codigo = nome = Path(tema["arquivo"]).stem
             atual, chave = presentes.get(codigo), f"{pacote}/{codigo}"
-            if atual and (not self._original(atual) or atual["conteudo"] == tema["conteudo"]):
+            resumo = recorte.versao(", ".join(tema["palavras"]))
+            novas = antes.get(chave) != resumo  # palavra que a empresa tirou só volta se o pacote mudar
+            palavras[chave] = resumo
+            if atual and (not self._original(atual) or atual["conteudo"] == tema["conteudo"] and (not novas or set(tema["palavras"]) <= set(atual["palavras"]))):
                 continue
             if not atual and chave in vistos and not repor:  # a empresa apagou: não volta sozinho
                 continue
@@ -376,8 +380,8 @@ class Empresa:
             marca = f"padrao: {pacote} {recorte.versao(tema['titulo'] + tema['conteudo'])} {codigo}"
             gravar(destino, recorte.escrever_nota({**tema, "extras": [marca]}, nome))
             vistos.add(chave)
-        if vistos != set(self.config.get("padroes_vistos", [])):
-            self.config["padroes_vistos"] = sorted(vistos)
+        if vistos != set(self.config.get("padroes_vistos", [])) or palavras != antes:
+            self.config["padroes_vistos"], self.config["padroes_palavras"] = sorted(vistos), palavras
             self.salvar_config()
 
     def mudar_pacote(self, d):
@@ -410,7 +414,7 @@ class Empresa:
                 "tags": [n for t in recorte.lista(str(d.get("etiquetas") or "")) if (n := recorte.normalizar(t.lstrip("#")))],
                 "palavras": recorte.lista(str(d.get("palavras") or ""))}
         juntos = [t for t in acervo if t is not atual] + [tema]
-        achados = recorte.encontrar(juntos, pergunta) or recorte.encontrar_pelo_titulo(juntos, pergunta)
+        achados = recorte.achar(juntos, pergunta)
         motivos = next((m for t, m in achados if t is tema), [])
         de_outros = aprendizado.ja_indicam(juntos, tema)
         return {"achou": bool(motivos), "motivos": motivos, "outros": [t["titulo"] for t, _ in achados if t is not tema],
@@ -579,7 +583,7 @@ class Empresa:
         pergunta = str(pergunta or "")[:2000]
         self.historico.lacuna(pergunta, "não ajudou")
         acervo = recorte.carregar(self.pasta)
-        errados = [t for t, _ in recorte.encontrar(acervo, pergunta) or recorte.encontrar_pelo_titulo(acervo, pergunta)]
+        errados = [t for t, _ in recorte.achar(acervo, pergunta)]
         candidatos = aprendizado.proximos(acervo, pergunta) + [t for t, _ in recorte.relacionados(acervo, errados)] if errados else aprendizado.proximos(acervo, pergunta)
         proximos = list({t["arquivo"]: {"titulo": t["titulo"], "arquivo": t["arquivo"]} for t in candidatos if t not in errados}.values())[:4]
         with self.trava:
