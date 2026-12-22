@@ -82,7 +82,7 @@ A aba **Temas** é o caderno da empresa. Só o gestor escreve nele.
 | Ligar um tema a outro | Escreva `[[` e escolha o tema na lista. Se ele mudar de título, a ligação acompanha. |
 | Criar o tema que falta | Escreva `[[Nome do tema]]`. Na leitura, ele aparece em laranja: clique para criar. |
 | Saber quem fala deste tema | Veja **Citado em**, no fim do tema |
-| Ver tudo de uma vez | **Ver o mapa**. As linhas laranja são ligações entre temas. |
+| Ver tudo de uma vez | **Ver o mapa**. Em **Cartões**, há um bloco por etiqueta com o nome de todos os temas; passe o mouse em um com borda azul para ver as ligações. **Teia** mostra o desenho com linhas. |
 | Desfazer uma mudança | **Versões anteriores**, no tema aberto. Mostra até 20. |
 
 Trocou de aba sem salvar? O texto volta quando você abrir o tema de novo, enquanto a página não for fechada ou recarregada.
@@ -143,7 +143,7 @@ Com **3 confirmações** para o mesmo tema, as palavras da pergunta viram palavr
 
 ## Quadro de tarefas
 
-Na aba **Quadro**, a equipe cria tarefas e acompanha o andamento de todos, em quatro colunas: **A fazer**, **IA responde**, **Fazendo** e **Feito**.
+Na aba **Quadro**, a equipe cria tarefas e acompanha o andamento de todos, em quatro colunas: **A fazer**, **IA responde**, **Fazendo** e **Feito**. Cada coluna rola sozinha. Os botões do cartão aparecem ao passar o mouse; no celular, ficam sempre à vista.
 
 ### A coluna IA responde
 

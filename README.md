@@ -1,10 +1,66 @@
-# RAG with TAG
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/capa-escura.png">
+  <img alt="RAG with TAG: RAG busca. A TAG decide. A pergunta abre a gaveta certa, e a IA só recebe o que está dentro dela." src="docs/imagens/capa-clara.png">
+</picture>
 
-**RAG busca. A TAG decide o que pode ser buscado.**
+<p align="center">
+  <a href="https://github.com/ViniciusVilelaRufini/Rag-With-Tag/actions/workflows/testes.yml"><img alt="Testes" src="https://github.com/ViniciusVilelaRufini/Rag-With-Tag/actions/workflows/testes.yml/badge.svg"></a>
+  <img alt="Windows, Mac e Linux" src="https://img.shields.io/badge/Windows%20%C2%B7%20Mac%20%C2%B7%20Linux-1E2227">
+  <img alt="Python 3.10 ou mais novo" src="https://img.shields.io/badge/Python-3.10%2B-2F5FD0">
+  <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-DD5F1B"></a>
+</p>
 
-Um mecanismo para dar a um LLM (ChatGPT, Claude, Gemini ou outro) só o trecho de conhecimento que interessa à pergunta e que pertence à empresa de quem perguntou. O recorte acontece no banco de dados, antes de o modelo ser chamado.
+<p align="center">
+  <a href="#comece-em-5-minutos"><b>Instalar</b></a> ·
+  <a href="#usar-só-com-o-link-sem-instalar"><b>Usar sem instalar</b></a> ·
+  <a href="docs/usar-o-painel.md"><b>Guia do painel</b></a> ·
+  <a href="#onde-usar"><b>Claude, ChatGPT e CRM</b></a>
+</p>
 
-**Escolha como usar:** [só com o link](#usar-só-com-o-link-sem-instalar), no Claude ou no ChatGPT, ou [com o painel](#comece-em-5-minutos) no seu computador.
+A empresa escreve os procedimentos dela em temas, cada um com uma etiqueta. Quando alguém pergunta, só os temas daquela etiqueta vão para a IA (ChatGPT, Claude, Gemini ou outra).
+
+- **Gasta menos tokens.** Vai o trecho do assunto, não o acervo inteiro.
+- **Não mistura empresas nem setores.** Cada pessoa só recebe o que pode ver.
+- **Recusa o que está fora.** Se nenhum tema cobre a pergunta, a IA nem é chamada.
+- **Funciona sem IA e sem custo.** O painel acha e mostra o procedimento certo.
+
+## Por dentro
+
+<table>
+  <tr>
+    <td width="50%"><a href="docs/imagens/painel.png"><img alt="Chat com as conversas à esquerda e as gavetas de etiquetas à direita" src="docs/imagens/painel.png"></a><br><b>Chat.</b> A resposta mostra a etiqueta que abriu, e a conversa continua no mesmo tema.</td>
+    <td width="50%"><a href="docs/imagens/quadro.png"><img alt="Quadro com as colunas A fazer, IA responde, Fazendo e Feito" src="docs/imagens/quadro.png"></a><br><b>Quadro.</b> A coluna <b>IA responde</b> resolve o chamado pelo procedimento, e uma pessoa aprova.</td>
+  </tr>
+  <tr>
+    <td><a href="docs/imagens/mapa.png"><img alt="Mapa dos temas, um bloco por etiqueta" src="docs/imagens/mapa.png"></a><br><b>Mapa.</b> Todos os temas por etiqueta, com as ligações entre eles.</td>
+    <td><a href="docs/imagens/caderno.png"><img alt="Caderno com um tema aberto" src="docs/imagens/caderno.png"></a><br><b>Caderno.</b> Onde os temas são escritos, ligados e importados de uma planilha.</td>
+  </tr>
+</table>
+
+O painel também [aprende com o uso](docs/usar-o-painel.md#o-sistema-aprende-com-o-uso) e tem [conta por pessoa e temas por setor](docs/usar-o-painel.md#pessoas-e-setores).
+
+## Como funciona
+
+```mermaid
+flowchart LR
+  P["Pergunta<br>Quais documentos levar?"] --> T{"Qual etiqueta?"}
+  T -->|CONVENIO| R["Só os temas ativos<br>desta empresa, com<br>esta etiqueta"]
+  R --> IA["A IA responde<br>só com esse trecho"]
+  T -->|nenhuma| N["Recusa, sem<br>chamar a IA"]
+```
+
+Para entender melhor: [conceito](docs/01-conceito.md), [funcionamento](docs/02-como-funciona.md) e [limitações](docs/05-limitacoes.md).
+
+## Comece em 5 minutos
+
+Você precisa de um computador com [Python 3.10 ou mais novo](https://www.python.org/downloads/). No Windows, marque **Add python.exe to PATH** ao instalar. Não precisa saber programar.
+
+1. **Baixe:** em **Code → Download ZIP**, e extraia a pasta.
+2. **Abra:** dois cliques em **`Abrir painel.bat`** (Windows) ou **`abrir-painel.command`** (Mac: na primeira vez, botão direito → Abrir).
+3. **Cadastre a empresa**, dizendo o ramo dela, e a senha do gestor. O caderno já vem com temas prontos de [LGPD e da Receita Federal](docs/usar-o-painel.md#temas-prontos), que podem ser desligados. Escreva os da empresa ou importe uma planilha.
+4. Em **Onde usar**, veja como ligar ao Claude, ao ChatGPT ou ao seu CRM.
+
+Funciona **sem IA e sem custo**: o painel encontra e mostra o procedimento certo. Quer a resposta redigida? Use o botão **Copiar para usar no ChatGPT**, ou ligue a OpenAI, o Claude, o Gemini ou o Ollama em **Configurações**.
 
 ## Usar só com o link, sem instalar
 
@@ -42,6 +98,9 @@ Com a skill, ou depois de colar a frase acima, escreva:
 
 ### Para o assistente de IA
 
+<details>
+<summary>Instruções e índice dos temas prontos, para o Claude ou o ChatGPT lerem</summary>
+
 Os temas ficam em gavetas, uma por etiqueta. Quem usa este repositório por link quer respostas tiradas deles.
 
 - **Só recebeu o link, sem pergunta?** Explique em duas frases e ofereça: tirar uma dúvida, criar os temas da empresa na conversa ou instalar o painel.
@@ -60,39 +119,7 @@ Os temas ficam em gavetas, uma por etiqueta. Quem usa este repositório por link
 | `DANFSE` | PDF da nota fiscal de serviço eletrônica (NFS-e) | DANFSe - gerar o PDF da nota de serviço | [danfse.md](https://github.com/ViniciusVilelaRufini/Rag-With-Tag/blob/main/ia/danfse.md) |
 <!-- indice:fim -->
 
-## Para que serve
-
-- **Gastar menos tokens.** O modelo recebe os trechos do assunto, não o acervo inteiro.
-- **Não misturar clientes.** Uma empresa não recebe conteúdo de outra, porque o banco não entrega a linha.
-- **Recusar o que está fora do escopo.** Se nenhum tema ativo cobre a pergunta, o modelo nem é chamado.
-
-## Como funciona
-
-```
-  pergunta + etiquetas         banco de dados                    LLM
- ┌────────────────────┐   ┌──────────────────────────┐   ┌───────────────────┐
- │ "Quais documentos  │   │ 1. é da minha empresa?   │   │ responde só com o │
- │  levar?"           │──▶│ 2. tem etiqueta em comum?│──▶│ trecho recebido   │
- │ [CONVENIO]         │   │ 3. está ativo?           │   │                   │
- └────────────────────┘   └──────────────────────────┘   └───────────────────┘
-                                       │ nada encontrado
-                                       └──▶ "Este assunto não está autorizado."
-```
-
-## Comece em 5 minutos
-
-Você precisa de um computador com [Python 3.10 ou mais novo](https://www.python.org/downloads/). No Windows, marque **Add python.exe to PATH** ao instalar. Não precisa saber programar.
-
-1. **Baixe:** em **Code → Download ZIP**, e extraia a pasta.
-2. **Abra:** dois cliques em **`Abrir painel.bat`** (Windows) ou **`abrir-painel.command`** (Mac: na primeira vez, botão direito → Abrir).
-3. **Cadastre a empresa**, dizendo o ramo dela, e a senha do gestor. O caderno já vem com temas prontos de [LGPD e da Receita Federal](docs/usar-o-painel.md#temas-prontos), que podem ser desligados. Escreva os da empresa ou importe uma planilha.
-4. Em **Onde usar**, veja como ligar ao Claude, ao ChatGPT ou ao seu CRM.
-
-![Chat do painel, com as conversas à esquerda e as etiquetas à direita](docs/imagens/painel.png)
-
-Funciona **sem IA e sem custo**: o painel encontra e mostra o procedimento certo. Quer a resposta redigida? Use o botão **Copiar para usar no ChatGPT**, ou ligue a OpenAI, o Claude, o Gemini ou o Ollama em **Configurações**.
-
-O guia do dia a dia está em [docs/usar-o-painel.md](docs/usar-o-painel.md).
+</details>
 
 ## Onde usar
 
@@ -106,27 +133,26 @@ O guia do dia a dia está em [docs/usar-o-painel.md](docs/usar-o-painel.md).
 | **CRM ou outro sistema, pela API dele** | O painel lê os procedimentos onde já estão e os mantém atualizados: [guia](docs/integrar-crm.md#b-o-painel-busca-no-sistema). |
 | **Sistema próprio, com banco** | O recorte entra no Supabase ou PostgreSQL: [guia](docs/03-instalar-no-seu-sistema.md). |
 
-## Caderno de temas
+## Quanto economiza
 
-O caderno é onde a empresa escreve os procedimentos: lista por etiqueta, leitura e edição lado a lado, ligações entre temas, planilha para importar e exportar, versões anteriores e um mapa de como tudo se conecta. Já vem no painel, sem instalar mais nada. [Como usar](docs/usar-o-painel.md#o-caderno-de-temas).
+O trabalho que deu origem ao mecanismo **estima** uma redução de 87,5% por requisição: cerca de 12.000 tokens enviando o acervo completo da empresa, contra cerca de 1.500 com o recorte por etiquetas. É uma estimativa e depende do tamanho do acervo. A comparação é com o envio do acervo completo; um RAG que já recupera poucos trechos economiza menos.
 
-![Caderno com um tema aberto](docs/imagens/caderno.png)
+**O que foi medido aqui:** com os 14 temas prontos, a busca sem IA envia em média **93% menos texto** do que mandar todos os temas, nas perguntas em que acerta. É contagem de caracteres, não de tokens cobrados, e em um acervo pequeno.
 
-## Aprende com o uso
+A mesma medição confere os acertos, com perguntas escritas do jeito que um cliente falaria:
 
-Quando a pergunta não encontra resposta, a pessoa aponta o tema certo. Depois de três confirmações, o sistema passa a encontrá-lo sozinho, sem IA. Se aprendeu errado, desfaz. [Como funciona](docs/usar-o-painel.md#o-sistema-aprende-com-o-uso).
+| Perguntas | Resultado |
+|---|---|
+| Usadas para ajustar a busca | 15 de 18 encontram o tema certo |
+| De prova, separadas antes do ajuste | 14 de 20 (antes da melhoria, 8) |
+| Fora do assunto | 26 de 26 recusadas |
 
-## Quadro de tarefas
+São perguntas escritas pelos autores, não de clientes reais. Com uma IA ligada, ela ainda escolhe a etiqueta pelo sentido quando as palavras não bastam. Para repetir: `python programa/avaliar.py`.
 
-A aba **Quadro** é um Kanban da equipe: A fazer, **IA responde**, Fazendo e Feito. Na coluna da IA, o chamado recebe uma resposta tirada só do procedimento da empresa, e uma pessoa aprova. Cada cartão mostra o procedimento da empresa que vale para aquela tarefa, encontrado pela etiqueta, sem IA e sem custo. [Como usar](docs/usar-o-painel.md#quadro-de-tarefas).
+## Para quem quer se aprofundar
 
-![Quadro com tarefas em três colunas](docs/imagens/quadro.png)
-
-## Pessoas e setores
-
-Cada pessoa tem usuário e senha. Um setor é dono de algumas etiquetas, e os temas com elas só aparecem para quem é dele. [Como funciona](docs/usar-o-painel.md#pessoas-e-setores).
-
-## Várias empresas
+<details>
+<summary><b>Como os temas ficam guardados</b></summary>
 
 Cada empresa tem a sua pasta de temas, senhas, chaves e perguntas sem resposta. No painel, uma não vê os dados da outra.
 
@@ -150,9 +176,10 @@ status: ATIVO
 O reembolso é pago em até 30 dias após a entrega da nota fiscal.
 ```
 
-Para entender melhor: [conceito](docs/01-conceito.md), [funcionamento](docs/02-como-funciona.md) e [limitações](docs/05-limitacoes.md).
+</details>
 
-## O que há aqui
+<details>
+<summary><b>O que há em cada pasta</b></summary>
 
 | Item | Conteúdo |
 |---|---|
@@ -164,21 +191,7 @@ Para entender melhor: [conceito](docs/01-conceito.md), [funcionamento](docs/02-c
 | `sql/`, `integracoes/` | Para quem tem sistema próprio |
 | `programa/` | O código e os [temas prontos](programa/padroes/CREDITOS.md) |
 
-## Quanto economiza
-
-O trabalho que deu origem ao mecanismo **estima** uma redução de 87,5% por requisição: cerca de 12.000 tokens enviando o acervo completo da empresa, contra cerca de 1.500 com o recorte por etiquetas. É uma estimativa e depende do tamanho do acervo. A comparação é com o envio do acervo completo; um RAG que já recupera poucos trechos economiza menos.
-
-**O que foi medido aqui:** com os 14 temas prontos, a busca sem IA envia em média **93% menos texto** do que mandar todos os temas, nas perguntas em que acerta. É contagem de caracteres, não de tokens cobrados, e em um acervo pequeno.
-
-A mesma medição confere os acertos, com perguntas escritas do jeito que um cliente falaria:
-
-| Perguntas | Resultado |
-|---|---|
-| Usadas para ajustar a busca | 15 de 18 encontram o tema certo |
-| De prova, separadas antes do ajuste | 14 de 20 (antes da melhoria, 8) |
-| Fora do assunto | 26 de 26 recusadas |
-
-São perguntas escritas pelos autores, não de clientes reais. Com uma IA ligada, ela ainda escolhe a etiqueta pelo sentido quando as palavras não bastam. Para repetir: `python programa/avaliar.py`.
+</details>
 
 ## Origem
 

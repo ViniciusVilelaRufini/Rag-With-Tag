@@ -113,12 +113,19 @@ summary { cursor:pointer; font-weight:600; min-height:32px }
 .previa { min-height:340px; padding:12px 16px; border:1.5px dashed var(--regua); border-radius:6px } .edicao .rot { margin:16px 0 4px; font-weight:600 }
 .ferramentas { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 6px } .ferramentas button { min-height:40px; padding:0 11px; font-size:14px }
 .sugestoes { display:flex; flex-wrap:wrap; gap:6px; min-height:0; margin-top:6px } .sugestoes button { min-height:40px; font:500 14px var(--corpo) } .sugestoes button[aria-selected=true] { background:var(--azul-claro); border-color:var(--azul) }
-.mapa { display:block; width:100%; height:min(72vh,680px); border-radius:6px; background:var(--papel); cursor:grab; touch-action:none } .mapa.puxando { cursor:grabbing }
+.caderno.largo { grid-template-columns:minmax(0,1fr) } .caderno.largo .indice { display:none } .caderno.largo .folhas { padding:14px clamp(12px,1.4vw,22px) 18px }
+.topo-mapa { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:8px } .topo-mapa h2.titulo { margin:0 8px 0 0; font-size:32px } .topo-mapa .abas { margin:0; min-width:200px } .topo-mapa input { flex:1 1 220px; width:auto; min-height:44px } .topo-mapa button { min-height:44px }
+.campo-mapa { position:relative; display:flex; flex-wrap:wrap; gap:10px } .bloco-mapa { flex:1 1 230px; min-width:0; padding:9px 11px 11px; border:1.5px solid var(--regua); border-radius:8px; background:var(--movel) }
+.bloco-mapa h3 { display:flex; align-items:center; gap:10px; margin:0 0 7px } .bloco-mapa h3 .tag { margin:0; min-height:24px; font-size:12px } .pecas { display:flex; flex-wrap:wrap; gap:5px }
+.peca { min-height:30px; max-width:100%; padding:3px 9px; border:1px solid var(--regua); border-radius:5px; background:var(--painel); font:500 13.5px/1.3 var(--corpo); text-align:left; overflow-wrap:anywhere } .peca.ligada { border-color:var(--azul) } .peca.apagado { color:var(--tinta2); border-style:dashed } .peca:hover { transform:none; border-color:var(--tinta) } @media (pointer:coarse) { .peca { min-height:40px } }
+.campo-mapa.foco .peca:not(.perto) { opacity:.45 } .peca.perto { background:var(--azul-claro); border-color:var(--azul) } .fios { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; z-index:1 } .fios path { fill:none; stroke:var(--azul); stroke-width:1.6; opacity:.7 } .fios path.direta { stroke:var(--laranja) }
+.mapa { display:block; width:100%; height:max(420px,calc(100vh - 290px)); border-radius:6px; background:var(--papel); cursor:grab; touch-action:none } .mapa.puxando { cursor:grabbing }
 .mapa line { stroke:var(--regua); stroke-width:1.3; vector-effect:non-scaling-stroke } .mapa line.direta { stroke:var(--laranja); stroke-width:2 }
 .mapa .no { cursor:pointer; outline:none } .mapa .no circle { fill:var(--painel); stroke:var(--tinta); stroke-width:1.6 } .mapa .no.parado circle { stroke-dasharray:3 3; stroke:var(--tinta2) }
 .mapa .no text { fill:var(--tinta); font:500 13px var(--corpo); text-anchor:middle; paint-order:stroke; stroke:var(--papel); stroke-width:4px } .mapa .no.etiqueta rect { fill:var(--azul-claro); stroke:var(--azul); stroke-width:1.6 } .mapa .no.etiqueta text { fill:var(--azul); font:600 13px var(--mono); stroke:none }
 .mapa .no .area { fill:transparent; stroke:none } .mapa.muitos .area { display:none }
-.mapa.muitos .no:not(.etiqueta):not(.perto) text { opacity:0 } .mapa.foco .no:not(.perto),.mapa.foco line:not(.perto) { opacity:.2 } .mapa .no:focus-visible circle,.mapa .etiqueta:focus-visible rect { stroke:var(--azul); stroke-width:4 }
+.mapa.muitos .no:not(.etiqueta) text { font-size:var(--letra,13px) } .mapa.muitos:not(.legivel) .no:not(.etiqueta):not(.perto) text { opacity:0 } .mapa.muitos:not(.legivel) .no:not(.etiqueta).perto text { font-size:13px }
+.mapa.foco .no:not(.perto),.mapa.foco line:not(.perto) { opacity:.2 } .mapa .no:focus-visible circle,.mapa .etiqueta:focus-visible rect { stroke:var(--azul); stroke-width:4 }
 @media (max-width:860px) { .assuntos .indice { display:none } .caderno { grid-template-columns:minmax(0,1fr) } .indice { position:static; max-height:none } .caderno.lendo .indice { display:none } .edicao { grid-template-columns:minmax(0,1fr) } }
 @media (min-width:1280px) { .leitura { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,.5fr); gap:0 28px; align-items:start } .leitura .bloco { margin-top:16px; padding-top:0; border-top:0 } }
 @media (min-width:861px) { .so-celular { display:none } }
@@ -129,24 +136,29 @@ summary { cursor:pointer; font-weight:600; min-height:32px }
 .secao { margin:30px 0 8px } .sem-margem { margin-top:0 } .aprendida { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:12px 0; border-top:1.5px dashed var(--regua) } .cartao > .aprendida:first-child { border-top:0; padding-top:0 } label + .aprendida { margin-top:16px } .aprendida .tag { margin:0 4px 0 0 }
 .mudancas { max-height:300px; overflow:auto; margin:10px 0; padding-left:20px }
 /* o quadro */
-.quadro { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; align-items:start; margin-top:18px }
-.coluna { min-height:max(220px,calc(100vh - 250px)); padding:12px; border:2px solid var(--tinta); border-radius:10px; background:var(--movel) }
+.quadro { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-top:12px }
+.topo-quadro { display:flex; align-items:center; gap:12px } .topo-quadro h1 { margin:0; font-size:clamp(30px,2.6vw,38px) } .topo-quadro input { flex:1; width:auto; min-width:0; min-height:44px } .topo-quadro button { min-height:44px }
+.coluna { min-height:220px; padding:10px; border:2px solid var(--tinta); border-radius:10px; background:var(--movel) }
 .coluna.alvo { outline:3px dashed var(--azul); outline-offset:-7px }
-.coluna > h2 { display:flex; justify-content:space-between; align-items:baseline; margin:0 4px 10px } .coluna > h2 span { font:500 15px var(--mono); color:var(--tinta2) }
-.tarefa { margin:0 0 10px; padding:12px 14px; border:1.5px solid var(--tinta); border-radius:6px; background:var(--painel); box-shadow:0 3px 0 var(--sombra); cursor:grab }
+.coluna > h2 { display:flex; justify-content:space-between; align-items:baseline; margin:0 4px 8px; font-size:24px } .coluna > h2 span { font:500 15px var(--mono); color:var(--tinta2) }
+.tarefa { position:relative; margin:0 0 7px; padding:7px 10px 8px; border:1.5px solid var(--tinta); border-radius:6px; background:var(--painel); box-shadow:0 3px 0 var(--sombra); cursor:grab }
 .tarefa.arrastando { opacity:.4 } .tarefa.aqui { box-shadow:0 -4px 0 var(--azul),0 3px 0 var(--sombra) }
-.tarefa h3 { margin:0 } .tarefa h3 button { display:block; width:100%; min-height:0; padding:2px 0; border:0; background:none; text-align:left; font:600 17px/1.35 var(--corpo); overflow-wrap:anywhere }
+.tarefa h3 { margin:0 } .tarefa h3 button { display:block; width:100%; min-height:0; padding:2px 0; border:0; background:none; text-align:left; font:600 15px/1.3 var(--corpo); overflow-wrap:anywhere } .tarefa h3 button span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
 .tarefa h3 button:hover { transform:none; text-decoration:underline; text-underline-offset:4px }
-.tarefa .tag { font-size:12px; min-height:24px; margin:6px 6px 0 0 }
+.tarefa .meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-height:22px; margin-top:4px; font-size:13px; color:var(--tinta2) } .tarefa .tag { font-size:11px; min-height:20px; margin:0; padding-block:0 }
 .tarefa p { margin:8px 0 0; font-size:15px } .tarefa .rodape { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-top:10px }
-.tarefa .rodape { justify-content:flex-start } .tarefa .rodape > span { flex:1 1 100% } .tarefa .rodape button { min-height:44px; padding:0 12px; font-size:14px }
+.tarefa .rodape { justify-content:flex-start; gap:6px; margin-top:7px } .tarefa .rodape button { min-height:40px; padding:0 9px; font-size:13px }
+/* com mouse, os botões aparecem por cima do cartão, sem ocupar altura */
+@media (hover:hover) and (pointer:fine) { .tarefa .rodape button { min-height:30px } .tarefa .rodape.sobre { position:absolute; right:6px; bottom:5px; left:6px; margin:0; justify-content:flex-end; opacity:0; pointer-events:none } .tarefa .rodape.sobre button { box-shadow:0 0 0 4px var(--painel) } .tarefa:hover .rodape.sobre,.tarefa:focus-within .rodape.sobre { opacity:1; pointer-events:auto } .tarefa.arrastando .rodape.sobre { opacity:0 } }
+/* cada coluna rola sozinha, e o quadro cabe na tela */
+@media (min-width:1081px) and (min-height:560px) { body:has(.quadro) { height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden } main:has(.quadro) { flex:1; min-height:0; display:flex; flex-direction:column; padding-block:12px 14px } main .quadro { flex:1; min-height:0; grid-template-rows:minmax(0,1fr) } .coluna { min-height:0; overflow:auto; padding-top:0 } .coluna > h2 { position:sticky; top:0; z-index:1; margin:0 -10px 6px; padding:8px 14px 6px; background:var(--movel) } }
 .atrasada { color:var(--laranja-texto); font-weight:600 }
 dialog { width:min(620px,calc(100vw - 24px)); max-height:calc(100vh - 24px); overflow:auto; padding:22px clamp(16px,3vw,28px); border:1.5px solid var(--tinta); border-radius:10px; background:var(--painel); color:var(--tinta) }
 dialog::backdrop { background:rgba(11,13,16,.6) }
 .par { display:grid; grid-template-columns:1fr 1fr; gap:0 14px }
 .guia { margin-top:20px; padding:16px; border:1.5px solid var(--azul); border-radius:8px; background:var(--azul-claro) } .guia .texto { margin-top:6px } .guia section + section { margin-top:14px }
 .coluna.ia { border-color:var(--azul) } .coluna.ia > h2 { color:var(--azul) }
-.resposta { margin-top:10px; padding:10px 12px; border:1.5px solid var(--azul); border-radius:6px; background:var(--azul-claro); font-size:15px; line-height:1.45 } .resposta .texto { display:-webkit-box; -webkit-line-clamp:6; -webkit-box-orient:vertical; overflow:hidden }
+.resposta { margin-top:10px; padding:10px 12px; border:1.5px solid var(--azul); border-radius:6px; background:var(--azul-claro); font-size:15px; line-height:1.45 } .resposta .texto { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden }
 .tarefa .recusa { color:var(--laranja-texto) } .pensando { animation:pensar 1.4s ease-in-out infinite } @keyframes pensar { 50% { opacity:.45 } } @media (prefers-reduced-motion:reduce) { .pensando { animation:none } }
 @media (max-width:1080px) { .quadro { grid-template-columns:repeat(2,minmax(0,1fr)) } }
 @media (max-width:760px) { .quadro { grid-template-columns:1fr } .coluna { min-height:0 } .par { grid-template-columns:1fr } }
@@ -500,12 +512,12 @@ async function telaQuadro() {
     const c = el("article", { className: "tarefa", draggable: true, "data-id": t.id,
       ondragstart: (e) => { levando = t.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.titulo); c.classList.add("arrastando"); },
       ondragend: () => { levando = null; limpar(); c.classList.remove("arrastando"); } },
-      el("h3", {}, el("button", { type: "button", onclick: () => abrir(t) }, t.titulo)), t.etiquetas.map((x) => el("span", { className: "tag" }, x)),
-      t.responsavel || t.prazo ? el("p", { className: "suave" }, t.responsavel, t.responsavel && t.prazo ? " · " : "",
-        t.prazo && el("span", { className: t.coluna !== "feito" && t.prazo < hoje() ? "atrasada" : "" }, (t.coluna !== "feito" && t.prazo < hoje() ? "atrasada, era " : "até ") + dia(t.prazo))) : null,
+      el("h3", {}, el("button", { type: "button", title: t.titulo, onclick: () => abrir(t) }, el("span", {}, t.titulo))),
+      el("div", { className: "meta" }, t.etiquetas.map((x) => el("span", { className: "tag" }, x)), t.coluna !== "ia" && !t.temas.length ? el("span", {}, "Sem procedimento") : null, t.responsavel || t.prazo ? el("span", {}, t.responsavel, t.responsavel && t.prazo ? " · " : "",
+        t.prazo && el("span", { className: t.coluna !== "feito" && t.prazo < hoje() ? "atrasada" : "" }, (t.coluna !== "feito" && t.prazo < hoje() ? "atrasada, era " : "até ") + dia(t.prazo))) : null),
       t.coluna === "ia" && t.situacao === "pendente" ? el("p", { className: "suave pensando" }, "Escrevendo a resposta…") : null,
       pronta && !t.oculta ? el("div", { className: "resposta" }, el("div", { className: "suave pequeno" }, t.situacao === "respondida" ? "Resposta da IA" : "Procedimento, sem IA"), md(t.resposta)) : null, falhou ? el("p", { className: "recusa" }, t.aviso) : null, t.oculta ? el("p", { className: "suave pequeno" }, "A resposta usa um tema de outro setor. Só quem é dele, ou o gestor, pode vê-la.") : null,
-      el("div", { className: "rodape" }, t.coluna === "ia" ? null : el("span", { className: "suave pequeno" }, t.temas.length ? "Tem procedimento" : "Sem procedimento"), passo("Conversar", async () => ir("Perguntar", { cartao: t })), passos));
+      el("div", { className: "rodape" + (t.coluna === "ia" ? "" : " sobre") }, passo("Conversar", async () => ir("Perguntar", { cartao: t })), passos));
     return c;
   }
   const limpar = () => quadro.querySelectorAll(".alvo,.aqui").forEach((x) => x.classList.remove("alvo", "aqui"));
@@ -514,6 +526,7 @@ async function telaQuadro() {
   function desenhar() {
     const alvo = simples(busca.value), focado = document.activeElement?.closest?.(".tarefa")?.dataset.id;
     const visiveis = dados.tarefas.filter((t) => simples([t.titulo, t.descricao, t.responsavel, ...t.etiquetas].join(" ")).includes(alvo));
+    const rolagem = [...quadro.children].map((c) => c.scrollTop);
     quadro.replaceChildren(...Object.entries(COLUNAS).map(([id, nome]) => {
       const cartoes = visiveis.filter((t) => t.coluna === id);
       const coluna = el("section", { className: "coluna" + (id === "ia" ? " ia" : ""), "aria-label": nome,
@@ -525,6 +538,7 @@ async function telaQuadro() {
         id === "feito" && dados.antigas ? el("p", { className: "suave pequeno" }, `Mais ${n(dados.antigas)} concluídas há mais de 30 dias.`) : null);
       return coluna;
     }));
+    rolagem.forEach((y, i) => { quadro.children[i].scrollTop = y; });
     if (focado) quadro.querySelector(`[data-id="${focado}"] .rodape button`)?.focus();
   }
   function abrir(t) {
@@ -552,11 +566,15 @@ async function telaQuadro() {
   let batidas = 0; // de 10 em 10 segundos; de 2 em 2 só enquanto a IA escreve
   const relogio = setInterval(() => { if (!quadro.isConnected) return clearInterval(relogio); const escrevendo = dados.tarefas.some((t) => t.situacao === "pendente"); if ((++batidas % 5 === 0 || escrevendo) && !document.hidden && !levando && !janela.open) atualizar(); }, 2000);
   busca.addEventListener("input", desenhar); desenhar();
-  return [el("h1", {}, "Quadro"), el("p", { className: "suave" }, "Arraste os cartões ou use os botões. Em “IA responde”, o chamado recebe uma resposta tirada do caderno da empresa."),
-    el("div", { className: "linha" }, el("button", { className: "principal", onclick: () => abrir() }, "Nova tarefa"), busca), recado, quadro, janela];
+  return [el("div", { className: "topo-quadro" }, el("h1", {}, "Quadro"), busca, el("button", { className: "principal", onclick: () => abrir() }, "Nova tarefa")), recado, quadro, janela];
 }
 
 // ------------------------------------------------------- o caderno de temas
+function svg(nome, atributos, ...filhos) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", nome);
+  for (const [k, v] of Object.entries(atributos)) e.setAttribute(k, v);
+  e.append(...filhos); return e;
+}
 const rascunhos = new Map(); // o que foi escrito e ainda não foi salvo, para não se perder ao trocar de tela
 async function telaTemas(novo) {
   let dados = await api("temas"), aberto = null;
@@ -565,7 +583,7 @@ async function telaTemas(novo) {
   const chave = (t) => simples(t).trim().replace(/\s+/g, " ");
   const achar = (titulo) => dados.temas.find((t) => chave(t.titulo) === chave(titulo));
   const ligacoes = (t) => [...new Set([...t.conteudo.matchAll(/\[\[([^\[\]|\n]+)(?:\|[^\[\]\n]*)?\]\]/g)].map((m) => chave(m[1])))];
-  const mostrarFolha = (...partes) => { folhas.replaceChildren(...partes.flat(Infinity).filter(Boolean)); caderno.classList.add("lendo"); };
+  const mostrarFolha = (...partes) => { caderno.classList.remove("largo"); folhas.replaceChildren(...partes.flat(Infinity).filter(Boolean)); caderno.classList.add("lendo"); };
   const ligar = (titulo, texto) => { const t = achar(titulo);
     return el("button", { type: "button", className: "ligacao" + (t ? "" : " falta"), title: t ? "Abrir " + t.titulo : "Este tema ainda não existe. Clique para criar", onclick: () => t ? ler(t) : editar(null, { titulo }) }, texto); };
   const voltarIndice = () => el("button", { type: "button", className: "so-celular", onclick: () => { caderno.classList.remove("lendo"); scrollTo(0, 0); } }, "Voltar à lista");
@@ -714,10 +732,39 @@ async function telaTemas(novo) {
   }
 
   // --------------------------------------------------------------- mapa
-  function mapa() {
+  let comoTeia = false;
+  const mapa = () => comoTeia ? teia() : cartoes();
+  function abrirMapa(corpo, explica, ...botoes) {
+    const procurar = el("input", { type: "search", value: busca.value, "aria-label": "Procurar no mapa", placeholder: "Procurar no mapa" });
+    let espera; procurar.addEventListener("input", () => { clearTimeout(espera); espera = setTimeout(() => { busca.value = procurar.value; mapa(); const novo = folhas.querySelector("input[type=search]"); novo.focus(); novo.setSelectionRange(novo.value.length, novo.value.length); }, 250); });
+    const aba = (nome, valor) => el("button", { type: "button", "aria-pressed": String(comoTeia === valor), onclick: () => { comoTeia = valor; mapa(); } }, nome);
+    mostrarFolha(el("div", { className: "topo-mapa" }, el("h2", { className: "titulo" }, "Mapa"), el("div", { className: "abas", role: "group", "aria-label": "Como mostrar" }, aba("Cartões", false), aba("Teia", true)), procurar, botoes, el("button", { type: "button", onclick: () => { busca.value = ""; inicio(); } }, "Fechar o mapa")),
+      el("p", { className: "suave pequeno" }, explica), corpo);
+    caderno.classList.add("largo"); folhas.dataset.mapa = "sim";
+  }
+  const noAlvo = (alvo) => dados.temas.filter((t) => !alvo || simples([t.titulo, t.conteudo, ...t.tags, ...t.palavras].join(" ")).includes(alvo));
+  // Todos os temas com o nome à vista, um bloco por etiqueta. O tema com duas etiquetas aparece nas duas
+  function cartoes() {
+    aberto = null; recado.replaceChildren(); listar();
+    const temas = noAlvo(simples(busca.value)), grupos = new Map(), copias = new Map(), campoMapa = el("div", { className: "campo-mapa" }), fios = svg("svg", { class: "fios", "aria-hidden": "true" });
+    for (const t of temas) for (const tag of t.tags) grupos.set(tag, [...(grupos.get(tag) || []), t]);
+    const vizinhos = new Map(temas.map((t) => [t.arquivo, new Set()]));
+    for (const t of temas) for (const destino of ligacoes(t)) { const d = achar(destino); if (d && d !== t && vizinhos.has(d.arquivo)) { vizinhos.get(t.arquivo).add(d.arquivo); vizinhos.get(d.arquivo).add(t.arquivo); } }
+    const focar = (origem, t) => {
+      fios.replaceChildren(); campoMapa.classList.toggle("foco", !!t); for (const lista of copias.values()) for (const c of lista) c.classList.remove("perto"); if (!t) return;
+      const base = campoMapa.getBoundingClientRect(), meio = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2 - base.x, r.y + r.height / 2 - base.y]; }, [x, y] = meio(origem);
+      for (const [arquivo, classe] of [[t.arquivo, ""], ...[...vizinhos.get(t.arquivo)].map((a) => [a, "direta"])]) for (const c of copias.get(arquivo)) { c.classList.add("perto"); if (c === origem) continue; const [a, b] = meio(c); fios.append(svg("path", { class: classe, d: `M${x} ${y} Q${(x + a) / 2} ${Math.min(y, b) - 40} ${a} ${b}` })); }
+    };
+    const peca = (t) => { const c = el("button", { type: "button", className: "peca" + (t.status === "ATIVO" ? "" : " apagado") + (t.tags.length > 1 || vizinhos.get(t.arquivo).size ? " ligada" : ""), title: t.tags.length > 1 ? `Também em: ${t.tags.join(", ")}` : "", onclick: () => ler(t),
+      onpointerenter: () => focar(c, t), onpointerleave: () => focar(null), onfocus: () => focar(c, t), onblur: () => focar(null) }, t.titulo); copias.set(t.arquivo, [...(copias.get(t.arquivo) || []), c]); return c; };
+    campoMapa.append(fios, ...[...grupos].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([tag, lista]) => el("section", { className: "bloco-mapa", style: lista.length > 16 ? "flex-basis:100%" : `flex:${lista.length} 1 ${lista.length > 7 ? 420 : 230}px`, "aria-label": "Etiqueta " + tag },
+      el("h3", {}, el("span", { className: "tag" }, tag), el("span", { className: "suave pequeno" }, lista.length === 1 ? "1 tema" : `${n(lista.length)} temas`)), el("div", { className: "pecas" }, [...lista].sort((a, b) => a.titulo.localeCompare(b.titulo, "pt", { numeric: true })).map(peca)))));
+    abrirMapa(temas.length ? campoMapa : el("p", { className: "suave" }, "Nada encontrado."), `${n(temas.length)} ${temas.length === 1 ? "tema" : "temas"} em ${n(grupos.size)} ${grupos.size === 1 ? "etiqueta" : "etiquetas"}. Clique para abrir. Os temas com a borda azul têm ligação com outros: passe o mouse para ver.`);
+  }
+  function teia() {
     aberto = null; recado.replaceChildren(); listar();
     const alvo = simples(busca.value), MAXIMO = 250;
-    const todos = dados.temas.filter((t) => !alvo || simples([t.titulo, t.conteudo, ...t.tags, ...t.palavras].join(" ")).includes(alvo)), temas = todos.slice(0, MAXIMO);
+    const todos = noAlvo(alvo), temas = todos.slice(0, MAXIMO);
     const nos = [], porChave = new Map(), arestas = [];
     const no = (id, dadosDoNo) => { if (!porChave.has(id)) { const a = nos.length * 2.4, d = 30 * Math.sqrt(nos.length + 1); const nome = dadosDoNo.tag || dadosDoNo.tema.titulo, curto = nome.length > 26 ? nome.slice(0, 25) + "…" : nome;
       const x = { ...dadosDoNo, nome, curto, largura: curto.length * 8 + 22, x: Math.cos(a) * d, y: Math.sin(a) * d, vx: 0, vy: 0, perto: new Set() }; nos.push(x); porChave.set(id, x); } return porChave.get(id); };
@@ -736,12 +783,13 @@ async function telaTemas(novo) {
       cobre = false;
       for (let i = 0; i < nos.length; i++) for (let j = i + 1; j < nos.length; j++) {
         const a = nos[i], b = nos[j], dx = b.x - a.x, dy = (b.y + (b.tema ? 12 : 0)) - (a.y + (a.tema ? 12 : 0));
-        const sx = (apertado ? (a.largura + b.largura) / 2 + 14 : 40) - Math.abs(dx), sy = (apertado ? (a.tema ? 30 : 18) + (b.tema ? 30 : 18) + 8 : 40) - Math.abs(dy);
+        const lado = (x) => apertado || x.tag ? x.largura / 2 + 7 : 27; // com muitos, só a etiqueta reserva espaço para o nome
+        const sx = lado(a) + lado(b) - Math.abs(dx), sy = (apertado ? (a.tema ? 30 : 18) + (b.tema ? 30 : 18) + 8 : 42) - Math.abs(dy);
         if (sx <= 0 || sy <= 0) continue; cobre = true;
         if (sx < sy) { const m = (sx / 2 + .5) * (dx < 0 ? -1 : 1); a.x -= m; b.x += m; } else { const m = (sy / 2 + .5) * (dy < 0 ? -1 : 1); a.y -= m; b.y += m; }
       }
     }
-    const desenho = svg("svg", { class: "mapa" + (nos.length > 70 ? " muitos" : ""), role: "group", "aria-label": "Mapa dos temas e das etiquetas" });
+    const desenho = svg("svg", { class: "mapa" + (nos.length > 70 ? " muitos" : ""), role: "group", "aria-label": "Teia dos temas e das etiquetas" });
     const linhas = arestas.map((l) => { l.linha = svg("line", { x1: l.a.x, y1: l.a.y, x2: l.b.x, y2: l.b.y, class: l.direta ? "direta" : "" }); return l.linha; });
     const focar = (x) => { desenho.classList.toggle("foco", !!x); for (const y of nos) y.g.classList.toggle("perto", !!x && (y === x || x.perto.has(y))); for (const l of arestas) l.linha.classList.toggle("perto", !!x && (l.a === x || l.b === x)); };
     let arrastou = false;
@@ -755,18 +803,16 @@ async function telaTemas(novo) {
     }
     desenho.append(...linhas, ...nos.map((x) => x.g));
     const xs = nos.flatMap((x) => [x.x - x.largura / 2, x.x + x.largura / 2]), ys = nos.map((x) => x.y); let v = nos.length ? { x: Math.min(...xs) - 30, y: Math.min(...ys) - 50, w: Math.max(...xs) - Math.min(...xs) + 60, h: Math.max(...ys) - Math.min(...ys) + 110 } : { x: 0, y: 0, w: 1, h: 1 };
-    const aplicar = () => desenho.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`); aplicar();
+    const aplicar = () => { desenho.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`); const r = desenho.getBoundingClientRect(); const k = r.width ? Math.max(v.w / r.width, v.h / r.height) : 1; desenho.classList.toggle("legivel", k < .45); desenho.style.setProperty("--letra", `${13 * Math.min(1, k)}px`); };
     const zoom = (f) => { v = { x: v.x + v.w * (1 - f) / 2, y: v.y + v.h * (1 - f) / 2, w: v.w * f, h: v.h * f }; aplicar(); };
     let pega = null;
     desenho.addEventListener("pointerdown", (e) => { pega = { x: e.clientX, y: e.clientY, v: { ...v } }; arrastou = false; });
     desenho.addEventListener("pointermove", (e) => { if (!pega) return; const r = desenho.getBoundingClientRect(), k = Math.max(v.w / r.width, v.h / r.height), dx = e.clientX - pega.x, dy = e.clientY - pega.y; if (Math.hypot(dx, dy) > 4 && !arrastou) { arrastou = true; desenho.classList.add("puxando"); desenho.setPointerCapture(e.pointerId); } if (arrastou) { v.x = pega.v.x - dx * k; v.y = pega.v.y - dy * k; aplicar(); } });
     for (const fim of ["pointerup", "pointercancel"]) desenho.addEventListener(fim, () => { pega = null; desenho.classList.remove("puxando"); });
     desenho.addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); zoom(e.deltaY > 0 ? 1.12 : .89); }, { passive: false });
-    mostrarFolha(voltarIndice(), el("h2", { className: "titulo" }, "Mapa"), el("p", { className: "suave" }, "Clique em um tema para abrir ou em uma etiqueta para ver só ela. As linhas laranja são ligações entre temas. Arraste para mover."),
-      todos.length > MAXIMO ? aviso(`Mostrando ${MAXIMO} de ${n(todos.length)} temas. Use a busca para escolher quais.`) : null,
-      nos.length ? desenho : el("p", { className: "suave" }, "Nada para mostrar."),
-      el("div", { className: "linha acoes" }, el("button", { type: "button", onclick: () => zoom(.8) }, "Aproximar"), el("button", { type: "button", onclick: () => zoom(1.25) }, "Afastar"), alvo ? el("button", { type: "button", onclick: () => { busca.value = ""; mapa(); } }, "Ver tudo") : null));
-    desenho.dataset.mapa = "sim";
+    abrirMapa(nos.length ? desenho : el("p", { className: "suave" }, "Nada encontrado."), (todos.length > MAXIMO ? `Mostrando ${MAXIMO} de ${n(todos.length)} temas. Use a busca para escolher quais. ` : "") + "Clique em um tema para abrir ou em uma etiqueta para ver só ela. As linhas laranja são ligações entre temas. Arraste para mover; aproxime para ler os nomes.",
+      el("button", { type: "button", onclick: () => zoom(.7) }, "Aproximar"), el("button", { type: "button", onclick: () => zoom(1.4) }, "Afastar"));
+    aplicar();
   }
 
   // ----------------------------------------------------------- planilha
@@ -794,7 +840,7 @@ async function telaTemas(novo) {
     return el("div", { className: "pacote" }, el("div", {}, el("strong", {}, p.nome), el("span", { className: "suave pequeno" }, ` ${p.total} temas, ${p.ligado ? "ligado" : "desligado"}`), el("p", { className: "suave" }, SOBRE[p.id] || "")), b); }));
   mostrarPacotes();
   const pacotesSecao = el("section", { className: "cartao" }, el("h2", {}, "Temas prontos"), el("p", { className: "suave" }, "Vêm com o programa e mostram a fonte. Não substituem o advogado nem o contador."), listaPacotes, erroPacotes);
-  busca.addEventListener("input", () => folhas.querySelector("[data-mapa]") ? mapa() : listar());
+  busca.addEventListener("input", () => listar());
   caderno.append(el("nav", { className: "indice", "aria-label": "Temas do caderno" }, busca, indice), folhas); inicio();
   if (novo) setTimeout(() => editar(null, novo)); else if (rascunhos.has("")) recado.append(el("div", { className: "aviso certo" }, "Há um tema novo que você começou e não salvou. ", el("button", { type: "button", className: "ligacao", onclick: () => { recado.replaceChildren(); editar(null); } }, "Continuar")));
   return [el("h1", {}, "Caderno de temas"), el("div", { className: "linha" }, el("button", { className: "principal", onclick: () => editar(null) }, "Novo tema"), el("button", { onclick: mapa }, "Ver o mapa")), recado, caderno,

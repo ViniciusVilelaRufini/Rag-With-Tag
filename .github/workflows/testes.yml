@@ -24,6 +24,8 @@ jobs:
       - run: python -m unittest discover programa
       - run: python .github/instalacao_real.py
       - run: node integracoes/teste.mjs
+      - run: sh .github/conferir_painel.sh
+        if: runner.os == 'Linux'
   banco:
     runs-on: ubuntu-latest
     timeout-minutes: 10

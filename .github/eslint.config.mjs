@@ -1,0 +1,3 @@
+// Só o que quebra em silêncio: usar no painel uma função que não existe mais
+const navegador = "document window location navigator localStorage fetch setTimeout clearTimeout setInterval clearInterval scrollTo innerWidth innerHeight matchMedia File Blob URL FormData getComputedStyle requestAnimationFrame console addEventListener Node confirm getSelection crypto AbortController history CSS TextEncoder Event";
+export default [{ languageOptions: { sourceType: "script", globals: Object.fromEntries(navegador.split(" ").map((x) => [x, "readonly"])) }, rules: { "no-undef": "error", "no-dupe-keys": "error" } }];
