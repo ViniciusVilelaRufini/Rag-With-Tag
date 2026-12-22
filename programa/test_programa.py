@@ -1344,6 +1344,16 @@ class PessoasESetores(ComPainel):
         self.assertEqual(titulos("Até quantos dias atrás dá para restaurar o banco?"), ["Banco: backups"])
         self.assertEqual(titulos("qual banco vocês usam?"), ["Banco: ficha técnica"])
 
+    def test_palavras_relacionadas_que_nao_dizem_nada(self):
+        """Temas importados com "como", "onde" e "atrás" não podem aparecer em qualquer pergunta."""
+        self.banco()
+        self.salvar(titulo="Radar", etiquetas="pesquisa", palavras="radar, como, onde, atrás, precisa, facial", conteudo="Estudo do sensor.")
+        self.salvar(titulo="Facial não reconhece", etiquetas="acesso", palavras="facial", conteudo="Limpe a câmera.")
+        self.salvar(titulo="Publicação do sistema", etiquetas="infra", palavras="deploy", conteudo="Vai pelo GitHub.")
+        for pergunta, certo in (("Até quantos dias atrás dá para restaurar o banco?", ["Banco: backups"]), ("onde fica a capital da França?", []), ("facial não funciona", ["Facial não reconhece"]),
+                                ("como publico uma versão?", ["Publicação do sistema"]), ("o que é o radar?", ["Radar"])):
+            self.assertEqual([t["titulo"] for t in self.pedir("/api/perguntar", {"pergunta": pergunta})[1]["temas"]], certo, pergunta)
+
     def test_etiqueta_cheia_traz_os_mais_proximos(self):
         self.banco()
         acervo = recorte.carregar(self.empresa.pasta)

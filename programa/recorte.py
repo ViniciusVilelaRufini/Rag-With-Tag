@@ -225,13 +225,21 @@ def encontrar(acervo, pergunta, limite=LIMITE):
     for tema in ativos(acervo):
         frases = [t.replace("_", " ").lower() for t in tema["tags"]] + tema["palavras"]
         motivos = {radicais(f): f for f in frases if radicais(f) and f" {radicais(f)} " in alvo}
+        motivos = {r: f for r, f in motivos.items() if r not in DE_PERGUNTA}  # "como" e "onde" estão em qualquer pergunta
         if motivos:
             achados.append((tema, list(motivos.values())))
+    if any(not so_comuns(ms) for _, ms in achados):  # "precisa" sozinho não concorre com "banco"
+        achados = [a for a in achados if not so_comuns(a[1])]
     achados.sort(key=lambda a: -sum(len(radicais(m).split()) for m in a[1]))  # "dinheiro de volta" vale mais que "dinheiro"
     # Um tema que só repete parte dos motivos de outro não acrescenta nada: em "o que a LGPD diz sobre
     # vazamento", o tema do vazamento basta, sem os outros que só têm "LGPD"
     chaves = [{radicais(m) for m in ms} for _, ms in achados]
     return [a for a, k in zip(achados, chaves) if not any(k < outra for outra in chaves)][:limite]
+
+
+def so_comuns(motivos):
+    """O tema só apareceu por palavras que não dizem assunto nenhum."""
+    return all(radicais(m) in COMUNS or radicais(m) in LIGA for m in motivos)
 
 
 # Palavras que aparecem em muitos títulos e não dizem o assunto. A mesma lista está em sql/instalar.sql.
@@ -248,10 +256,10 @@ def encontrar_pelo_titulo(acervo, pergunta):
     """Segunda tentativa, quando nenhuma etiqueta ou palavra relacionada bate: os temas cujo título
     tem mais palavras em comum com a pergunta. Só devolve os empatados em primeiro. Os temas padrão ficam de
     fora: "multa por atraso" não pode cair em "Multas e punições da LGPD"."""
-    def assunto(texto):
-        return {p for p in radicais(texto).split() if len(p) >= 4 and p not in GENERICAS}
+    def assunto(texto):  # {começo da palavra: palavra}, para "publico" achar "Publicação"
+        return {raiz(p): p for p in radicais(texto).split() if len(p) >= 4 and p not in GENERICAS}
     alvo = assunto(pergunta)
-    comuns = [(tema, sorted(assunto(tema["titulo"]) & alvo)) for tema in ativos(acervo)
+    comuns = [(tema, sorted(alvo[r] for r in assunto(tema["titulo"]).keys() & alvo.keys())) for tema in ativos(acervo)
              if not any(x.startswith("padrao:") for x in tema.get("extras", ()))]
     maior = max((len(c) for _, c in comuns), default=0)
     return [(tema, c) for tema, c in comuns if maior and len(c) == maior][:LIMITE]
@@ -259,7 +267,7 @@ def encontrar_pelo_titulo(acervo, pergunta):
 
 # Palavras comuns em perguntas que não dizem o assunto, além das genéricas dos títulos
 COMUNS = GENERICAS | frozenset(radicais(
-    "aceita aceitam acontece agora ainda alguem alguma aqui assim ate bom boa cade chegou colocar conseguir consigo consegue coisa comigo corre "
+    "primeiro primeira ultimo ultima atras frente aceita aceitam acontece agora ainda alguem alguma aqui assim ate bom boa cade chegou colocar conseguir consigo consegue coisa comigo corre "
     "deve devo deixar dizer disso dessa desse deste desta dele dela deu disse ela ele eles elas entao enviar era essa esse esta estava este estou estao "
     "existe falar falta faz faco ficar fica ficou foi funciona gente gostaria hoje amanha ontem houve havia ir la levar leva levo mandar mandou manda minha meu "
     "meus minhas nada nao nem ninguem nossa numa num obrigado oi ola olha opcao passar pegar pegou perto pois porem podemos podem precisamos precisam "
@@ -393,6 +401,11 @@ def achar(acervo, pergunta):
         if dentro:
             maior = max(dentro.values())
             exatos = [(t, ms) for t, ms in exatos if dentro.get(t["arquivo"], 0) >= .8 * maior]
+        else:  # o assunto no título diz mais do que uma palavra relacionada
+            motivos = [radicais(m) for m in exatos[0][1]]
+            exatos = [(t, ms) for t, ms in exatos if any(f" {m} " in f" {radicais(t['titulo'])} " for m in motivos)] or exatos
+    if exatos and all(so_comuns(ms) for _, ms in exatos):
+        return aproximar(acervo, pergunta) or exatos[:LIMITE]
     return refinar(acervo, pergunta, exatos)[:LIMITE] or aproximar(acervo, pergunta) or encontrar_pelo_titulo(acervo, pergunta)
 
 
