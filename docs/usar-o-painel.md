@@ -36,6 +36,7 @@ Empresas criadas em versões antigas recebem os temas prontos ao abrir o painel,
 
 - **À esquerda, as conversas.** Ficam guardadas até você apagar, no máximo 200, e só você as vê. Quem entra com a senha geral da equipe tem a conversa só enquanto está dentro.
 - **À direita, as gavetas.** Cada etiqueta é uma gaveta. A da resposta abre sozinha; você também pode abrir um tema direto, sem perguntar. Isso não ensina nada ao sistema.
+- **Um cartão do quadro entra na conversa.** À direita, troque **Gavetas** por **Quadro** e arraste o cartão, ou clique nele. No Quadro, o botão **Conversar** faz o mesmo. Envie vazio para saber como resolver, ou diga o que quer. **Guardar no cartão** leva a resposta de volta.
 - **Com IA**, dá para pedir resumo, explicação de outro jeito ou um texto pronto para enviar. Cada mensagem leva as anteriores, então conversas longas gastam mais. **Sem IA**, a continuação mostra a parte do tema que fala do que você perguntou.
 - **"Fale mais" ou "o que você sabe?"** mostram outros temas e etiquetas para continuar.
 - Fora do que a empresa cadastrou, a resposta continua sendo a recusa.

@@ -86,14 +86,15 @@ class Conversas:
     def anotar(self, dono, conversa, pergunta, r):
         """Guarda a mensagem, criando a conversa se for a primeira. Devolve (conversa, mensagem)."""
         agora = time.time()
+        titulo = " ".join((r["cartao"]["titulo"] if r.get("cartao") else pergunta).split())[:80]
         with closing(self._abrir()) as db, db:
             if conversa is None:
-                conversa = db.execute("insert into conversas (dono, titulo, mudou) values (?, ?, ?)", (dono, " ".join(pergunta.split())[:80], agora)).lastrowid
+                conversa = db.execute("insert into conversas (dono, titulo, mudou) values (?, ?, ?)", (dono, titulo, agora)).lastrowid
                 self._apagar(db, "dono = ? and id not in (select id from conversas where dono = ? order by mudou desc limit ?)", (dono, dono, MAXIMO))
                 self._apagar(db, "dono like 'sessao:%' and mudou < ?", (agora - DIAS_SEM_DONO * 86400,))
             elif r["situacao"] != "conversa":  # começou com "bom dia": o nome passa a ser a primeira pergunta
                 db.execute("""update conversas set titulo = ? where id = ? and not exists (select 1 from mensagens where conversa = conversas.id and situacao <> 'conversa')""",
-                           (" ".join(pergunta.split())[:80], conversa))
+                           (titulo, conversa))
             db.execute("update conversas set mudou = ? where id = ?", (agora, conversa))
             mensagem = db.execute("insert into mensagens (conversa, pergunta, situacao, resposta, temas, dados, quando) values (?, ?, ?, ?, ?, ?, ?)",
                                   (conversa, pergunta, *self._valores(r), agora)).lastrowid
@@ -107,7 +108,7 @@ class Conversas:
 
     @staticmethod
     def _valores(r):
-        dados = {k: r[k] for k in ("motivos", "enviados", "completo", "seguindo", "apontado", "opcoes", "intencao") if r.get(k)}
+        dados = {k: r[k] for k in ("motivos", "enviados", "completo", "seguindo", "apontado", "opcoes", "intencao", "cartao") if r.get(k)}
         temas = [{"arquivo": t["arquivo"], "tags": t["tags"]} for t in r["temas"]]
         return r["situacao"], r["resposta"], json.dumps(temas, ensure_ascii=False), json.dumps(dados, ensure_ascii=False)
 

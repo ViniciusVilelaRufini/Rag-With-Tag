@@ -1227,12 +1227,15 @@ class PessoasESetores(ComPainel):
         corpos = {"/api/perguntar": {"pergunta": "salários"}, "/api/conversar": {"pergunta": "folha salários", "conversa": conversa}, "/api/abrir-conversa": {"id": conversa},
                   "/api/apontar": {"pergunta": "pagamento", "arquivo": arquivo}, "/api/ajudou": {"pergunta": "pagamento", "arquivo": arquivo}, "/api/abrir": {"arquivo": arquivo},
                   "/api/nao-ajudou": {"pergunta": "salários"}, "/api/mover": {"id": preso["id"], "coluna": "feito"}, "/api/tarefa": {"titulo": "x", "etiquetas": "folha"},
-                  "/api/refazer-resposta": {"id": preso["id"]}, "/api/aprovar-resposta": {"id": aberto["id"], "versao": aberto["versao"]}}
+                  "/api/refazer-resposta": {"id": preso["id"]}, "/api/aprovar-resposta": {"id": aberto["id"], "versao": aberto["versao"]},
+                  "/api/guardar-no-cartao": {"id": preso["id"], "conversa": conversa, "mensagem": 1}}
         for (metodo, rota), (papel, _) in painel.ROTAS.items():
             if papel == "equipe":  # rota nova da equipe entra aqui sozinha
                 codigo, r = self.pedir(rota, None if metodo == "GET" else corpos.get(rota, {}))
                 for proibido in ("SEGREDO", "FOLHA", "Salários"):
                     self.assertNotIn(proibido, json.dumps(r, ensure_ascii=False).replace("folha salários", ""), rota)
+        self.assertEqual(self.pedir("/api/conversar", {"cartao": preso["id"], "pergunta": ""})[0], 404)
+        self.assertNotIn("SEGREDO", str(self.pedir("/api/conversar", {"cartao": aberto["id"], "pergunta": ""})))
         self.assertEqual(self.empresa.quadro.ler(preso["id"])["coluna"], "fazer")
         self.assertEqual(self.empresa.quadro.ler(aberto["id"])["coluna"], "ia")
         self.assertIn("tema de outro setor", str(self.empresa.lacunas()))
@@ -1367,6 +1370,37 @@ class PessoasESetores(ComPainel):
         self.assertNotIn("falar mais", str(self.empresa.lacunas()["lacunas"]))
         for pergunta in ("fale mais sobre backup", "tem wifi?", "quanto custa?"):
             self.assertEqual(empresas.conversas.intencao(pergunta), "", pergunta)
+
+    def test_cartao_do_quadro_na_conversa(self):
+        self.pessoa("ana", [self.rh])
+        self.pessoa("bia")
+        self.entrar("ana")
+        t = self.pedir("/api/tarefa", {"titulo": "Pagamento do João", "descricao": "Perguntou a data", "etiquetas": "folha"})[1]["tarefas"][0]
+        r = self.pedir("/api/conversar", {"cartao": t["id"], "pergunta": ""})[1]
+        self.assertIn("SEGREDO", str(r["mensagem"]["temas"]))
+        self.assertEqual(r["mensagem"]["cartao"]["titulo"], "Pagamento do João")
+        lida = self.pedir("/api/abrir-conversa", {"id": r["conversa"]})[1]["mensagens"][0]
+        self.assertEqual(lida["cartao"]["id"], t["id"])
+        pedido = {"id": t["id"], "conversa": r["conversa"], "mensagem": r["mensagem"]["id"]}
+        self.assertEqual(self.pedir("/api/guardar-no-cartao", pedido)[0], 200)
+        self.assertIn("SEGREDO", self.empresa.quadro.ler(t["id"])["resposta"])
+        # cartão sem etiqueta é de todos, mas a resposta guardada nele continua presa ao setor
+        solto = next(x for x in self.pedir("/api/tarefa", {"titulo": "Solto"})[1]["tarefas"] if x["titulo"] == "Solto")
+        self.assertEqual(self.pedir("/api/guardar-no-cartao", {**pedido, "id": solto["id"]})[0], 200)
+        self.entrar("bia")
+        self.assertNotIn("SEGREDO", str(self.pedir("/api/quadro")[1]))
+        self.assertEqual(self.pedir("/api/guardar-no-cartao", pedido)[0], 404)
+        self.assertEqual(self.pedir("/api/conversar", {"pergunta": ""})[0], 400)
+
+    def test_cartao_com_ia_leva_o_chamado(self):
+        self.empresa.config["ia"], pedidos = {"provedor": "openai", "modelo": "m"}, []
+        t = self.pedir("/api/tarefa", {"titulo": "Que horas abre", "descricao": "Cliente Zé", "etiquetas": "atendimento"})[1]["tarefas"][0]
+        with mock.patch.object(painel.modelos, "completar", lambda c, p, a=(): pedidos.append((p, a)) or "Às 8h."):
+            c = self.pedir("/api/conversar", {"cartao": t["id"], "pergunta": "escreva a resposta"})[1]["conversa"]
+            self.pedir("/api/conversar", {"conversa": c, "pergunta": "resuma"})
+        self.assertIn("Cliente Zé", pedidos[0][0])
+        self.assertIn("escreva a resposta", pedidos[0][0])
+        self.assertIn("Cliente Zé", str(pedidos[1][1]))
 
     def test_conversa_com_ia_leva_o_que_foi_dito(self):
         self.empresa.config["ia"], pedidos = {"provedor": "openai", "modelo": "m"}, []

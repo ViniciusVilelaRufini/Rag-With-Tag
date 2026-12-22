@@ -139,7 +139,7 @@ summary { cursor:pointer; font-weight:600; min-height:32px }
 .tarefa h3 button:hover { transform:none; text-decoration:underline; text-underline-offset:4px }
 .tarefa .tag { font-size:12px; min-height:24px; margin:6px 6px 0 0 }
 .tarefa p { margin:8px 0 0; font-size:15px } .tarefa .rodape { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-top:10px }
-.tarefa .rodape button { min-height:44px; padding:0 12px; font-size:14px }
+.tarefa .rodape { justify-content:flex-start } .tarefa .rodape > span { flex:1 1 100% } .tarefa .rodape button { min-height:44px; padding:0 12px; font-size:14px }
 .atrasada { color:var(--laranja-texto); font-weight:600 }
 dialog { width:min(620px,calc(100vw - 24px)); max-height:calc(100vh - 24px); overflow:auto; padding:22px clamp(16px,3vw,28px); border:1.5px solid var(--tinta); border-radius:10px; background:var(--painel); color:var(--tinta) }
 dialog::backdrop { background:rgba(11,13,16,.6) }
@@ -165,6 +165,10 @@ body:has(.chat) { height:100vh; height:100dvh; display:flex; flex-direction:colu
 .fala.espera { color:var(--tinta2); animation:pensar 1.4s ease-in-out infinite } @media (prefers-reduced-motion:reduce) { .fala.espera { animation:none } }
 .fala .varios { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:8px 28px }
 .rolo:focus-visible { outline-width:2px; outline-offset:-3px } .rolo:focus:not(:focus-visible) { outline:none } .caminhos { margin-top:12px } .caminhos button { min-height:40px; padding:4px 12px; font:500 15px/1.3 var(--corpo); text-align:left } .caminhos .etiqueta { gap:8px; font:600 13px var(--mono); color:var(--azul); border-color:var(--azul) } .caminhos .etiqueta[aria-expanded=true] { background:var(--azul-claro) }
+.abas { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:12px } .abas button { min-height:42px; padding:0 8px; font-size:14px } .abas button[aria-pressed=true] { background:var(--azul-claro); border-color:var(--azul); color:var(--azul) } .armario h3 { margin:14px 0 6px; font:600 15px var(--corpo) } .armario input { margin-bottom:12px }
+.cartao-mini { display:block; width:100%; min-height:44px; margin:0 0 8px; padding:8px 12px; text-align:left; font:500 15px/1.35 var(--corpo); box-shadow:0 3px 0 var(--sombra); cursor:grab; overflow-wrap:anywhere } .cartao-mini span { display:block } .cartao-mini small { font:600 12px var(--mono); color:var(--azul) }
+.centro.soltar { outline:3px dashed var(--azul); outline-offset:-8px } .anexo { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; margin:0 clamp(14px,2vw,36px) 8px; padding:4px 6px 4px 14px; border:1.5px solid var(--azul); border-radius:8px; background:var(--azul-claro) } .anexo strong { flex:1; min-width:0; overflow-wrap:anywhere } .anexo button { min-height:36px; min-width:36px; padding:0; border:0; background:none }
+.do-cartao { margin-bottom:6px; padding-bottom:6px; border-bottom:1.5px dashed var(--azul); font-weight:600; font-size:.9rem }
 .aviso-ia { margin:-8px clamp(14px,2vw,36px) 12px }
 .vazio { margin:auto; text-align:center; max-width:720px } .vazio h1 { font-size:clamp(38px,3.4vw,56px) } .vazio em { color:var(--laranja) } .vazio p { margin-inline:auto } .vazio .linha { justify-content:center }
 .centro > .campo { flex:none; flex-wrap:nowrap; align-items:flex-end; margin:0 clamp(14px,2vw,36px) 16px } .centro > .campo textarea { flex:1; min-height:48px; max-height:200px; border:0; background:none; resize:none; font-size:17px } .centro > .campo textarea:focus { outline:none }
@@ -329,7 +333,7 @@ function minhaSenha() {
 // O chat: conversas de um lado, mensagens no meio e as gavetas de etiquetas do outro
 async function telaPerguntar(inicial) {
   let [{ conversas, tem_ia }, { temas }] = await Promise.all([api("conversas"), api("titulos")]);
-  let conversa = null, vez = 0, abertas = [];
+  let conversa = null, vez = 0, abertas = [], cartao = null, doCartao = null, cartoes = [];
   const pergunta = el("textarea", { id: "pergunta", rows: 1, maxLength: 2000, placeholder: "Escreva a sua dúvida", "aria-label": "Mensagem", "data-foco": "" });
   const botao = el("button", { className: "principal" }, "Enviar"), rolo = el("div", { className: "rolo", tabIndex: 0, role: "log", "aria-label": "Mensagens" });
   const listaConversas = el("div"), busca = el("input", { type: "search", "aria-label": "Procurar assunto", placeholder: "Procurar assunto" }), armario = el("div"), recadoLado = el("div");
@@ -361,11 +365,16 @@ async function telaPerguntar(inicial) {
   }
   // --- mensagens
   const limparVazio = () => rolo.querySelector(".vazio")?.remove();
-  const minha = (texto) => el("div", { className: "fala minha" }, texto);
+  const minha = (texto, c) => el("div", { className: "fala minha" }, c ? el("div", { className: "do-cartao" }, "Cartão: " + c.titulo) : null, texto);
   function dela(m) {
     const caixa = el("div", { className: "fala deles" + (m.situacao === "recusada" ? " recusou" : "") });
     const mostrar = (r) => { caixa.classList.toggle("recusou", r.situacao === "recusada"); usar([...new Set(r.temas.flatMap((t) => t.tags))]); caixa.replaceChildren(...resposta(m.pergunta, r, mostrar, m.id)); if (r.situacao === "recusada") caixa.children[1].after(caminhos()); };
     caixa.append(...resposta(m.pergunta, m, mostrar, m.id)); if (m.situacao === "recusada") caixa.children[1].after(caminhos()); else if (m.intencao) caixa.append(caminhos(m.opcoes));
+    if (m.cartao) doCartao = m.cartao;
+    if (doCartao && doCartao.existe !== false && m.id && m.temas?.length && !m.oculta) {
+      const alvo = doCartao, recado = el("div"), guardar = el("button", { type: "button", title: alvo.titulo, onclick: () => agir(guardar, recado, async () => { await api("guardar-no-cartao", { id: alvo.id, conversa, mensagem: m.id }); recado.replaceChildren(aviso(`Guardada no cartão “${alvo.titulo}”. Abra o cartão no Quadro para ajustar e copiar.`, true)); }).then((erro) => { if (!erro) { guardar.textContent = "Guardada no cartão"; guardar.disabled = true; } }) }, "Guardar no cartão");
+      (caixa.querySelector(".botoes") || caixa).append(guardar); caixa.append(recado);
+    }
     if (m.intencao === "resumo" && !tem_ia && estado.papel === "gestor") caixa.append(el("div", { className: "acoes" }, el("button", { type: "button", className: "principal", onclick: () => ir("Configurações") }, "Ligar uma IA"))); return caixa;
   }
   function vazio() {
@@ -374,6 +383,21 @@ async function telaPerguntar(inicial) {
       el("p", {}, temas.length ? "Pergunte e continue a conversa. As respostas saem só do que a empresa cadastrou." : estado.papel === "gestor" ? "Cadastre o primeiro tema para começar." : "Ainda não há temas cadastrados. Avise o gestor."),
       temas.length ? el("div", { className: "linha" }, exemplos.map((t) => el("button", { type: "button", onclick: () => abrirTema(t) }, t.titulo))) : estado.papel === "gestor" ? el("button", { type: "button", className: "principal", onclick: () => ir("Temas") }, "Cadastrar tema") : null));
   }
+  // --- cartões do quadro: arraste para a conversa, ou clique
+  const anexo = el("div", { className: "anexo", hidden: true }), listaCartoes = el("div");
+  function anexar(t) {
+    cartao = t; anexo.hidden = !t; pergunta.placeholder = t ? "O que você quer saber sobre este cartão? Pode enviar vazio." : "Escreva a sua dúvida";
+    anexo.replaceChildren(...(t ? [el("span", { className: "suave pequeno" }, "Cartão do quadro"), el("strong", {}, t.titulo), el("button", { type: "button", "aria-label": "Tirar o cartão", onclick: () => anexar(null) }, "×")] : []));
+    fecharLados(); if (t) pergunta.focus({ preventScroll: true });
+  }
+  async function verCartoes() {
+    try { cartoes = (await api("quadro")).tarefas; } catch (e) { return listaCartoes.replaceChildren(aviso(e.message)); }
+    const grupos = Object.entries(COLUNAS).map(([id, nome]) => [nome, cartoes.filter((t) => t.coluna === id)]).filter(([, lista]) => lista.length);
+    listaCartoes.replaceChildren(...(grupos.length ? [el("p", { className: "suave pequeno" }, "Arraste um cartão para a conversa, ou clique nele."), ...grupos.flatMap(([nome, lista]) => [el("h3", {}, nome), ...lista.map((t) => el("button", { type: "button", className: "cartao-mini", draggable: true, onclick: () => anexar(t),
+      ondragstart: (e) => { e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData("text/x-cartao", String(t.id)); e.dataTransfer.setData("text/plain", t.titulo); } }, el("span", {}, t.titulo), t.etiquetas.length ? el("small", {}, t.etiquetas.join(", ")) : null))])]
+      : [el("p", { className: "suave" }, "O quadro está vazio."), el("button", { type: "button", onclick: () => ir("Quadro") }, "Ir para o Quadro")]));
+  }
+  const temCartao = (e) => e.dataTransfer.types.includes("text/x-cartao");
   // --- conversas
   function listar() {
     listaConversas.replaceChildren(...(conversas.length ? conversas.map((c) => {
@@ -382,21 +406,21 @@ async function telaPerguntar(inicial) {
       return el("div", { className: "conversa-item", "aria-current": String(c.id === conversa) }, el("button", { type: "button", className: "item", onclick: () => abrirConversa(c.id) }, el("span", {}, c.titulo), el("small", {}, quando(c.mudou))), apagar);
     }) : [el("p", { className: "suave pequeno" }, "As suas conversas ficam aqui. Só você as vê.")]));
   }
-  function nova() { vez++; conversa = null; botao.disabled = false; usar([]); vazio(); listar(); fecharLados(); pergunta.focus({ preventScroll: true }); }
+  function nova() { vez++; conversa = null; doCartao = null; anexar(null); botao.disabled = false; usar([]); vazio(); listar(); fecharLados(); pergunta.focus({ preventScroll: true }); }
   async function abrirConversa(id) {
     const v = ++vez; recadoLado.replaceChildren();
-    try { const r = await api("abrir-conversa", { id }); if (v !== vez) return; conversa = id; botao.disabled = false; rolo.replaceChildren(...r.mensagens.flatMap((m) => [minha(m.pergunta), dela(m)])); usar([...new Set((r.mensagens.at(-1)?.temas || []).flatMap((t) => t.tags))]); listar(); fecharLados(); fim(); }
+    try { const r = await api("abrir-conversa", { id }); if (v !== vez) return; conversa = id; doCartao = null; anexar(null); botao.disabled = false; rolo.replaceChildren(...r.mensagens.flatMap((m) => [minha(m.pergunta, m.cartao), dela(m)])); usar([...new Set((r.mensagens.at(-1)?.temas || []).flatMap((t) => t.tags))]); listar(); fecharLados(); fim(); }
     catch (e) { recadoLado.replaceChildren(aviso(e.message)); }
   }
   async function enviar() {
-    const texto = pergunta.value.trim(); if (!texto || botao.disabled) return pergunta.focus();
-    const v = ++vez, espera = el("div", { className: "fala deles espera", role: "status" }, "Procurando a etiqueta…"); botao.disabled = true; pergunta.value = ""; crescer(); limparVazio();
-    const dita = minha(texto); rolo.append(dita, espera); fim();
+    const texto = pergunta.value.trim(), levado = cartao; if (!texto && !levado || botao.disabled) return pergunta.focus();
+    const v = ++vez, espera = el("div", { className: "fala deles espera", role: "status" }, "Procurando a etiqueta…"); botao.disabled = true; pergunta.value = ""; anexar(null); crescer(); limparVazio();
+    const dita = minha(texto || "Como resolver este chamado?", levado); rolo.append(dita, espera); fim();
     try {
-      const r = await api("conversar", { conversa, pergunta: texto }); conversas = r.conversas;
+      const r = await api("conversar", { conversa, pergunta: texto, cartao: levado?.id }); conversas = r.conversas;
       if (v !== vez) return listar();
       conversa = r.conversa; listar(); if (r.mensagem.situacao !== "conversa") usar([...new Set(r.mensagem.temas.flatMap((t) => t.tags))]); espera.replaceWith(dela(r.mensagem));
-    } catch (e) { if (v !== vez) return; dita.remove(); espera.replaceWith(aviso(e.message)); pergunta.value = pergunta.value || texto; crescer(); }
+    } catch (e) { if (v !== vez) return; dita.remove(); espera.replaceWith(aviso(e.message)); pergunta.value = pergunta.value || texto; if (levado) anexar(levado); crescer(); }
     if (v === vez) { botao.disabled = false; fim(); pergunta.focus({ preventScroll: true }); }
   }
   const crescer = () => { pergunta.style.height = "auto"; pergunta.style.height = Math.min(pergunta.scrollHeight + 3, 200) + "px"; };
@@ -404,14 +428,20 @@ async function telaPerguntar(inicial) {
   pergunta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); enviar(); } });
   // --- em telas estreitas, os lados abrem por cima
   const esquerda = el("aside", { className: "lateral conversas", "aria-label": "Conversas" }, el("button", { type: "button", className: "principal", onclick: nova }, "Nova conversa"), recadoLado, listaConversas);
-  const direita = el("aside", { className: "lateral armario", "aria-label": "Assuntos por etiqueta" }, el("h2", {}, "Gavetas"), busca, armario);
+  const painelGavetas = el("div", {}, busca, armario), painelQuadro = el("div", { hidden: true }, listaCartoes);
+  const trocarAba = (quadro) => { painelGavetas.hidden = quadro; painelQuadro.hidden = !quadro; abaGavetas.setAttribute("aria-pressed", String(!quadro)); abaQuadro.setAttribute("aria-pressed", String(quadro)); if (quadro) verCartoes(); };
+  const abaGavetas = el("button", { type: "button", "aria-pressed": "true", onclick: () => trocarAba(false) }, "Gavetas"), abaQuadro = el("button", { type: "button", "aria-pressed": "false", onclick: () => trocarAba(true) }, "Quadro");
+  const direita = el("aside", { className: "lateral armario", "aria-label": "Assuntos por etiqueta" }, el("div", { className: "abas", role: "group", "aria-label": "O que mostrar" }, abaGavetas, abaQuadro), painelGavetas, painelQuadro);
   const fecharLados = () => { for (const l of [esquerda, direita]) l.classList.remove("mostrar"); };
   const alternar = (lado, outro) => () => { outro.classList.remove("mostrar"); lado.classList.toggle("mostrar"); };
   vazio(); listar(); guardar();
-  if (inicial) { pergunta.value = inicial; setTimeout(enviar); }
-  return [el("div", { className: "chat" }, esquerda, el("section", { className: "centro", "aria-label": "Conversa" },
-    el("div", { className: "lados" }, el("button", { type: "button", onclick: alternar(esquerda, direita) }, "Conversas"), el("button", { type: "button", onclick: alternar(direita, esquerda) }, "Gavetas")),
-    rolo, el("form", { className: "campo", onsubmit: (e) => { e.preventDefault(); enviar(); } }, pergunta, botao), tem_ia ? null : el("p", { className: "suave pequeno aviso-ia" }, "Sem IA: eu acho e mostro o texto dos temas, mas não converso livremente. ", estado.papel === "gestor" ? el("button", { type: "button", className: "ligacao", onclick: () => ir("Configurações") }, "Ligar uma IA") : null)), direita)];
+  if (inicial?.cartao) { anexar(inicial.cartao); setTimeout(() => pergunta.focus()); } else if (inicial) { pergunta.value = inicial; setTimeout(enviar); }
+  const centro = el("section", { className: "centro", "aria-label": "Conversa",
+    ondragover: (e) => { if (temCartao(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; centro.classList.add("soltar"); } }, ondragleave: (e) => { if (!centro.contains(e.relatedTarget)) centro.classList.remove("soltar"); },
+    ondrop: (e) => { centro.classList.remove("soltar"); if (!temCartao(e)) return; e.preventDefault(); const t = cartoes.find((x) => String(x.id) === e.dataTransfer.getData("text/x-cartao")); if (t) anexar(t); } },
+    el("div", { className: "lados" }, el("button", { type: "button", onclick: alternar(esquerda, direita) }, "Conversas"), el("button", { type: "button", onclick: alternar(direita, esquerda) }, "Gavetas e quadro")),
+    rolo, anexo, el("form", { className: "campo", onsubmit: (e) => { e.preventDefault(); enviar(); } }, pergunta, botao), tem_ia ? null : el("p", { className: "suave pequeno aviso-ia" }, "Sem IA: eu acho e mostro o texto dos temas, mas não converso livremente. ", estado.papel === "gestor" ? el("button", { type: "button", className: "ligacao", onclick: () => ir("Configurações") }, "Ligar uma IA") : null));
+  return [el("div", { className: "chat" }, esquerda, centro, direita)];
 }
 function aprendeu(r, lugar, senao) {
   if (r.aprendidas.length) lugar.replaceChildren(aviso(`O sistema aprendeu: ${r.aprendidas.join(", ")}. Da próxima vez, ele encontra este tema sozinho.`, true));
@@ -475,7 +505,7 @@ async function telaQuadro() {
         t.prazo && el("span", { className: t.coluna !== "feito" && t.prazo < hoje() ? "atrasada" : "" }, (t.coluna !== "feito" && t.prazo < hoje() ? "atrasada, era " : "até ") + dia(t.prazo))) : null,
       t.coluna === "ia" && t.situacao === "pendente" ? el("p", { className: "suave pensando" }, "Escrevendo a resposta…") : null,
       pronta && !t.oculta ? el("div", { className: "resposta" }, el("div", { className: "suave pequeno" }, t.situacao === "respondida" ? "Resposta da IA" : "Procedimento, sem IA"), md(t.resposta)) : null, falhou ? el("p", { className: "recusa" }, t.aviso) : null, t.oculta ? el("p", { className: "suave pequeno" }, "A resposta usa um tema de outro setor. Só quem é dele, ou o gestor, pode vê-la.") : null,
-      el("div", { className: "rodape" }, t.coluna === "ia" ? null : el("span", { className: "suave pequeno" }, t.temas.length ? "Tem procedimento" : "Sem procedimento"), passos));
+      el("div", { className: "rodape" }, t.coluna === "ia" ? null : el("span", { className: "suave pequeno" }, t.temas.length ? "Tem procedimento" : "Sem procedimento"), passo("Conversar", async () => ir("Perguntar", { cartao: t })), passos));
     return c;
   }
   const limpar = () => quadro.querySelectorAll(".alvo,.aqui").forEach((x) => x.classList.remove("alvo", "aqui"));
@@ -505,10 +535,9 @@ async function telaQuadro() {
     const apagar = t && gestor && el("button", { type: "button", className: "contra", onclick: () => { if (!apagar.dataset.certeza) { apagar.dataset.certeza = 1; apagar.textContent = "Clique de novo para apagar"; return; }
       agir(apagar, erro, async () => { receber(await api("apagar-tarefa", { id: t.id })); janela.close(); }); } }, "Apagar");
     const resposta = t?.resposta && t.situacao !== "pendente" ? el("textarea", { value: t.resposta, maxLength: 8000 }) : null, copiarResposta = resposta && el("button", { type: "button", onclick: async () => { try { await copiar(resposta.value); copiarResposta.textContent = "Copiada"; } catch (e) { erro.replaceChildren(aviso(e.message)); } } }, "Copiar resposta");
-    const texto = t && [t.titulo, t.descricao].filter(Boolean).join(". ").slice(0, 2000);
     const guia = t && el("section", { className: "guia", "aria-label": "Procedimento da empresa" }, el("div", { className: "suave" }, t.temas.length ? "Como a empresa faz" : "Nenhum procedimento cadastrado para esta tarefa."),
       t.temas.map((x) => el("section", {}, el("h2", {}, x.titulo), md(x.conteudo))),
-      t.temas.length ? el("div", { className: "acoes" }, el("button", { type: "button", onclick: () => { janela.close(); ir("Perguntar", texto); } }, "Perguntar sobre isto"))
+      t.temas.length ? el("div", { className: "acoes" }, el("button", { type: "button", onclick: () => { janela.close(); ir("Perguntar", { cartao: t }); } }, "Conversar sobre isto"))
         : gestor ? el("div", { className: "acoes" }, el("button", { type: "button", onclick: () => { janela.close(); ir("Temas", { pergunta: t.titulo }); } }, "Cadastrar um tema para isto")) : null);
     janela.replaceChildren(el("form", { onsubmit: (e) => { e.preventDefault(); agir(botao, erro, async () => {
         receber(await api("tarefa", { id: t?.id, versao: t?.versao, titulo: titulo.value, descricao: descricao.value, etiquetas: etiquetas.value, responsavel: responsavel.value, prazo: prazo.value, resposta: resposta?.value })); janela.close(); }); } },

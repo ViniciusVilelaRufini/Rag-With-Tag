@@ -248,23 +248,66 @@ class Empresa:
         antes = self._ler_conversa(conversa, dono, escopo, 8) if conversa is not None else []
         ultimos = next((m["temas"] for m in reversed(antes) if m["temas"]), [])
         tem_ia, quer = bool(self.config["ia"].get("modelo")), conversas.intencao(pergunta)
-        if quer and not (tem_ia and ultimos and quer != "assuntos"):
+        cartao = self._cartao({"id": d["cartao"]}, escopo) if d.get("cartao") is not None else None
+        if not pergunta and not cartao:
+            raise Recusado(400, "Escreva uma mensagem.")
+        if quer and not cartao and not (tem_ia and ultimos and quer != "assuntos"):
             r = self._sobre_a_conversa(quer, ultimos, escopo)
-        elif texto := conversas.cortesia(pergunta):
+        elif not cartao and (texto := conversas.cortesia(pergunta)):
             r = {"situacao": "conversa", "resposta": texto, "temas": [], "motivos": []}
         else:
             historia = [{"role": "system", "content": self.CONVERSA}]
             for m in antes:
                 dito = m["resposta"] or ("Mostrei o procedimento: " + "; ".join(t["titulo"] for t in m["temas"]) if m["temas"] else "")
                 if dito:
-                    historia += [{"role": "user", "content": m["pergunta"][:2000]}, {"role": "assistant", "content": dito[:3000]}]
+                    chamado = f"Chamado: {m['cartao']['texto']}\n\n" if m.get("cartao") else ""
+                    historia += [{"role": "user", "content": chamado + m["pergunta"][:2000]}, {"role": "assistant", "content": dito[:3000]}]
             seguir = [t["arquivo"] for t in ultimos]
             if quer == "mais":  # a IA conta mais usando também os vizinhos do tema aberto
                 acervo = self.visiveis(escopo)
                 seguir += [t["arquivo"] for t, _ in recorte.relacionados(acervo, [t for t in acervo if t["arquivo"] in seguir], 3)]
-            r = self.perguntar(pergunta, anteriores=historia, quem=quem, escopo=escopo, seguir=seguir)
+            if cartao:
+                r = self._sobre_o_cartao(cartao, pergunta, historia, quem, escopo)
+                pergunta = pergunta or "Como resolver este chamado?"
+            else:
+                r = self.perguntar(pergunta, anteriores=historia, quem=quem, escopo=escopo, seguir=seguir)
         conversa, mensagem = self.conversas.anotar(dono, conversa, pergunta, r)
         return {"conversa": conversa, "mensagem": {**r, "id": mensagem, "pergunta": pergunta, "quando": time.time()}, "conversas": self.conversas.listar(dono)}
+
+    def _sobre_o_cartao(self, cartao, pergunta, historia, quem, escopo):
+        """O cartão entrou na conversa: a etiqueta dele, ou o texto, escolhe os temas, e a pergunta só diz o que se quer."""
+        texto = f"{cartao['titulo']}\n{cartao['descricao']}".strip()
+        acervo = self.visiveis(escopo)
+        temas, ia = procedimentos(acervo, cartao), self.config["ia"]
+        if not temas or pergunta and recorte.encontrar(acervo, pergunta) and not recorte.encontrar(temas, pergunta):  # a pergunta cita outro assunto
+            r = self.perguntar(f"{pergunta}\n{texto}".strip()[:2000], anteriores=historia, quem=quem, escopo=escopo)
+        else:
+            modelo = (lambda prompt: modelos.completar(ia, prompt, historia)) if ia.get("modelo") else None
+            pedido, aviso = f"Chamado: {texto[:4000]}\n\n{pergunta or 'Como resolver este chamado?'}", ""
+            marcas = [tag for t in temas for tag in t["tags"]]
+            try:
+                r = recorte.responder(temas, pedido, modelo, marcas)
+            except modelos.ErroDoModelo as erro:
+                r, aviso = recorte.responder(temas, pedido, None, marcas), f"A IA não respondeu: {erro} Mostrando o procedimento."
+            enviados, completo = tokens(r["prompt"]), tokens(recorte.montar_prompt(pedido, recorte.ativos(acervo)))
+            boa = r["situacao"] != "incompleta"
+            self.historico.registrar(boa, enviados, completo)
+            if not boa:
+                self.historico.lacuna(cartao["titulo"], "tema incompleto")
+            r = {**r, "temas": [self._mostrar(t) for t in r["temas"]], "proximos": [], "relacionados": self._conversam(acervo, r["temas"]), "aviso": aviso, "enviados": enviados, "completo": completo}
+        # A pergunta veio do cartão, então confirmar a resposta não ensina palavras: o texto do chamado não é jeito de perguntar
+        return {**r, "seguindo": True, "cartao": {"id": cartao["id"], "titulo": cartao["titulo"], "texto": texto[:2000]}}
+
+    def guardar_no_cartao(self, d, dono, escopo=pessoas.TUDO):
+        """Leva a resposta do chat para o cartão."""
+        self._cartao(d, escopo)
+        conversa = d.get("conversa") if isinstance(d.get("conversa"), int) else 0
+        mensagem = next((m for m in self._ler_conversa(conversa, dono, escopo) if m["id"] == d.get("mensagem")), None)
+        texto = mensagem and (mensagem["resposta"] or mensagem.get("trecho") or "\n\n".join(f"{t['titulo']}\n{t['conteudo']}" for t in mensagem["temas"]))
+        if not texto or not mensagem["temas"]:
+            raise Recusado(404, "Esta resposta não pode ir para o cartão.")
+        self.quadro.guardar_resposta(d["id"], texto[:8000], [t["tags"] for t in mensagem["temas"]])
+        return {"ok": True}
 
     def _sobre_a_conversa(self, quer, ultimos, escopo):
         """"Fale mais", "o que você sabe?": não é pergunta sobre um tema, então não vira recusa nem lacuna."""
@@ -293,7 +336,13 @@ class Empresa:
             temas = [] if m["oculta"] else [por_arquivo[g["arquivo"]] for g in guardados if g["arquivo"] in por_arquivo]
             if m["oculta"]:
                 m["resposta"] = ""
-            if m.get("seguindo") and m["situacao"] == "procedimento":
+            if m.get("cartao"):
+                atual = self.quadro.ler(m["cartao"]["id"])
+                if m["oculta"] or atual and not pessoas.enxerga(self.config, escopo, atual["tags"]):
+                    m.pop("cartao")
+                else:
+                    m["cartao"]["existe"] = bool(atual)
+            if m.get("seguindo") and m["situacao"] == "procedimento" and not m.get("cartao"):
                 m["trecho"] = recorte.trecho(temas, m["pergunta"])
             lidas.append({**m, "motivos": m.get("motivos", []), "aviso": "", "proximos": [], "relacionados": self._conversam(pessoas.filtrar(self.config, escopo, acervo), temas),
                           "prompt": recorte.montar_prompt(m["pergunta"], temas) if temas else "", "temas": [self._mostrar(t) for t in temas]})

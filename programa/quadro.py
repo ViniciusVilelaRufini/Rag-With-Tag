@@ -72,6 +72,12 @@ class Quadro:
             db.execute("""update tarefas set situacao = ?, resposta = ?, aviso = ?, origem = ?, versao = versao + 1
                 where id = ? and versao = ? and coluna = 'ia' and situacao = 'pendente'""", (situacao, resposta, aviso, json.dumps([list(t) for t in origem], ensure_ascii=False), tarefa["id"], tarefa["versao"]))
 
+    def guardar_resposta(self, identificador, resposta, origem):
+        """A resposta veio do chat. Fica no cartão para alguém conferir e copiar."""
+        with closing(self._abrir()) as db, db:
+            return db.execute("update tarefas set situacao = 'respondida', resposta = ?, aviso = '', origem = ?, versao = versao + 1 where id = ?",
+                              (resposta, json.dumps([list(t) for t in origem], ensure_ascii=False), identificador)).rowcount > 0
+
     def refazer(self, identificador):
         with closing(self._abrir()) as db, db:
             return db.execute("update tarefas set situacao = 'pendente', versao = versao + 1 where id = ? and coluna = 'ia'", (identificador,)).rowcount > 0
